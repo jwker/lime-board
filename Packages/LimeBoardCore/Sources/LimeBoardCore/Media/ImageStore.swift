@@ -1,0 +1,156 @@
+import CryptoKit
+import Foundation
+
+/// 图片文件仓库。文件名是内容哈希，同一张图重复选中不会占两份空间。
+/// 数据库里只存文件名，不存路径：容器路径在不同设备、不同安装之间会变。
+public nonisolated struct ImageStore: Sendable {
+    public nonisolated enum Folder: String, Sendable {
+        case covers
+        case backgrounds
+        case thumbnails
+    }
+
+    public struct StoredImage: Hashable, Sendable {
+        public var name: String
+        public var pixelWidth: Int
+        public var pixelHeight: Int
+    }
+
+    public static let originalMaxEdge = 2048
+    public static let thumbnailWidth = 600
+    public static let blurredBackgroundWidth = 1600
+
+    public let root: URL
+
+    public init(root: URL) {
+        self.root = root
+    }
+
+    private var fileManager: FileManager { .default }
+
+    /// 默认目录：Application Support/media。这个目录默认不存在，必须创建。
+    public static func defaultRoot(fileManager: FileManager = .default) throws -> URL {
+        let base = try fileManager.url(
+            for: .applicationSupportDirectory,
+            in: .userDomainMask,
+            appropriateFor: nil,
+            create: true
+        )
+        return base.appending(path: "media", directoryHint: .isDirectory)
+    }
+
+    public func prepare() throws {
+        for folder in [Folder.covers, .backgrounds, .thumbnails] {
+            try fileManager.createDirectory(at: directory(folder), withIntermediateDirectories: true)
+        }
+    }
+
+    public func directory(_ folder: Folder) -> URL {
+        root.appending(path: folder.rawValue, directoryHint: .isDirectory)
+    }
+
+    public func url(for name: String, in folder: Folder) -> URL {
+        directory(folder).appending(path: name, directoryHint: .notDirectory)
+    }
+
+    public func exists(_ name: String, in folder: Folder) -> Bool {
+        fileManager.fileExists(atPath: url(for: name, in: folder).path)
+    }
+
+    /// 保存原图：长边不超过 `originalMaxEdge`，重编码为 JPEG。
+    /// 同时写出卡片封面缩略图或看板模糊底图，由调用方按用途选择。
+    public func saveOriginal(_ data: Data, in folder: Folder, quality: Double = 0.85) throws -> StoredImage {
+        try prepare()
+        let image = try ImagePipeline.downsampled(data, maxEdge: Self.originalMaxEdge)
+        let jpeg = try ImagePipeline.jpegData(from: image, quality: quality)
+        let name = Self.hashName(for: jpeg)
+        let destination = url(for: name, in: folder)
+        if !fileManager.fileExists(atPath: destination.path) {
+            try jpeg.write(to: destination, options: .atomic)
+        }
+        return StoredImage(name: name, pixelWidth: image.width, pixelHeight: image.height)
+    }
+
+    /// 由原图名派生的文件名。缩略图与模糊底图分开命名，
+    /// 否则同一张图既当封面又当背景时会互相覆盖。
+    public static func derivedNames(for originalName: String) -> [String] {
+        let stem = originalName.hasSuffix(".jpg") ? String(originalName.dropLast(4)) : originalName
+        return ["\(stem)@thumb.jpg", "\(stem)@blur.jpg"]
+    }
+
+    /// 卡片封面缩略图。
+    @discardableResult
+    public func saveThumbnail(_ data: Data, name: String) throws -> String {
+        try prepare()
+        let derived = Self.derivedNames(for: name)[0]
+        let jpeg = try ImagePipeline.thumbnail(data, maxEdge: Self.thumbnailWidth)
+        try jpeg.write(to: url(for: derived, in: .thumbnails), options: .atomic)
+        return derived
+    }
+
+    /// 看板背景的模糊底图。
+    @discardableResult
+    public func saveBlurredBackground(_ data: Data, name: String) throws -> String {
+        try prepare()
+        let derived = Self.derivedNames(for: name)[1]
+        let jpeg = try ImagePipeline.blurredBackground(data, maxEdge: Self.blurredBackgroundWidth)
+        try jpeg.write(to: url(for: derived, in: .thumbnails), options: .atomic)
+        return derived
+    }
+
+    /// 删除没有任何记录引用、且超过保留期的文件。
+    /// 归档对象仍然引用自己的文件，所以这里不会碰归档数据。
+    @discardableResult
+    public func removeOrphans(
+        referenced: Set<String>,
+        olderThan: TimeInterval = 7 * 24 * 3600,
+        now: Date = .now
+    ) throws -> Int {
+        // 派生文件（缩略图、模糊底图）由原图名推导，一并视为被引用。
+        var valid = referenced
+        for name in referenced {
+            valid.formUnion(Self.derivedNames(for: name))
+        }
+
+        var removed = 0
+        for folder in [Folder.covers, .backgrounds, .thumbnails] {
+            let directoryURL = directory(folder)
+            guard let contents = try? fileManager.contentsOfDirectory(
+                at: directoryURL,
+                includingPropertiesForKeys: [.contentModificationDateKey],
+                options: [.skipsHiddenFiles]
+            ) else { continue }
+
+            for fileURL in contents where !valid.contains(fileURL.lastPathComponent) {
+                let modified = (try? fileURL.resourceValues(forKeys: [.contentModificationDateKey]))?
+                    .contentModificationDate ?? .distantPast
+                guard now.timeIntervalSince(modified) > olderThan else { continue }
+                try fileManager.removeItem(at: fileURL)
+                removed += 1
+            }
+        }
+        return removed
+    }
+
+    public func totalBytes() throws -> Int64 {
+        var total: Int64 = 0
+        for folder in [Folder.covers, .backgrounds, .thumbnails] {
+            guard let contents = try? fileManager.contentsOfDirectory(
+                at: directory(folder),
+                includingPropertiesForKeys: [.fileSizeKey]
+            ) else { continue }
+            for fileURL in contents {
+                let size = (try? fileURL.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
+                total += Int64(size)
+            }
+        }
+        return total
+    }
+
+    /// 内容哈希做文件名：前 16 位十六进制，足够避免碰撞，又不至于名字太长。
+    public static func hashName(for data: Data) -> String {
+        let digest = SHA256.hash(data: data)
+        let hex = digest.map { String(format: "%02x", $0) }.joined()
+        return String(hex.prefix(16)) + ".jpg"
+    }
+}

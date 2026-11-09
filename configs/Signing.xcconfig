@@ -1,0 +1,10 @@
+// 签名设置。模拟器与 macOS 本地运行不需要填这里。
+//
+// 真机调试步骤：
+// 1. Xcode → Settings → Accounts 添加自己的 Apple ID（免费账号即可）。
+// 2. 在同页选中账号，右侧显示的 Team ID 填到下面 DEVELOPMENT_TEAM。
+// 3. 保持 CODE_SIGN_STYLE = Automatic，Xcode 会自动生成描述文件。
+//
+// 注意：Team ID 是自己的信息，如果仓库要给别人用，把这一行留空即可。
+DEVELOPMENT_TEAM =
+CODE_SIGN_STYLE = Automatic

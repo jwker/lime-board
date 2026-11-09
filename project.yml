@@ -1,0 +1,101 @@
+name: LimeBoard
+options:
+  bundleIdPrefix: com.limeboard
+  createIntermediateGroups: true
+  deploymentTarget:
+    iOS: "27.0"
+    macOS: "27.0"
+
+packages:
+  LimeBoardCore:
+    path: Packages/LimeBoardCore
+  LimeBoardSharedUI:
+    path: Packages/LimeBoardSharedUI
+
+configFiles:
+  Debug: configs/Signing.xcconfig
+  Release: configs/Signing.xcconfig
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+
+targets:
+  LimeBoard:
+    type: application
+    platform: iOS
+    sources:
+      - path: Apps/iOS/Sources
+    dependencies:
+      - package: LimeBoardCore
+      - package: LimeBoardSharedUI
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.limeboard.app
+        PRODUCT_NAME: LimeBoard
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: 看板
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+
+  LimeBoardUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: Tests/iOSUITests
+    dependencies:
+      - target: LimeBoard
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.limeboard.app.uitests
+        TEST_TARGET_NAME: LimeBoard
+        GENERATE_INFOPLIST_FILE: YES
+
+  LimeBoardMac:
+    type: application
+    platform: macOS
+    sources:
+      - path: Apps/macOS/Sources
+    dependencies:
+      - package: LimeBoardCore
+      - package: LimeBoardSharedUI
+    entitlements:
+      path: Apps/macOS/LimeBoardMac.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.files.user-selected.read-only: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.limeboard.app.mac
+        PRODUCT_NAME: LimeBoard
+        GENERATE_INFOPLIST_FILE: YES
+        ENABLE_HARDENED_RUNTIME: YES
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
+        # macOS 本地运行用 ad-hoc 签名，不需要开发者账号。
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-" 
+
+schemes:
+  LimeBoard:
+    build:
+      targets:
+        LimeBoard: all
+        LimeBoardUITests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - LimeBoardUITests
+  LimeBoardMac:
+    build:
+      targets:
+        LimeBoardMac: all
+    run:
+      config: Debug

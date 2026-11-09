@@ -1,0 +1,94 @@
+# 看板应用（LimeBoard）
+
+iPhone、iPad 与 Mac 共用的看板应用。结构是空间 → 看板 → 列 → 卡片，卡片下挂标签、清单与评论。看板可以设置纯色、渐变或图片背景，卡片可以设置封面。
+
+功能范围见 `docs/requirements.md`，技术方案见 `docs/tech-design.md`（这两份文档目前在 `.ai/` 下，见文末说明）。
+
+## 环境要求
+
+- Xcode 27.2 或更新版本（工程按 iOS 27.2 / macOS 27.2 SDK 建立）
+- Swift 6.4 工具链
+- XcodeGen（只在改动 `project.yml` 后需要）
+
+## 目录
+
+```
+project.yml              工程定义，Xcode 工程由它生成
+LimeBoard.xcodeproj      生成产物，可直接打开
+Apps/iOS/Sources         iOS 与 iPadOS 应用
+Apps/macOS/Sources       macOS 应用
+Packages/LimeBoardCore   模型、仓储、图片、导出（不依赖界面）
+Packages/LimeBoardSharedUI  设计 token 与共享组件
+```
+
+## 构建
+
+工程文件是生成的，改过 `project.yml` 之后重新生成：
+
+```bash
+xcodegen generate
+```
+
+构建两个平台：
+
+```bash
+xcodebuild -project LimeBoard.xcodeproj -scheme LimeBoard -destination "platform=iOS Simulator,name=iPhone 17" build
+xcodebuild -project LimeBoard.xcodeproj -scheme LimeBoardMac -destination "platform=macOS" build
+```
+
+也可以直接用 Xcode 打开 `LimeBoard.xcodeproj`，选 `LimeBoard`（iOS）或 `LimeBoardMac` 运行。
+
+## 签名
+
+签名设置放在 `configs/Signing.xcconfig`，工程从这里读，所以改签名不要动 Xcode 的 Signing & Capabilities 面板——下次 `xcodegen generate` 会把它覆盖掉。
+
+- **模拟器与 macOS**：开箱可用，不需要开发者账号。macOS 目标固定用本地 ad-hoc 签名。
+- **真机（iPhone / iPad）**：iOS 真机安装需要描述文件。Xcode → Settings → Accounts 添加自己的 Apple ID（免费账号即可），复制该账号的 Team ID，填进 `configs/Signing.xcconfig` 的 `DEVELOPMENT_TEAM`，保持 `CODE_SIGN_STYLE = Automatic`，Xcode 会自动生成描述文件。
+- 免费账号的限制：签名 7 天过期需要重新安装，不能用 iCloud / 推送 / App Groups 这些能力。要接 iCloud SYNC时必须换成付费账号（见技术方案 16.3）。
+- 真机安装报 bundle id 冲突时，改 `project.yml` 里的 `PRODUCT_BUNDLE_IDENTIFIER`，改成自己域名下的标识。
+
+## 测试
+
+业务核心的单元测试不依赖界面：
+
+```bash
+swift test --package-path Packages/LimeBoardCore
+```
+
+在 iOS 模拟器上验证核心能否编译：
+
+```bash
+swift build --package-path Packages/LimeBoardCore --triple arm64-apple-ios27.0-simulator --sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)"
+```
+
+## 界面测试
+
+跨列拖拽有一条 UI 测试，跑在 iPad 模拟器上（宽屏才会同时显示多列）：
+
+```bash
+xcodebuild -project LimeBoard.xcodeproj -scheme LimeBoard \
+  -destination "platform=iOS Simulator,name=iPad Pro 13-inch (M5)" test
+```
+
+另外附带一个最小验证台，用启动参数 `-dragHarness` 打开，只有两列、没有滚动容器，用来判断拖拽问题出在 API 用法还是布局。
+
+## 演示数据
+
+两个应用都支持两个启动参数，用于截图与冒烟测试：
+
+- `-seedDemo`：库为空时写入一套演示数据（空间、看板、三列、带标签与清单的卡片）。
+- `-openFirstBoard`：启动后直接进入第一个看板。
+
+在 Xcode 里通过 Scheme 的 Arguments 传入，或在命令行：
+
+```bash
+xcrun simctl launch booted com.limeboard.app -seedDemo -openFirstBoard
+```
+
+## 当前进度
+
+已完成业务核心与工程骨架：数据层（八个实体、分数索引、仓储、图片存储、JSON 导出）有 57 个单元测试；两端应用能启动、读写数据并渲染看板页。界面目前是最小可用版本，拖拽、卡片详情、背景选择器等按技术方案第 17 节的三项验证逐个推进。
+
+## 文档位置
+
+需求与技术方案目前放在 `.ai/`，该目录被 git 忽略。要长期维护时把它们移到 `docs/` 并提交。

@@ -1,0 +1,11 @@
+# AI 产物目录：存放 AI 生成的草稿、截图、报告等临时成果，不进入版本库
+.ai/
+
+# 构建产物
+.build/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+
+# 系统文件
+.DS_Store

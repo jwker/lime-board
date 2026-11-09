@@ -1,0 +1,644 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		05B1AF29A4191449524BF614 /* LimeBoardSharedUI in Frameworks */ = {isa = PBXBuildFile; productRef = 00E100DE24704DB63A151419 /* LimeBoardSharedUI */; };
+		0635E8833A38228D51F16D1D /* DragHarnessView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFF5C964233C89032E652AF /* DragHarnessView.swift */; };
+		256807BD19A96A48D26EE2FA /* LimeBoardApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA7CDF18EB03DF04562FD206 /* LimeBoardApp.swift */; };
+		367D0161EC7563A41970402D /* LimeBoardCore in Frameworks */ = {isa = PBXBuildFile; productRef = 5F7AC8765057D10255B1E92D /* LimeBoardCore */; };
+		446BAE70A0BF802964C2B798 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 858EC04FC17E1FF0714FF2F6 /* HomeView.swift */; };
+		57A9B10A80A8809BD8D714EA /* LimeBoardCore in Frameworks */ = {isa = PBXBuildFile; productRef = 6299A22C778DB1B070158F8C /* LimeBoardCore */; };
+		635B2C047EAD88CC93E4CD2A /* BoardDragTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6E9CC3A0D77A2FD7931BC67 /* BoardDragTests.swift */; };
+		66547707538C7D1ABBE2F7A5 /* MacRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7381EDBD50BAFA01609E4B4 /* MacRootView.swift */; };
+		8A2BA6F2A3C59F4CC41DD90D /* BoardScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CB664AD2BECB079AC9B5BC2 /* BoardScreen.swift */; };
+		9C285E2BA9BEAE61873808A0 /* MacAppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8709A4A2BF8C8CC559F030CE /* MacAppModel.swift */; };
+		AFAB73C64003207573FB3B1B /* LimeBoardSharedUI in Frameworks */ = {isa = PBXBuildFile; productRef = CE9E102C2F255C2C6F9BEC2B /* LimeBoardSharedUI */; };
+		CAE6EE32FE79CCC7270CC00A /* LimeBoardMacApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFE4022BCA43665BEBFBDBB0 /* LimeBoardMacApp.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		C1470E47C3E4ED37FA50BD7E /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 8F2798DFC60AA4F7F03F947C /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A217B18BCBC59F8888AD4CB0;
+			remoteInfo = LimeBoard;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		2CB664AD2BECB079AC9B5BC2 /* BoardScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardScreen.swift; sourceTree = "<group>"; };
+		45D56113F8DE455979455CBB /* LimeBoard.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LimeBoard.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		70A638EB7DB877B4F4961965 /* LimeBoardSharedUI */ = {isa = PBXFileReference; lastKnownFileType = folder; name = LimeBoardSharedUI; path = Packages/LimeBoardSharedUI; sourceTree = SOURCE_ROOT; };
+		7EFF5C964233C89032E652AF /* DragHarnessView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DragHarnessView.swift; sourceTree = "<group>"; };
+		858EC04FC17E1FF0714FF2F6 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
+		8709A4A2BF8C8CC559F030CE /* MacAppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacAppModel.swift; sourceTree = "<group>"; };
+		89F410A11569B785F8548D5E /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
+		AE979C1E6E00ECD266A5E8C0 /* LimeBoard.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LimeBoard.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		C44A3B32E669B1AC5AF6BADD /* LimeBoardCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = LimeBoardCore; path = Packages/LimeBoardCore; sourceTree = SOURCE_ROOT; };
+		CE713CCDAB349B17F101B670 /* LimeBoardUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LimeBoardUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		E7381EDBD50BAFA01609E4B4 /* MacRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacRootView.swift; sourceTree = "<group>"; };
+		F6E9CC3A0D77A2FD7931BC67 /* BoardDragTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardDragTests.swift; sourceTree = "<group>"; };
+		FA7CDF18EB03DF04562FD206 /* LimeBoardApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LimeBoardApp.swift; sourceTree = "<group>"; };
+		FFE4022BCA43665BEBFBDBB0 /* LimeBoardMacApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LimeBoardMacApp.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		4CFDA02450E0E4309223F0DF /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				57A9B10A80A8809BD8D714EA /* LimeBoardCore in Frameworks */,
+				AFAB73C64003207573FB3B1B /* LimeBoardSharedUI in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BD264B1A3BFEAC9C9EBD0C3A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				367D0161EC7563A41970402D /* LimeBoardCore in Frameworks */,
+				05B1AF29A4191449524BF614 /* LimeBoardSharedUI in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		091A566F93DEDE9D0E47016F /* Apps */ = {
+			isa = PBXGroup;
+			children = (
+				5FD4CC29B19CB91E09D4D9DA /* iOS */,
+				64A09F7716D17389C6176C80 /* macOS */,
+			);
+			path = Apps;
+			sourceTree = "<group>";
+		};
+		1F9186D28774D2EC427CA14B /* iOSUITests */ = {
+			isa = PBXGroup;
+			children = (
+				F6E9CC3A0D77A2FD7931BC67 /* BoardDragTests.swift */,
+			);
+			path = iOSUITests;
+			sourceTree = "<group>";
+		};
+		3DD53600B65FD9496007340A /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				C44A3B32E669B1AC5AF6BADD /* LimeBoardCore */,
+				70A638EB7DB877B4F4961965 /* LimeBoardSharedUI */,
+			);
+			path = Packages;
+			sourceTree = "<group>";
+		};
+		5FD4CC29B19CB91E09D4D9DA /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				FDFC1FD7E06B47E49B46E5F5 /* Sources */,
+			);
+			path = iOS;
+			sourceTree = "<group>";
+		};
+		64A09F7716D17389C6176C80 /* macOS */ = {
+			isa = PBXGroup;
+			children = (
+				F827F06B56F69AB9A55E4A11 /* Sources */,
+			);
+			path = macOS;
+			sourceTree = "<group>";
+		};
+		A06D4C33C0583FC0F284645B /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				1F9186D28774D2EC427CA14B /* iOSUITests */,
+			);
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		C8C3A453217D55CA694C14FC /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				AE979C1E6E00ECD266A5E8C0 /* LimeBoard.app */,
+				45D56113F8DE455979455CBB /* LimeBoard.app */,
+				CE713CCDAB349B17F101B670 /* LimeBoardUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		DD774DF2108980DB4BF88AF7 = {
+			isa = PBXGroup;
+			children = (
+				091A566F93DEDE9D0E47016F /* Apps */,
+				F1FDD5BA0B28A128582F935B /* configs */,
+				3DD53600B65FD9496007340A /* Packages */,
+				A06D4C33C0583FC0F284645B /* Tests */,
+				C8C3A453217D55CA694C14FC /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		F1FDD5BA0B28A128582F935B /* configs */ = {
+			isa = PBXGroup;
+			children = (
+				89F410A11569B785F8548D5E /* Signing.xcconfig */,
+			);
+			path = configs;
+			sourceTree = "<group>";
+		};
+		F827F06B56F69AB9A55E4A11 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				FFE4022BCA43665BEBFBDBB0 /* LimeBoardMacApp.swift */,
+				8709A4A2BF8C8CC559F030CE /* MacAppModel.swift */,
+				E7381EDBD50BAFA01609E4B4 /* MacRootView.swift */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		FDFC1FD7E06B47E49B46E5F5 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				2CB664AD2BECB079AC9B5BC2 /* BoardScreen.swift */,
+				7EFF5C964233C89032E652AF /* DragHarnessView.swift */,
+				858EC04FC17E1FF0714FF2F6 /* HomeView.swift */,
+				FA7CDF18EB03DF04562FD206 /* LimeBoardApp.swift */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		109D75FB67C9D6D8264DC1D5 /* LimeBoardMac */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E3947EE6246269DA1433B3C6 /* Build configuration list for PBXNativeTarget "LimeBoardMac" */;
+			buildPhases = (
+				59FE64C837D4CA7434D232F4 /* Sources */,
+				4CFDA02450E0E4309223F0DF /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = LimeBoardMac;
+			packageProductDependencies = (
+				6299A22C778DB1B070158F8C /* LimeBoardCore */,
+				CE9E102C2F255C2C6F9BEC2B /* LimeBoardSharedUI */,
+			);
+			productName = LimeBoardMac;
+			productReference = 45D56113F8DE455979455CBB /* LimeBoard.app */;
+			productType = "com.apple.product-type.application";
+		};
+		187EC5406527F21C7FE32DB2 /* LimeBoardUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 8B7A142357307EE7E83B0FB0 /* Build configuration list for PBXNativeTarget "LimeBoardUITests" */;
+			buildPhases = (
+				73201CCB3BEBC1DAF2FBD3D6 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				95AB1F7498FB4B16048D83D6 /* PBXTargetDependency */,
+			);
+			name = LimeBoardUITests;
+			packageProductDependencies = (
+			);
+			productName = LimeBoardUITests;
+			productReference = CE713CCDAB349B17F101B670 /* LimeBoardUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		A217B18BCBC59F8888AD4CB0 /* LimeBoard */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 3D6EB8E0566D487487CB47B7 /* Build configuration list for PBXNativeTarget "LimeBoard" */;
+			buildPhases = (
+				FA1028EB453212B363BC9612 /* Sources */,
+				BD264B1A3BFEAC9C9EBD0C3A /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = LimeBoard;
+			packageProductDependencies = (
+				5F7AC8765057D10255B1E92D /* LimeBoardCore */,
+				00E100DE24704DB63A151419 /* LimeBoardSharedUI */,
+			);
+			productName = LimeBoard;
+			productReference = AE979C1E6E00ECD266A5E8C0 /* LimeBoard.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		8F2798DFC60AA4F7F03F947C /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					109D75FB67C9D6D8264DC1D5 = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Manual;
+					};
+					187EC5406527F21C7FE32DB2 = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
+						TestTargetID = A217B18BCBC59F8888AD4CB0;
+					};
+					A217B18BCBC59F8888AD4CB0 = {
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 90B6AB0FC4715BE425D486E5 /* Build configuration list for PBXProject "LimeBoard" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = DD774DF2108980DB4BF88AF7;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				C325C62072D8BC28526BD90C /* XCLocalSwiftPackageReference "Packages/LimeBoardCore" */,
+				9EC827C2B9BC2AAB5D4866C7 /* XCLocalSwiftPackageReference "Packages/LimeBoardSharedUI" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = C8C3A453217D55CA694C14FC /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A217B18BCBC59F8888AD4CB0 /* LimeBoard */,
+				187EC5406527F21C7FE32DB2 /* LimeBoardUITests */,
+				109D75FB67C9D6D8264DC1D5 /* LimeBoardMac */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		59FE64C837D4CA7434D232F4 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				CAE6EE32FE79CCC7270CC00A /* LimeBoardMacApp.swift in Sources */,
+				9C285E2BA9BEAE61873808A0 /* MacAppModel.swift in Sources */,
+				66547707538C7D1ABBE2F7A5 /* MacRootView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		73201CCB3BEBC1DAF2FBD3D6 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				635B2C047EAD88CC93E4CD2A /* BoardDragTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		FA1028EB453212B363BC9612 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8A2BA6F2A3C59F4CC41DD90D /* BoardScreen.swift in Sources */,
+				0635E8833A38228D51F16D1D /* DragHarnessView.swift in Sources */,
+				446BAE70A0BF802964C2B798 /* HomeView.swift in Sources */,
+				256807BD19A96A48D26EE2FA /* LimeBoardApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		95AB1F7498FB4B16048D83D6 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A217B18BCBC59F8888AD4CB0 /* LimeBoard */;
+			targetProxy = C1470E47C3E4ED37FA50BD7E /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		30B98C1D37124CEC8491705A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DEVELOPMENT_TEAM = YOURTEAMID;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "看板";
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.limeboard.app;
+				PRODUCT_NAME = LimeBoard;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		3A91292EA03079F96FB8785F /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 89F410A11569B785F8548D5E /* Signing.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				MACOSX_DEPLOYMENT_TARGET = 27.0;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		71C0230EC700B5A7E2E0882A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Apps/macOS/LimeBoardMac.entitlements;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.limeboard.app.mac;
+				PRODUCT_NAME = LimeBoard;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		759314C577A829EAB903E2B4 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Apps/macOS/LimeBoardMac.entitlements;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.limeboard.app.mac;
+				PRODUCT_NAME = LimeBoard;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		85FD57FED106F3ECD75E430C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.limeboard.app.uitests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = LimeBoard;
+			};
+			name = Debug;
+		};
+		E7705C8689899A6A6BCB6F5D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.limeboard.app.uitests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = LimeBoard;
+			};
+			name = Release;
+		};
+		EBB0C272CF19F48410302F3B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 89F410A11569B785F8548D5E /* Signing.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				MACOSX_DEPLOYMENT_TARGET = 27.0;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		F015E684E9DD3935F3865768 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DEVELOPMENT_TEAM = YOURTEAMID;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "看板";
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.limeboard.app;
+				PRODUCT_NAME = LimeBoard;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		3D6EB8E0566D487487CB47B7 /* Build configuration list for PBXNativeTarget "LimeBoard" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F015E684E9DD3935F3865768 /* Debug */,
+				30B98C1D37124CEC8491705A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		8B7A142357307EE7E83B0FB0 /* Build configuration list for PBXNativeTarget "LimeBoardUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				85FD57FED106F3ECD75E430C /* Debug */,
+				E7705C8689899A6A6BCB6F5D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		90B6AB0FC4715BE425D486E5 /* Build configuration list for PBXProject "LimeBoard" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				EBB0C272CF19F48410302F3B /* Debug */,
+				3A91292EA03079F96FB8785F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		E3947EE6246269DA1433B3C6 /* Build configuration list for PBXNativeTarget "LimeBoardMac" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				759314C577A829EAB903E2B4 /* Debug */,
+				71C0230EC700B5A7E2E0882A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		9EC827C2B9BC2AAB5D4866C7 /* XCLocalSwiftPackageReference "Packages/LimeBoardSharedUI" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/LimeBoardSharedUI;
+		};
+		C325C62072D8BC28526BD90C /* XCLocalSwiftPackageReference "Packages/LimeBoardCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/LimeBoardCore;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		00E100DE24704DB63A151419 /* LimeBoardSharedUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = LimeBoardSharedUI;
+		};
+		5F7AC8765057D10255B1E92D /* LimeBoardCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = LimeBoardCore;
+		};
+		6299A22C778DB1B070158F8C /* LimeBoardCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = LimeBoardCore;
+		};
+		CE9E102C2F255C2C6F9BEC2B /* LimeBoardSharedUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = LimeBoardSharedUI;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 8F2798DFC60AA4F7F03F947C /* Project object */;
+}
