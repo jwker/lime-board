@@ -45,7 +45,7 @@ xcodebuild -project LimeBoard.xcodeproj -scheme LimeBoardMac -destination "platf
 - **模拟器与 macOS**：开箱可用，不需要开发者账号。macOS 目标固定用本地 ad-hoc 签名。
 - **真机（iPhone / iPad）**：iOS 真机安装需要描述文件。Xcode → Settings → Accounts 添加自己的 Apple ID（免费账号即可），复制该账号的 Team ID，填进 `configs/Signing.xcconfig` 的 `DEVELOPMENT_TEAM`，保持 `CODE_SIGN_STYLE = Automatic`，Xcode 会自动生成描述文件。
 - 免费账号的限制：签名 7 天过期需要重新安装，不能用 iCloud / 推送 / App Groups 这些能力。要接 iCloud SYNC时必须换成付费账号（见技术方案 16.3）。
-- 真机安装报 bundle id 冲突时，改 `project.yml` 里的 `PRODUCT_BUNDLE_IDENTIFIER`，改成自己域名下的标识。
+- 当前的 bundle id 是 `com.jwker.limeboard` 与 `com.jwker.limeboard.mac`。如果真机安装报 bundle id 被占用（`The app identifier ... is not available`），把它改成自己域名下的唯一标识再重新 `xcodegen generate`。
 
 ## 测试
 

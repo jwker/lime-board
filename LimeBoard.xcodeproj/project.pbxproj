@@ -335,7 +335,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.limeboard.app;
+				PRODUCT_BUNDLE_IDENTIFIER = com.jwker.limeboard;
 				PRODUCT_NAME = LimeBoard;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -418,7 +418,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.limeboard.app.mac;
+				PRODUCT_BUNDLE_IDENTIFIER = com.jwker.limeboard.mac;
 				PRODUCT_NAME = LimeBoard;
 				SDKROOT = macosx;
 			};
@@ -439,7 +439,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.limeboard.app.mac;
+				PRODUCT_BUNDLE_IDENTIFIER = com.jwker.limeboard.mac;
 				PRODUCT_NAME = LimeBoard;
 				SDKROOT = macosx;
 			};
@@ -455,7 +455,7 @@
 					"@executable_path/Frameworks",
 					"@loader_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.limeboard.app.uitests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.jwker.limeboard.uitests;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_TARGET_NAME = LimeBoard;
@@ -472,7 +472,7 @@
 					"@executable_path/Frameworks",
 					"@loader_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.limeboard.app.uitests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.jwker.limeboard.uitests;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_TARGET_NAME = LimeBoard;
@@ -562,7 +562,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.limeboard.app;
+				PRODUCT_BUNDLE_IDENTIFIER = com.jwker.limeboard;
 				PRODUCT_NAME = LimeBoard;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
