@@ -20,11 +20,7 @@ public struct CardFace: View {
             if !card.labelColors.isEmpty {
                 LabelBars(colors: card.labelColors)
             }
-            Text(card.title)
-                .font(.body)
-                .lineLimit(2)
-                .foregroundStyle(Color.primary)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            titleRow
 
             if hasMeta {
                 metaRow
@@ -33,6 +29,22 @@ public struct CardFace: View {
         .padding(Metrics.cardPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Palette.cardSurfaceElevated, in: RoundedRectangle(cornerRadius: Metrics.cardCorner))
+        .shadow(color: Color.black.opacity(0.2), radius: 1, x: 0, y: 1)
+    }
+
+    /// 标题行。完成时标题前压一个绿色对勾圆点，对齐第一行文字基线。
+    private var titleRow: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            if card.isCompleted {
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundStyle(Palette.completion)
+            }
+            Text(card.title)
+                .font(.body)
+                .lineLimit(2)
+                .foregroundStyle(Color.primary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 
     @ViewBuilder
@@ -51,20 +63,13 @@ public struct CardFace: View {
     }
 
     private var hasMeta: Bool {
-        card.isCompleted || card.dueDate != nil || card.checklistTotal > 0 || card.commentCount > 0
+        card.dueDate != nil || card.checklistTotal > 0 || card.commentCount > 0
     }
 
     private var metaRow: some View {
         HStack(spacing: 8) {
-            if card.isCompleted {
-                Image(systemName: "checkmark.circle.fill")
-                    .foregroundStyle(Palette.completion)
-            }
             if let dueDate = card.dueDate {
-                Text(CardDateFormat.pill(dueDate))
-                    .font(.caption)
-                    .monospacedDigit()
-                    .foregroundStyle(dueTint)
+                duePill(dueDate)
             }
             if card.checklistTotal > 0 {
                 Label("\(card.checklistDone)/\(card.checklistTotal)", systemImage: "checklist")
@@ -82,10 +87,29 @@ public struct CardFace: View {
         .lineLimit(1)
     }
 
-    private var dueTint: Color {
-        if card.isCompleted { return Palette.completion }
-        guard let due = card.dueDate else { return Palette.secondaryText }
-        return due < .now ? Palette.overdue : Palette.secondaryText
+    /// 日期胶囊：完成或逾期时用实底色加白字，其余是普通文字。
+    @ViewBuilder
+    private func duePill(_ date: Date) -> some View {
+        if let fill = dueFill {
+            Label(CardDateFormat.pill(date), systemImage: "clock")
+                .font(.caption)
+                .monospacedDigit()
+                .foregroundStyle(Color.white)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+                .background(fill, in: RoundedRectangle(cornerRadius: 4))
+        } else {
+            Label(CardDateFormat.pill(date), systemImage: "clock")
+                .font(.caption)
+                .monospacedDigit()
+                .foregroundStyle(Palette.secondaryText)
+        }
+    }
+
+    private var dueFill: Color? {
+        if card.isCompleted { return Palette.dueCompleteFill }
+        guard let due = card.dueDate, due < .now else { return nil }
+        return Palette.dueOverdueFill
     }
 }
 

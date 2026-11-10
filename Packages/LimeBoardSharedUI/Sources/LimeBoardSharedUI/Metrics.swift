@@ -17,9 +17,10 @@ public enum Metrics {
     public static let cardPadding: CGFloat = 10
     public static let columnCorner: CGFloat = 14
 
-    /// 标签色条：高 8 点、圆角 3 点、间距 2 点、最多 3 条。
-    public static let labelBarHeight: CGFloat = 8
-    public static let labelBarCorner: CGFloat = 3
-    public static let labelBarSpacing: CGFloat = 2
+    /// 标签色条：固定短条，宽 44 点、高 12 点、圆角 4 点、间距 6 点、最多 3 条。
+    public static let labelBarWidth: CGFloat = 44
+    public static let labelBarHeight: CGFloat = 12
+    public static let labelBarCorner: CGFloat = 4
+    public static let labelBarSpacing: CGFloat = 6
     public static let visibleLabelBars = 3
 }

@@ -9,19 +9,27 @@ public struct ColumnView: View {
     public var onAddCard: () -> Void
     /// 拖拽回调。为空时卡片只是普通按钮，不参与拖动。
     public var onDrag: ((CardDragRequest) -> Void)?
+    /// 列菜单里的「归档该列」。为空时菜单不显示这一项。
+    public var onArchiveColumn: (() -> Void)?
+    /// 底部右侧的从图片新建入口。为空时不显示。
+    public var onAddCardFromMedia: (() -> Void)?
 
     public init(
         column: ColumnSummary,
         cards: [CardSummary],
         onOpenCard: @escaping (UUID) -> Void,
         onAddCard: @escaping () -> Void,
-        onDrag: ((CardDragRequest) -> Void)? = nil
+        onDrag: ((CardDragRequest) -> Void)? = nil,
+        onArchiveColumn: (() -> Void)? = nil,
+        onAddCardFromMedia: (() -> Void)? = nil
     ) {
         self.column = column
         self.cards = cards
         self.onOpenCard = onOpenCard
         self.onAddCard = onAddCard
         self.onDrag = onDrag
+        self.onArchiveColumn = onArchiveColumn
+        self.onAddCardFromMedia = onAddCardFromMedia
     }
 
     public var body: some View {
@@ -47,7 +55,8 @@ public struct ColumnView: View {
             footer
         }
         .frame(maxHeight: .infinity, alignment: .top)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Metrics.columnCorner))
+        .background(Palette.columnSurface, in: RoundedRectangle(cornerRadius: Metrics.columnCorner))
+        .shadow(color: Color.black.opacity(0.2), radius: 1, x: 0, y: 1)
         // 列有自己的底色，不能继承看板背景给文字指定的深/浅色。
         // 这里必须用 Color.primary，而不是层级样式的 .primary：
         // 后者取的是"当前前景色"的主层级，会跟着看板的白色一起变白。
@@ -90,31 +99,58 @@ public struct ColumnView: View {
     }
 
     private var header: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 8) {
             Text(column.name)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(Color.primary)
                 .lineLimit(1)
             Spacer(minLength: 0)
             Text("\(column.cardCount)")
-                .font(.caption)
+                .font(.subheadline)
                 .foregroundStyle(Palette.secondaryText)
                 .monospacedDigit()
                 .accessibilityIdentifier("count-\(column.name)")
+            Menu {
+                Button("添加卡片", systemImage: "plus", action: onAddCard)
+                if let onArchiveColumn {
+                    Button("归档该列", systemImage: "archivebox", role: .destructive, action: onArchiveColumn)
+                }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.subheadline)
+                    .foregroundStyle(Palette.secondaryText)
+                    .frame(width: 24, height: 24)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityIdentifier("menu-\(column.name)")
         }
         .padding(.horizontal, Metrics.cardPadding)
         .padding(.vertical, 10)
     }
 
     private var footer: some View {
-        Button(action: onAddCard) {
-            Label("添加卡片", systemImage: "plus")
-                .font(.footnote)
-                .foregroundStyle(Palette.secondaryText)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, Metrics.cardPadding)
-                .padding(.vertical, 10)
+        HStack(spacing: 4) {
+            Button(action: onAddCard) {
+                Label("添加卡片", systemImage: "plus")
+                    .font(.subheadline)
+                    .foregroundStyle(Palette.secondaryText)
+                    .padding(.vertical, 8)
+            }
+            .buttonStyle(.plain)
+            Spacer(minLength: 0)
+            if let onAddCardFromMedia {
+                Button(action: onAddCardFromMedia) {
+                    Image(systemName: "photo")
+                        .font(.subheadline)
+                        .foregroundStyle(Palette.secondaryText)
+                        .frame(width: 28, height: 28)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("从图片新建卡片")
+            }
         }
-        .buttonStyle(.plain)
+        .padding(.horizontal, Metrics.cardPadding)
+        .padding(.bottom, 4)
     }
 }

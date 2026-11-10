@@ -23,6 +23,10 @@ public struct BoardColumnsView: View {
     public var onOpenCard: (UUID) -> Void
     public var onAddCard: (UUID) -> Void
     public var onMoveCard: ((CardDragRequest) -> Void)?
+    /// 末尾「添加另一个列表」按钮的动作。为空时不显示该按钮。
+    public var onAddColumn: (() -> Void)?
+    /// 列菜单里「归档该列」的动作，参数是列的 id。为空时菜单不显示这一项。
+    public var onArchiveColumn: ((UUID) -> Void)?
 
     @Environment(\.horizontalSizeClass) private var sizeClass
 
@@ -31,13 +35,17 @@ public struct BoardColumnsView: View {
         cards: @escaping (UUID) -> [CardSummary],
         onOpenCard: @escaping (UUID) -> Void,
         onAddCard: @escaping (UUID) -> Void,
-        onMoveCard: ((CardDragRequest) -> Void)? = nil
+        onMoveCard: ((CardDragRequest) -> Void)? = nil,
+        onAddColumn: (() -> Void)? = nil,
+        onArchiveColumn: ((UUID) -> Void)? = nil
     ) {
         self.columns = columns
         self.cards = cards
         self.onOpenCard = onOpenCard
         self.onAddCard = onAddCard
         self.onMoveCard = onMoveCard
+        self.onAddColumn = onAddColumn
+        self.onArchiveColumn = onArchiveColumn
     }
 
     public var body: some View {
@@ -58,6 +66,15 @@ public struct BoardColumnsView: View {
             LazyHStack(alignment: .top, spacing: Metrics.columnSpacing) {
                 ForEach(columns) { column in
                     columnView(column)
+                        .containerRelativeFrame(
+                            .horizontal,
+                            count: 2,
+                            span: 2,
+                            spacing: Metrics.columnSpacing
+                        )
+                }
+                if let onAddColumn {
+                    addColumnButton(action: onAddColumn)
                         .containerRelativeFrame(
                             .horizontal,
                             count: 2,
@@ -88,6 +105,14 @@ public struct BoardColumnsView: View {
                                 spacing: Metrics.columnSpacing
                             )
                     }
+                    if let onAddColumn {
+                        addColumnButton(action: onAddColumn)
+                            .containerRelativeFrame(
+                                .horizontal,
+                                count: count,
+                                spacing: Metrics.columnSpacing
+                            )
+                    }
                 }
                 .padding(.vertical, 8)
             }
@@ -101,8 +126,23 @@ public struct BoardColumnsView: View {
             cards: cards(column.id),
             onOpenCard: onOpenCard,
             onAddCard: { onAddCard(column.id) },
-            onDrag: onMoveCard
+            onDrag: onMoveCard,
+            onArchiveColumn: onArchiveColumn.map { handler in { handler(column.id) } }
         )
+    }
+
+    /// 「添加另一个列表」：半透明白底压在看板背景上，文字沿用看板前景色。
+    private func addColumnButton(action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label("添加另一个列表", systemImage: "plus")
+                .font(.subheadline.weight(.medium))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, Metrics.cardPadding)
+                .padding(.vertical, 12)
+        }
+        .buttonStyle(.plain)
+        .background(Palette.addColumnSurface, in: RoundedRectangle(cornerRadius: Metrics.columnCorner))
+        .accessibilityIdentifier("add-column")
     }
 }
 

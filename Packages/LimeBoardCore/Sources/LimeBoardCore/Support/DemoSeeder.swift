@@ -12,7 +12,7 @@ public enum DemoSeeder {
         let boardID = try repository.createBoard(
             name: "产品看板",
             in: spaceID,
-            background: .gradient("gem")
+            background: .gradient("meadow")
         )
         let todoID = try repository.createColumn(name: "要做", in: boardID)
         let doingID = try repository.createColumn(name: "进行中", in: boardID)

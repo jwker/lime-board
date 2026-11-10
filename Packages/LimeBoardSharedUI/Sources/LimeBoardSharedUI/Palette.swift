@@ -11,6 +11,12 @@ public enum Palette {
     public static let completion = Color.green
     public static let overdue = Color.red
     public static let dueSoon = Color.orange
+    /// 完成日期胶囊的底色。上面压白字，需要比点缀绿更深的绿。
+    public static let dueCompleteFill = Color(hex: "#1F845A")
+    /// 逾期日期胶囊的底色。
+    public static let dueOverdueFill = Color(hex: "#AE2E24")
+    /// 「添加另一个列表」按钮的半透明底，压在看板背景上。
+    public static let addColumnSurface = Color.white.opacity(0.24)
 }
 
 extension Color {

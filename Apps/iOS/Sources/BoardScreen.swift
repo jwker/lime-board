@@ -47,7 +47,9 @@ struct BoardScreen: View {
                     guard let repository = model.repository else { return }
                     try? request.apply(to: repository)
                     reload()
-                }
+                },
+                onAddColumn: { createColumn() },
+                onArchiveColumn: { columnID in archiveColumn(columnID) }
             )
         }
     }
@@ -84,6 +86,12 @@ struct BoardScreen: View {
     private func addCard(to columnID: UUID) {
         guard let repository = model.repository else { return }
         _ = try? repository.createCard(title: "新卡片", in: columnID)
+        reload()
+    }
+
+    private func archiveColumn(_ columnID: UUID) {
+        guard let repository = model.repository else { return }
+        try? repository.archiveColumn(columnID)
         reload()
     }
 }

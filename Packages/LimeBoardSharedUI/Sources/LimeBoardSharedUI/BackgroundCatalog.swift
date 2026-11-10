@@ -11,6 +11,7 @@ public struct GradientPreset: Identifiable, Hashable, Sendable {
 
 public enum BackgroundCatalog {
     public static let gradients: [GradientPreset] = [
+        GradientPreset(id: "meadow", name: "草", top: "#2E9563", bottom: "#57B66D"),
         GradientPreset(id: "frost", name: "冰", top: "#7AD3F0", bottom: "#2E8BC0"),
         GradientPreset(id: "tide", name: "潮", top: "#1B4FA0", bottom: "#0B2A5B"),
         GradientPreset(id: "gem", name: "晶", top: "#5B2A86", bottom: "#B03E8E"),

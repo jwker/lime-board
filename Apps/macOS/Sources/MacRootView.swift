@@ -63,6 +63,18 @@ struct MacBoardScreen: View {
                                 guard let repository = model.repository else { return }
                                 try? request.apply(to: repository)
                                 model.reloadBoard()
+                            },
+                            onAddColumn: {
+                                if let repository = model.repository {
+                                    _ = try? repository.createColumn(name: "新列", in: board.id)
+                                    model.reloadBoard()
+                                }
+                            },
+                            onArchiveColumn: { columnID in
+                                if let repository = model.repository {
+                                    try? repository.archiveColumn(columnID)
+                                    model.reloadBoard()
+                                }
                             }
                         )
                     }
