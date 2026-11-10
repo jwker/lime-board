@@ -130,7 +130,7 @@ struct BoardScreen: View {
             .font(.system(size: 19, weight: .medium))
             .padding(.horizontal, 22)
             .padding(.vertical, 12)
-            .background(.thinMaterial)
+            .background(.thinMaterial, in: Capsule())
         }
         .padding(.bottom, 8)
     }

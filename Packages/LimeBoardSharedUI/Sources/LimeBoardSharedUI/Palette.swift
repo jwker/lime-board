@@ -3,7 +3,9 @@ import SwiftUI
 /// 界面用色。深色模式的取值由视觉稿最终确定，这里先给可用的系统色。
 public enum Palette {
     public static let boardChrome = Color.primary
-    public static let columnSurface = Color(uiColorLike: .secondarySystemGroupedBackground)
+    /// 列是压在看板背景上的半透明白，卡片是实色白。两者靠这层透明度区分。
+    public static var columnSurface: Color { Color.white.opacity(columnSurfaceOpacity) }
+    public static let columnSurfaceOpacity: Double = 0.6
     public static let columnSurfaceDark = Color(uiColorLike: .tertiarySystemGroupedBackground)
     public static let cardSurface = Color(uiColorLike: .secondarySystemGroupedBackground)
     public static let cardSurfaceElevated = Color(uiColorLike: .systemBackground)

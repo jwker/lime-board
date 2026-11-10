@@ -31,8 +31,8 @@ public struct CardFace: View {
         }
         .padding(Metrics.cardPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.cardSurfaceElevated)
-        .shadow(color: Color.black.opacity(0.2), radius: 1, x: 0, y: 1)
+        .background(Palette.cardSurfaceElevated, in: RoundedRectangle(cornerRadius: Metrics.corner))
+
     }
 
     /// 标题行。完成时标题前压一个绿色对勾圆点，对齐第一行文字基线。
@@ -65,7 +65,7 @@ public struct CardFace: View {
         }
         .frame(width: width, height: width * ratio)
         .clipped()
-        .clipped()
+        .clipShape(RoundedRectangle(cornerRadius: Metrics.corner - 2))
     }
 
     private var hasMeta: Bool {

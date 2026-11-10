@@ -88,8 +88,7 @@ public struct ColumnView: View {
         } action: { width in
             contentWidth = width
         }
-        .background(Palette.columnSurface)
-        .shadow(color: Color.black.opacity(0.2), radius: 1, x: 0, y: 1)
+        .background(Palette.columnSurface, in: RoundedRectangle(cornerRadius: Metrics.corner))
         // 列有自己的底色，不能继承看板背景给文字指定的深/浅色。
         // 这里必须用 Color.primary，而不是层级样式的 .primary：
         // 后者取的是"当前前景色"的主层级，会跟着看板的白色一起变白。

@@ -12,7 +12,7 @@ public struct LabelBars: View {
         let shown = Array(colors.prefix(Metrics.visibleLabelBars))
         HStack(spacing: Metrics.labelBarSpacing) {
             ForEach(Array(shown.enumerated()), id: \.offset) { _, hex in
-                Rectangle()
+                RoundedRectangle(cornerRadius: Metrics.labelBarCorner)
                     .fill(Color(hex: hex))
                     .frame(width: Metrics.labelBarWidth, height: Metrics.labelBarHeight)
             }

@@ -87,47 +87,63 @@ public struct BoardColumnsView: View {
         }
     }
 
-    /// 紧凑态一列占满可用宽度；展开态第一列完整、第二列露出大半。
-    /// 两者都用「可用宽度 × 比例」算列宽，切换时只改比例。
+    /// 紧凑态一屏一列并居中；展开态第一列完整、第二列露出大半。
     private func pagedLayout(mode: BoardColumnsMode) -> some View {
         GeometryReader { proxy in
-            let available = max(0, proxy.size.width - Metrics.boardHorizontalPadding * 2)
-            let width = mode == .compact
-                ? available
-                : available * Metrics.expandedColumnFraction
-            pagedScroll(width: width, mode: mode)
+            let screen = proxy.size.width
+            let available = max(0, screen - Metrics.boardHorizontalPadding * 2)
+
+            if mode == .compact {
+                compactPaging(pageWidth: screen)
+            } else {
+                expandedPaging(columnWidth: available * Metrics.expandedColumnFraction)
+            }
         }
     }
 
-    @ViewBuilder
-    private func pagedScroll(width: CGFloat, mode: BoardColumnsMode) -> some View {
-        // 紧凑态列间距取两侧留边之和，这样相邻列正好被推到屏幕外，不会露出窄边。
-        let spacing = mode == .compact
-            ? Metrics.boardHorizontalPadding * 2
-            : Metrics.columnSpacing
-        let content = ScrollView(.horizontal) {
-            LazyHStack(alignment: .top, spacing: spacing) {
+    /// 一页正好一屏，列在页内留边。页宽相同，翻页偏移就是屏宽的整数倍，不会错位。
+    private func compactPaging(pageWidth: CGFloat) -> some View {
+        ScrollView(.horizontal) {
+            LazyHStack(alignment: .top, spacing: 0) {
                 ForEach(columns) { column in
                     columnView(column)
-                        .frame(width: width)
+                        .padding(.horizontal, Metrics.boardHorizontalPadding)
+                        .frame(width: pageWidth)
                 }
                 if let onAddColumn {
                     addColumnButton(action: onAddColumn)
-                        .frame(width: width)
+                        .padding(.horizontal, Metrics.boardHorizontalPadding)
+                        .frame(width: pageWidth)
+                }
+            }
+            .scrollTargetLayout()
+            .padding(.vertical, 8)
+        }
+        .scrollTargetBehavior(.paging)
+        .scrollPosition(id: $currentColumnID)
+        .scrollIndicators(.hidden)
+    }
+
+    /// 展开态：列宽小于一屏，第二列露出一部分，按列对齐而不是整页翻。
+    private func expandedPaging(columnWidth: CGFloat) -> some View {
+        ScrollView(.horizontal) {
+            LazyHStack(alignment: .top, spacing: Metrics.columnSpacing) {
+                ForEach(columns) { column in
+                    columnView(column)
+                        .frame(width: columnWidth)
+                }
+                if let onAddColumn {
+                    addColumnButton(action: onAddColumn)
+                        .frame(width: columnWidth)
                 }
             }
             .scrollTargetLayout()
             .padding(.vertical, 8)
         }
         .contentMargins(.horizontal, Metrics.boardHorizontalPadding, for: .scrollContent)
+        .scrollTargetBehavior(.viewAligned(limitBehavior: .always))
         .scrollPosition(id: $currentColumnID)
-
-        // 紧凑态整页翻；展开态按列对齐，第二列本来就露不全，整页翻会跳过它。
-        if mode == .compact {
-            content.scrollTargetBehavior(.paging)
-        } else {
-            content.scrollTargetBehavior(.viewAligned(limitBehavior: .always))
-        }
+        .scrollIndicators(.hidden)
     }
 
     /// 宽屏（iPad 与 macOS）：列宽固定，窗口变宽时显示更多列，超出部分横向滚动。
@@ -170,7 +186,7 @@ public struct BoardColumnsView: View {
                 .padding(.vertical, 12)
         }
         .buttonStyle(.plain)
-        .background(Palette.addColumnSurface)
+        .background(Palette.addColumnSurface, in: RoundedRectangle(cornerRadius: Metrics.corner))
         .accessibilityIdentifier("add-column")
     }
 }

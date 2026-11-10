@@ -116,3 +116,31 @@ final class BoardViewModeTests: XCTestCase {
         XCTAssertLessThan(first.frame.midX, window.frame.maxX, "第一列应该仍在窗口内")
     }
 }
+
+/// 紧凑态翻页：滑到第二列后，列应完整居中，第一列不再露边。
+final class CompactPagingTests: XCTestCase {
+    func testSecondColumnIsCentered() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-seedDemo", "-openFirstBoard", "-boardColumnsMode", "compact"]
+        app.launch()
+
+        let window = app.windows.firstMatch
+        try XCTSkipUnless(window.frame.width <= 700, "紧凑态翻页只在 iPhone 宽度下有意义")
+
+        let first = app.descendants(matching: .any)["column-要做"]
+        let second = app.descendants(matching: .any)["column-进行中"]
+        XCTAssertTrue(first.waitForExistence(timeout: 20))
+        XCTAssertEqual(first.frame.midX, window.frame.midX, accuracy: 2, "第一列应居中")
+
+        window.swipeLeft()
+
+        // 等翻页动画结束
+        let deadline = Date().addingTimeInterval(6)
+        while Date() < deadline && abs(second.frame.midX - window.frame.midX) > 2 {
+            usleep(200_000)
+        }
+        print("第二列 midX=\(second.frame.midX) 窗口 midX=\(window.frame.midX) 第一列 midX=\(first.frame.midX)")
+        XCTAssertEqual(second.frame.midX, window.frame.midX, accuracy: 2, "第二列应居中")
+        XCTAssertLessThan(first.frame.maxX, window.frame.minX + 1, "第一列应完全移出屏幕")
+    }
+}

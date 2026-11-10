@@ -15,12 +15,13 @@ public enum Metrics {
     public static let cardSpacing: CGFloat = 8
     public static let cardPadding: CGFloat = 10
 
-    /// 全站不使用圆角。
-    public static let corner: CGFloat = 0
+    /// 少量圆角：列、卡片、封面、按钮统一用它。
+    public static let corner: CGFloat = 6
 
     /// 标签色条：固定短条，宽 44 点、高 12 点、间距 6 点、最多 3 条。
     public static let labelBarWidth: CGFloat = 44
     public static let labelBarHeight: CGFloat = 12
+    public static let labelBarCorner: CGFloat = 2
     public static let labelBarSpacing: CGFloat = 6
     public static let visibleLabelBars = 3
 }
