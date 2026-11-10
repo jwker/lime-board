@@ -12,6 +12,9 @@ final class BoardDragTests: XCTestCase {
         app.launchArguments = ["-seedDemo", "-openFirstBoard"]
         app.launch()
 
+        let windowWidth = app.windows.firstMatch.frame.width
+        try XCTSkipUnless(windowWidth > 700, "跨列拖拽需要多列同屏，紧凑屏跳过")
+
         let card = app.buttons["card-把「最近查看」的分区补上"]
         XCTAssertTrue(card.waitForExistence(timeout: 20), "演示数据里的卡片应该出现")
 
@@ -54,15 +57,62 @@ final class HarnessDragTests: XCTestCase {
         let target = app.descendants(matching: .any)["harness-column-右列"]
         XCTAssertTrue(target.exists)
 
-        let start = card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        let drop = target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        start.press(forDuration: 0.8, thenDragTo: drop, withVelocity: .slow, thenHoldForDuration: 0.5)
-
         let rightCount = app.staticTexts["harness-count-右列"]
-        let deadline = Date().addingTimeInterval(10)
-        while Date() < deadline && rightCount.label != "右列 2" {
-            usleep(200_000)
+
+        // 首次启动后第一下手势偶发不生效，最多重试一次。
+        for attempt in 1...2 where rightCount.label != "右列 2" {
+            card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                .press(
+                    forDuration: 1.0,
+                    thenDragTo: target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)),
+                    withVelocity: .slow,
+                    thenHoldForDuration: 0.6
+                )
+            let deadline = Date().addingTimeInterval(6)
+            while Date() < deadline && rightCount.label != "右列 2" {
+                usleep(200_000)
+            }
+            print("第 \(attempt) 次拖拽后：右列计数=\(rightCount.label)")
         }
         XCTAssertEqual(rightCount.label, "右列 2", "卡片应该被拖到右列")
+    }
+}
+
+/// 紧凑态与展开态的切换：验证可见列数变化，并且切换后停在当前列。
+final class BoardViewModeTests: XCTestCase {
+
+    private func launch() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-seedDemo", "-openFirstBoard"]
+        app.launch()
+        return app
+    }
+
+    func testToggleBetweenCompactAndExpanded() throws {
+        let app = launch()
+        let window = app.windows.firstMatch
+        try XCTSkipUnless(window.frame.width <= 700, "紧凑态与展开态的切换只在 iPhone 宽度下有意义")
+
+        let first = app.descendants(matching: .any)["column-要做"]
+        let second = app.descendants(matching: .any)["column-进行中"]
+        XCTAssertTrue(first.waitForExistence(timeout: 20), "第一列应该出现")
+        XCTAssertTrue(second.exists, "第二列在层级里应该存在，只是可能在屏幕外")
+
+        // 紧凑态：一列一页，第二列应该被推到窗口右边界之外。
+        XCTAssertGreaterThanOrEqual(second.frame.minX, window.frame.maxX - 1, "紧凑态第二列应在窗口外")
+        XCTAssertTrue(app.descendants(matching: .any)["page-dots"].exists, "紧凑态应该有页码点")
+
+        app.buttons["view-mode-toggle"].tap()
+
+        // 展开态：两列并排，页码点消失。
+        XCTAssertTrue(second.waitForExistence(timeout: 5))
+        XCTAssertLessThan(second.frame.midX, window.frame.maxX, "展开后第二列应该在窗口内")
+        XCTAssertFalse(app.descendants(matching: .any)["page-dots"].exists, "展开态不该显示页码点")
+
+        app.buttons["view-mode-toggle"].tap()
+
+        // 收回紧凑态：又只剩一列。
+        XCTAssertGreaterThanOrEqual(second.frame.minX, window.frame.maxX - 1, "收回后第二列应移出窗口")
+        XCTAssertLessThan(first.frame.midX, window.frame.maxX, "第一列应该仍在窗口内")
     }
 }

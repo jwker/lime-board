@@ -69,7 +69,10 @@ public struct CardFace: View {
     private var metaRow: some View {
         HStack(spacing: 8) {
             if let dueDate = card.dueDate {
+                // 日期不能被截断成 "20…"，空间不够时先挤掉后面的清单与评论标记。
                 duePill(dueDate)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .layoutPriority(1)
             }
             if card.checklistTotal > 0 {
                 Label("\(card.checklistDone)/\(card.checklistTotal)", systemImage: "checklist")

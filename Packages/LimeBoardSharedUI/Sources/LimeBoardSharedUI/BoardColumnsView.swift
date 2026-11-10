@@ -15,8 +15,17 @@ public struct CardDragRequest: Hashable, Sendable {
     }
 }
 
-/// 看板页的列布局。紧凑环境按列翻页，宽屏环境按宽度推导可见列数。
-/// 两端的列宽与列数规则相同，差别只在分页行为（技术方案 8.2 与 8.4）。
+/// 列布局的三种取值。
+/// `automatic` 按尺寸类决定（iPhone 紧凑态、iPad 与 macOS 按宽度推导），
+/// `compact` 与 `expanded` 是 iPhone 上用户手动切换的两种视图。
+public enum BoardColumnsMode: String, Sendable, CaseIterable {
+    case automatic
+    case compact
+    case expanded
+}
+
+/// 看板页的列布局。紧凑态一列按页翻，展开态并排两列，宽屏按宽度推导可见列数。
+/// 列宽与列数规则两端相同，差别只在分页行为（技术方案 8.2 与 8.4）。
 public struct BoardColumnsView: View {
     public var columns: [ColumnSummary]
     public var cards: (UUID) -> [CardSummary]
@@ -27,6 +36,9 @@ public struct BoardColumnsView: View {
     public var onAddColumn: (() -> Void)?
     /// 列菜单里「归档该列」的动作，参数是列的 id。为空时菜单不显示这一项。
     public var onArchiveColumn: ((UUID) -> Void)?
+    public var mode: BoardColumnsMode
+    /// 当前停留的列，用于切换视图时保持位置，以及给页码点提供状态。
+    @Binding public var currentColumnID: UUID?
 
     @Environment(\.horizontalSizeClass) private var sizeClass
 
@@ -37,7 +49,9 @@ public struct BoardColumnsView: View {
         onAddCard: @escaping (UUID) -> Void,
         onMoveCard: ((CardDragRequest) -> Void)? = nil,
         onAddColumn: (() -> Void)? = nil,
-        onArchiveColumn: ((UUID) -> Void)? = nil
+        onArchiveColumn: ((UUID) -> Void)? = nil,
+        mode: BoardColumnsMode = .automatic,
+        currentColumnID: Binding<UUID?> = .constant(nil)
     ) {
         self.columns = columns
         self.cards = cards
@@ -46,22 +60,33 @@ public struct BoardColumnsView: View {
         self.onMoveCard = onMoveCard
         self.onAddColumn = onAddColumn
         self.onArchiveColumn = onArchiveColumn
+        self.mode = mode
+        self._currentColumnID = currentColumnID
     }
 
     public var body: some View {
-        if isCompact {
-            pagingLayout
-        } else {
+        switch resolvedMode {
+        case .compact:
+            pagedLayout(span: 2)
+        case .expanded:
+            pagedLayout(span: 1)
+        case .automatic:
             adaptiveLayout
         }
     }
 
-    private var isCompact: Bool {
-        sizeClass == .compact
+    private var resolvedMode: BoardColumnsMode {
+        switch mode {
+        case .automatic:
+            sizeClass == .compact ? .compact : .automatic
+        case .compact, .expanded:
+            mode
+        }
     }
 
-    /// 紧凑态：一列占满可视宽度，横向按列翻页。
-    private var pagingLayout: some View {
+    /// 紧凑态一次显示一列（span 2），展开态一次显示两列（span 1）。
+    /// 两者共用一套参数，切换时只改 span，列宽因此连续变化。
+    private func pagedLayout(span: Int) -> some View {
         ScrollView(.horizontal) {
             LazyHStack(alignment: .top, spacing: Metrics.columnSpacing) {
                 ForEach(columns) { column in
@@ -69,7 +94,7 @@ public struct BoardColumnsView: View {
                         .containerRelativeFrame(
                             .horizontal,
                             count: 2,
-                            span: 2,
+                            span: span,
                             spacing: Metrics.columnSpacing
                         )
                 }
@@ -78,7 +103,7 @@ public struct BoardColumnsView: View {
                         .containerRelativeFrame(
                             .horizontal,
                             count: 2,
-                            span: 2,
+                            span: span,
                             spacing: Metrics.columnSpacing
                         )
                 }
@@ -88,6 +113,7 @@ public struct BoardColumnsView: View {
         }
         .contentMargins(.horizontal, Metrics.boardHorizontalPadding, for: .scrollContent)
         .scrollTargetBehavior(.paging)
+        .scrollPosition(id: $currentColumnID)
     }
 
     /// 宽屏与 iPad：可见列数 = max(2, 宽度 / 最小列宽)。

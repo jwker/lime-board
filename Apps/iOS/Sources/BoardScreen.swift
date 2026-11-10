@@ -2,7 +2,8 @@ import LimeBoardCore
 import LimeBoardSharedUI
 import SwiftUI
 
-/// 看板页：背景 + 列布局。紧凑环境按列翻页，iPad 按宽度推导列数。
+/// 看板页：背景 + 列布局 + 底部胶囊工具栏。
+/// iPhone 上可以在紧凑态（一列翻页）与展开态（并排两列）之间切换。
 struct BoardScreen: View {
     let boardID: UUID
 
@@ -10,6 +11,14 @@ struct BoardScreen: View {
     @State private var board: BoardSummary?
     @State private var columns: [ColumnSummary] = []
     @State private var cardsByColumn: [UUID: [CardSummary]] = [:]
+    @State private var currentColumnID: UUID?
+    @State private var showsSettings = false
+    /// 视图模式跨看板记住，换一个看板仍是上次选的那一种。
+    @AppStorage("boardColumnsMode") private var modeRaw = BoardColumnsMode.compact.rawValue
+
+    private var mode: BoardColumnsMode {
+        BoardColumnsMode(rawValue: modeRaw) ?? .compact
+    }
 
     var body: some View {
         Group {
@@ -17,6 +26,7 @@ struct BoardScreen: View {
                 BoardBackgroundView(background: board.background) {
                     content
                 }
+                .safeAreaInset(edge: .bottom) { bottomBar }
             } else {
                 EmptyStateView(title: "看板不存在", message: "它可能已被归档。")
             }
@@ -24,7 +34,10 @@ struct BoardScreen: View {
         .navigationTitle(board?.name ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
-        .task { reload() }
+        .sheet(isPresented: $showsSettings) {
+            SettingsPlaceholderView()
+        }
+        .task(id: boardID) { reload() }
     }
 
     @ViewBuilder
@@ -49,9 +62,59 @@ struct BoardScreen: View {
                     reload()
                 },
                 onAddColumn: { createColumn() },
-                onArchiveColumn: { columnID in archiveColumn(columnID) }
+                onArchiveColumn: { columnID in archiveColumn(columnID) },
+                mode: mode,
+                currentColumnID: $currentColumnID
             )
+            .animation(.snappy(duration: 0.28), value: modeRaw)
         }
+    }
+
+    // MARK: - 底部工具栏
+
+    private var bottomBar: some View {
+        VStack(spacing: 10) {
+            if mode == .compact, columns.count > 1 {
+                PageDots(count: columns.count, currentIndex: currentIndex)
+            }
+            HStack(spacing: 18) {
+                Menu {
+                    Button("新建列", systemImage: "plus") { createColumn() }
+                    Button("新建看板说明", systemImage: "info.circle") {}
+                } label: {
+                    Image(systemName: "line.3.horizontal")
+                }
+                .accessibilityIdentifier("board-menu")
+
+                Button {
+                    showsSettings = true
+                } label: {
+                    Image(systemName: "gearshape")
+                }
+                .accessibilityIdentifier("board-settings")
+
+                Button {
+                    toggleMode()
+                } label: {
+                    Image(systemName: mode == .compact
+                          ? "arrow.up.left.and.arrow.down.right"
+                          : "arrow.down.right.and.arrow.up.left")
+                }
+                .accessibilityIdentifier("view-mode-toggle")
+                .accessibilityLabel(mode == .compact ? "展开为两列" : "收起为一列")
+            }
+            .font(.system(size: 19, weight: .medium))
+            .padding(.horizontal, 22)
+            .padding(.vertical, 12)
+            .background(.thinMaterial, in: Capsule())
+        }
+        .padding(.bottom, 8)
+    }
+
+    private var currentIndex: Int {
+        guard let currentColumnID,
+              let index = columns.firstIndex(where: { $0.id == currentColumnID }) else { return 0 }
+        return index
     }
 
     @ToolbarContentBuilder
@@ -59,10 +122,27 @@ struct BoardScreen: View {
         ToolbarItem(placement: .primaryAction) {
             Menu {
                 Button("新建列", systemImage: "plus") { createColumn() }
-                Button("新建看板说明", systemImage: "info.circle") {}
+                Button("归档该看板", systemImage: "archivebox") { archiveBoard() }
             } label: {
                 Image(systemName: "ellipsis.circle")
             }
+        }
+    }
+
+    // MARK: - 动作
+
+    /// 切换视图时停在当前列：改 span 会让滚动位置被重置，所以在布局更新后把锚点再对齐一次。
+    private func toggleMode() {
+        let anchor = currentColumnID ?? columns.first?.id
+        let next: BoardColumnsMode = mode == .compact ? .expanded : .compact
+        withAnimation(.snappy(duration: 0.28)) {
+            modeRaw = next.rawValue
+        }
+        Task { @MainActor in
+            // 先清空再设回，让 scrollPosition 重新滚到同一列。
+            currentColumnID = nil
+            try? await Task.sleep(for: .milliseconds(30))
+            currentColumnID = anchor
         }
     }
 
@@ -75,6 +155,7 @@ struct BoardScreen: View {
             map[column.id] = (try? repository.cards(inColumn: column.id)) ?? []
         }
         cardsByColumn = map
+        if currentColumnID == nil { currentColumnID = columns.first?.id }
     }
 
     private func createColumn() {
@@ -93,5 +174,28 @@ struct BoardScreen: View {
         guard let repository = model.repository else { return }
         try? repository.archiveColumn(columnID)
         reload()
+    }
+
+    private func archiveBoard() {
+        guard let repository = model.repository else { return }
+        try? repository.archiveBoard(boardID)
+    }
+}
+
+/// 设置页。一期是占位，等设置项定稿后替换。
+struct SettingsPlaceholderView: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            EmptyStateView(title: "设置", message: "一期还没有设置项。")
+                .navigationTitle("设置")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("完成") { dismiss() }
+                    }
+                }
+        }
     }
 }

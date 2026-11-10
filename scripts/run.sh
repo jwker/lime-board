@@ -57,9 +57,18 @@ cmd_mac() {
 }
 
 cmd_sim() {
-  local device="" args=()
+  # 第一个非选项参数是设备名，之后的所有参数原样传给应用
+  # （像 -boardColumnsMode expanded 这种带值的参数，值不能被当成设备名）。
+  local device="" args=() seen_flag=0
   for arg in "$@"; do
-    if [[ "$arg" == -* ]]; then args+=("$arg"); else device="$arg"; fi
+    if [[ "$arg" == -* ]]; then
+      seen_flag=1
+      args+=("$arg")
+    elif [[ $seen_flag -eq 0 ]]; then
+      device="$arg"
+    else
+      args+=("$arg")
+    fi
   done
 
   local candidates
