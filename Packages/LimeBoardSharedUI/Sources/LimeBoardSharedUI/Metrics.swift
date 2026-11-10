@@ -3,10 +3,8 @@ import SwiftUI
 
 /// 间距、尺寸、圆角的统一定义。数值与需求文档一致的写在注释里。
 public enum Metrics {
-    /// 列宽推导用的最小宽度，见技术方案 8.4。
-    public static let columnMinWidth: CGFloat = 300
-    /// 宽屏下的列宽上限。
-    public static let columnMaxWidth: CGFloat = 480
+    /// 宽屏（iPad 与 macOS）上的固定列宽。iPhone 仍按容器宽度平分，不使用这个值。
+    public static let columnWidth: CGFloat = 340
     /// 列间距。
     public static let columnSpacing: CGFloat = 12
     /// 看板页左右留边。

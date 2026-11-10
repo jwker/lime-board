@@ -120,33 +120,22 @@ public struct BoardColumnsView: View {
     }
 
     /// 宽屏与 iPad：可见列数 = max(2, 宽度 / 最小列宽)。
+    /// 宽屏（iPad 与 macOS）：列宽固定，窗口变宽时显示更多列，超出部分横向滚动。
     private var adaptiveLayout: some View {
-        GeometryReader { proxy in
-            let available = proxy.size.width - Metrics.boardHorizontalPadding * 2
-            let count = max(2, Int(available / Metrics.columnMinWidth))
-            ScrollView(.horizontal) {
-                LazyHStack(alignment: .top, spacing: Metrics.columnSpacing) {
-                    ForEach(columns) { column in
-                        columnView(column)
-                            .containerRelativeFrame(
-                                .horizontal,
-                                count: count,
-                                spacing: Metrics.columnSpacing
-                            )
-                    }
-                    if let onAddColumn {
-                        addColumnButton(action: onAddColumn)
-                            .containerRelativeFrame(
-                                .horizontal,
-                                count: count,
-                                spacing: Metrics.columnSpacing
-                            )
-                    }
+        ScrollView(.horizontal) {
+            LazyHStack(alignment: .top, spacing: Metrics.columnSpacing) {
+                ForEach(columns) { column in
+                    columnView(column)
+                        .frame(width: Metrics.columnWidth)
                 }
-                .padding(.vertical, 8)
+                if let onAddColumn {
+                    addColumnButton(action: onAddColumn)
+                        .frame(width: Metrics.columnWidth)
+                }
             }
-            .contentMargins(.horizontal, Metrics.boardHorizontalPadding, for: .scrollContent)
+            .padding(.vertical, 8)
         }
+        .contentMargins(.horizontal, Metrics.boardHorizontalPadding, for: .scrollContent)
     }
 
     private func columnView(_ column: ColumnSummary) -> some View {

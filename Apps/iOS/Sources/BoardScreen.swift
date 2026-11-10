@@ -15,11 +15,20 @@ struct BoardScreen: View {
     @State private var currentColumnID: UUID?
     @State private var showsSettings = false
     @State private var backgroundPick: PhotosPickerItem?
-    /// 视图模式跨看板记住，换一个看板仍是上次选的那一种。
-    @AppStorage("boardColumnsMode") private var modeRaw = BoardColumnsMode.compact.rawValue
+    /// 视图模式跨看板记住。默认 automatic：iPhone 解析成紧凑态，iPad 用固定列宽。
+    @AppStorage("boardColumnsMode") private var modeRaw = BoardColumnsMode.automatic.rawValue
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     private var mode: BoardColumnsMode {
-        BoardColumnsMode(rawValue: modeRaw) ?? .compact
+        BoardColumnsMode(rawValue: modeRaw) ?? .automatic
+    }
+
+    /// 界面按解析后的模式显示：automatic 在紧凑宽度下就是紧凑态。
+    private var resolvedMode: BoardColumnsMode {
+        switch mode {
+        case .automatic: sizeClass == .compact ? .compact : .automatic
+        case .compact, .expanded: mode
+        }
     }
 
     var body: some View {
@@ -86,7 +95,7 @@ struct BoardScreen: View {
 
     private var bottomBar: some View {
         VStack(spacing: 10) {
-            if mode == .compact, columns.count > 1 {
+            if resolvedMode == .compact, columns.count > 1 {
                 PageDots(count: columns.count, currentIndex: currentIndex)
             }
             HStack(spacing: 18) {
@@ -105,15 +114,18 @@ struct BoardScreen: View {
                 }
                 .accessibilityIdentifier("board-settings")
 
-                Button {
-                    toggleMode()
-                } label: {
-                    Image(systemName: mode == .compact
-                          ? "arrow.up.left.and.arrow.down.right"
-                          : "arrow.down.right.and.arrow.up.left")
+                // 宽屏（iPad）列数由窗口宽度决定，不需要切换，按钮直接隐藏。
+                if resolvedMode != .automatic {
+                    Button {
+                        toggleMode()
+                    } label: {
+                        Image(systemName: resolvedMode == .compact
+                              ? "arrow.up.left.and.arrow.down.right"
+                              : "arrow.down.right.and.arrow.up.left")
+                    }
+                    .accessibilityIdentifier("view-mode-toggle")
+                    .accessibilityLabel(resolvedMode == .compact ? "展开为两列" : "收起为一列")
                 }
-                .accessibilityIdentifier("view-mode-toggle")
-                .accessibilityLabel(mode == .compact ? "展开为两列" : "收起为一列")
             }
             .font(.system(size: 19, weight: .medium))
             .padding(.horizontal, 22)
@@ -173,7 +185,7 @@ struct BoardScreen: View {
     /// 切换视图时停在当前列：改 span 会让滚动位置被重置，所以在布局更新后把锚点再对齐一次。
     private func toggleMode() {
         let anchor = currentColumnID ?? columns.first?.id
-        let next: BoardColumnsMode = mode == .compact ? .expanded : .compact
+        let next: BoardColumnsMode = resolvedMode == .compact ? .expanded : .compact
         withAnimation(.snappy(duration: 0.28)) {
             modeRaw = next.rawValue
         }
