@@ -54,7 +54,8 @@ public struct CardFace: View {
     /// 不用 aspectRatio：列表里的高度提案是无限的，占位色块会把整列撑满。
     private var cover: some View {
         let ratio: CGFloat = card.coverAspect == .square ? 1 : 9.0 / 16.0
-        let width = cardWidth ?? 320
+        // cardWidth 是卡片外框宽度，封面还要再减掉卡片自身的内边距，否则会顶到卡片边缘。
+        let width = max(0, (cardWidth ?? 320) - Metrics.cardPadding * 2)
         return Group {
             if let coverImage {
                 coverImage.resizable().scaledToFill()

@@ -201,6 +201,11 @@ extension CardDragRequest {
             let index = beforeCardID.flatMap { before in
                 destination.firstIndex { $0.id == before }
             } ?? destination.count
+            // 落下时 reorderContainer 与 dropDestination 可能各回调一次，
+            // 目标位置与当前位置相同时直接跳过，避免写两遍库、重建两遍视图。
+            if let current = destination.firstIndex(where: { $0.id == cardID }), current == index {
+                continue
+            }
             _ = try repository.moveCard(cardID, to: destinationColumnID, at: index)
         }
     }

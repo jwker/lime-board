@@ -76,8 +76,11 @@ struct BoardScreen: View {
                 onAddCard: { columnID in addCard(to: columnID) },
                 onMoveCard: { request in
                     guard let repository = model.repository else { return }
-                    try? request.apply(to: repository)
-                    reload()
+                    // 写库放到下一个主线程周期，先让系统的落下动画跑完，避免"卡一下"。
+                    Task { @MainActor in
+                        try? request.apply(to: repository)
+                        reload()
+                    }
                 },
                 onAddColumn: { createColumn() },
                 onArchiveColumn: { columnID in archiveColumn(columnID) },

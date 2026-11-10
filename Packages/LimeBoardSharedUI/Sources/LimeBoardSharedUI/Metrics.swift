@@ -18,10 +18,10 @@ public enum Metrics {
     /// 少量圆角：列、卡片、封面、按钮统一用它。
     public static let corner: CGFloat = 6
 
-    /// 标签色条：固定短条，宽 44 点、高 12 点、间距 6 点、最多 3 条。
-    public static let labelBarWidth: CGFloat = 44
-    public static let labelBarHeight: CGFloat = 12
+    /// 标签色条：固定短条，宽 40 点、高 4 点、间距 4 点、最多 3 条。
+    public static let labelBarWidth: CGFloat = 40
+    public static let labelBarHeight: CGFloat = 4
     public static let labelBarCorner: CGFloat = 2
-    public static let labelBarSpacing: CGFloat = 6
+    public static let labelBarSpacing: CGFloat = 4
     public static let visibleLabelBars = 3
 }

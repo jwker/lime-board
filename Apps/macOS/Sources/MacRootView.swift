@@ -86,8 +86,10 @@ struct MacBoardScreen: View {
                             },
                             onMoveCard: { request in
                                 guard let repository = model.repository else { return }
-                                try? request.apply(to: repository)
-                                model.reloadBoard()
+                                Task { @MainActor in
+                                    try? request.apply(to: repository)
+                                    model.reloadBoard()
+                                }
                             },
                             onAddColumn: {
                                 if let repository = model.repository {
