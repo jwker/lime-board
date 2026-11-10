@@ -21,6 +21,24 @@ Packages/LimeBoardCore   模型、仓储、图片、导出（不依赖界面）
 Packages/LimeBoardSharedUI  设计 token 与共享组件
 ```
 
+## 不开 Xcode 的运行脚本
+
+`scripts/run.sh` 把常用命令固定下来，避免每次都开 Xcode：
+
+```bash
+scripts/run.sh mac                                  # 构建并启动 macOS 版，增量 3~5 秒
+scripts/run.sh sim "iPad Pro 13-inch (M5)" -seedDemo # 装到模拟器并启动
+scripts/run.sh device                               # 装到已连接的真机并启动
+scripts/run.sh sim-open                             # 打开模拟器窗口
+scripts/run.sh list                                 # 列出可用模拟器与真机
+scripts/run.sh test                                 # 单元测试 + 界面测试
+scripts/run.sh build                                # 只构建两端
+```
+
+调界面建议用 macOS 版：没有模拟器开销，构建产物在 `build/DerivedData`（已被 git 忽略）。模拟器命令会自己挑一台运行时装好的设备，Xcode 里同名的无效条目会被跳过。
+
+真机运行需要在 `configs/Signing.xcconfig` 填好 `DEVELOPMENT_TEAM`，首次运行会要求设备解锁并信任这台电脑。
+
 ## 构建
 
 工程文件是生成的，改过 `project.yml` 之后重新生成：
