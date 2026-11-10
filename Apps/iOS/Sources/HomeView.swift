@@ -105,12 +105,12 @@ private struct BoardRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            RoundedRectangle(cornerRadius: 6)
+            Rectangle()
                 .fill(BackgroundCatalog.linearGradient(for: board.background.gradientID))
                 .frame(width: 40, height: 28)
                 .overlay {
                     if board.background.kind == .solid {
-                        RoundedRectangle(cornerRadius: 6)
+                        Rectangle()
                             .fill(Color(hex: board.background.colorHex ?? "#3E8E68"))
                     }
                 }

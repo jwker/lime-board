@@ -46,7 +46,7 @@ struct DragHarnessView: View {
                 Text(item.title)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(10)
-                    .background(Color.white, in: RoundedRectangle(cornerRadius: 8))
+                    .background(Color.white)
                     .draggable(containerItemID: item.id)
                     .accessibilityIdentifier("harness-card-\(item.title)")
             }
@@ -57,7 +57,7 @@ struct DragHarnessView: View {
         }
         .padding(10)
         .frame(width: 160, alignment: .top)
-        .background(Color.gray.opacity(0.2), in: RoundedRectangle(cornerRadius: 12))
+        .background(Color.gray.opacity(0.2))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("harness-column-\(title)")
         .reorderContainer(for: Item.self, itemID: \.id, in: UUID.self) { difference in

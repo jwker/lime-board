@@ -18,6 +18,10 @@ public struct ColumnView: View {
 
     /// 列的内容宽度，用于给卡片封面算高度。
     @State private var contentWidth: CGFloat = 0
+    // 下面三个高度用来让列高跟着内容走，最多到可视高度。
+    @State private var headerHeight: CGFloat = 44
+    @State private var cardListHeight: CGFloat = 0
+    @State private var footerHeight: CGFloat = 40
 
     public init(
         column: ColumnSummary,
@@ -40,38 +44,51 @@ public struct ColumnView: View {
     }
 
     public var body: some View {
+        // 列高跟着卡片数量走，最多到可视高度；超出时列内的卡片区滚动。
+        GeometryReader { proxy in
+            columnBody(available: proxy.size.height)
+        }
+    }
+
+    private func columnBody(available: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             header
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight = $0 }
             ScrollView {
                 LazyVStack(spacing: Metrics.cardSpacing) {
-                ForEach(cards) { card in
-                    Button {
-                        onOpenCard(card.id)
-                    } label: {
-                        CardFace(
-                            card: card,
-                            coverImage: coverImage(card),
-                            cardWidth: contentWidth > 0 ? contentWidth : nil
-                        )
+                    ForEach(cards) { card in
+                        Button {
+                            onOpenCard(card.id)
+                        } label: {
+                            CardFace(
+                                card: card,
+                                coverImage: coverImage(card),
+                                cardWidth: contentWidth > 0 ? contentWidth : nil
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .draggable(containerItemID: card.id)
+                        .accessibilityIdentifier("card-\(card.title)")
                     }
-                    .buttonStyle(.plain)
-                    .draggable(containerItemID: card.id)
-                    .accessibilityIdentifier("card-\(card.title)")
-                }
                     .reorderable(collectionID: column.id)
                 }
                 .padding(.horizontal, Metrics.cardPadding)
                 .padding(.bottom, Metrics.cardSpacing)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { cardListHeight = $0 }
             }
+            .frame(height: cardAreaHeight(available: available))
+            .scrollDisabled(cardListHeight <= cardAreaHeight(available: available))
             footer
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { footerHeight = $0 }
         }
+        // 只覆盖内容高度，撑满屏幕的是可视高度上限而不是背景。
+        .frame(height: columnHeight(available: available), alignment: .top)
         .onGeometryChange(for: CGFloat.self) { proxy in
             proxy.size.width - Metrics.cardPadding * 2
         } action: { width in
             contentWidth = width
         }
-        .frame(maxHeight: .infinity, alignment: .top)
-        .background(Palette.columnSurface, in: RoundedRectangle(cornerRadius: Metrics.columnCorner))
+        .background(Palette.columnSurface)
         .shadow(color: Color.black.opacity(0.2), radius: 1, x: 0, y: 1)
         // 列有自己的底色，不能继承看板背景给文字指定的深/浅色。
         // 这里必须用 Color.primary，而不是层级样式的 .primary：
@@ -95,6 +112,16 @@ public struct ColumnView: View {
             ) ?? ReorderDifference<UUID, UUID>.Destination(position: .end, collectionID: column.id)
             onDrag?(Self.request(sources: items.map(\.id), destination: destination))
         }
+    }
+
+    /// 卡片区可用高度：内容少时等于内容高度，内容多时被可视高度截断。
+    private func cardAreaHeight(available: CGFloat) -> CGFloat {
+        let maxHeight = max(0, available - headerHeight - footerHeight)
+        return min(max(0, cardListHeight), maxHeight)
+    }
+
+    private func columnHeight(available: CGFloat) -> CGFloat {
+        min(available, headerHeight + cardListHeight + footerHeight)
     }
 
     /// 把系统给的落点翻译成界面自己的语义，数据层不需要认识 SwiftUI 的类型。

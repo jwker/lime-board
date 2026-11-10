@@ -31,7 +31,7 @@ public struct CardFace: View {
         }
         .padding(Metrics.cardPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.cardSurfaceElevated, in: RoundedRectangle(cornerRadius: Metrics.cardCorner))
+        .background(Palette.cardSurfaceElevated)
         .shadow(color: Color.black.opacity(0.2), radius: 1, x: 0, y: 1)
     }
 
@@ -65,7 +65,7 @@ public struct CardFace: View {
         }
         .frame(width: width, height: width * ratio)
         .clipped()
-        .clipShape(RoundedRectangle(cornerRadius: Metrics.cardCorner - 4))
+        .clipped()
     }
 
     private var hasMeta: Bool {
@@ -106,7 +106,7 @@ public struct CardFace: View {
                 .foregroundStyle(Color.white)
                 .padding(.horizontal, 6)
                 .padding(.vertical, 2)
-                .background(fill, in: RoundedRectangle(cornerRadius: 4))
+                .background(fill)
         } else {
             Label(CardDateFormat.pill(date), systemImage: "clock")
                 .font(.caption)
