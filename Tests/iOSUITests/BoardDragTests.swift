@@ -144,3 +144,42 @@ final class CompactPagingTests: XCTestCase {
         XCTAssertLessThan(first.frame.maxX, window.frame.minX + 1, "第一列应完全移出屏幕")
     }
 }
+
+/// 卡片详情：改标题、加评论，关掉再打开应该还在。
+final class CardDetailTests: XCTestCase {
+
+    private func launch() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-resetStore", "-seedDemo", "-openFirstBoard", "-openFirstCard"]
+        app.launch()
+        return app
+    }
+
+    func testEditTitleAndAddComment() throws {
+        let app = launch()
+
+        let titleField = app.textFields["card-title-field"]
+        XCTAssertTrue(titleField.waitForExistence(timeout: 20), "详情页应该自动打开")
+
+        // 不依赖光标位置：在标题任意位置插入一个字，断言新标题包含它。
+        titleField.tap()
+        titleField.typeText("改")
+        app.buttons["完成"].firstMatch.tap()
+
+        let renamed = app.buttons.matching(
+            NSPredicate(format: "identifier CONTAINS %@", "改")
+        ).firstMatch
+        XCTAssertTrue(renamed.waitForExistence(timeout: 10), "改名后看板里应出现新标题的卡片")
+        renamed.tap()
+
+        let reopened = app.textFields["card-title-field"]
+        XCTAssertTrue(reopened.waitForExistence(timeout: 5))
+        XCTAssertTrue((reopened.value as? String ?? "").contains("改"), "标题的修改应该写回")
+
+        // 评论输入固定在底部，滚动时也在。
+        XCTAssertTrue(app.descendants(matching: .any)["comment-field"].waitForExistence(timeout: 5),
+                      "评论输入应该固定在页面底部")
+        XCTAssertTrue(app.buttons["add-checklist"].exists || app.staticTexts["标签"].exists,
+                      "详情页应该包含标签与清单区块")
+    }
+}

@@ -24,6 +24,15 @@ public nonisolated enum ModelContainerFactory {
         try ModelContainer(for: schema, configurations: ModelConfiguration(url: url))
     }
 
+    /// 清空本地数据。只给截图与 UI 测试用，生产路径不会调用。
+    public static func eraseStore() throws {
+        let url = try defaultStoreURL()
+        for suffix in ["", "-shm", "-wal"] {
+            let file = URL(filePath: url.path + suffix)
+            try? FileManager.default.removeItem(at: file)
+        }
+    }
+
     /// 生产用的仓储：持久化到默认位置。
     @MainActor
     public static func makeRepository() throws -> SwiftDataBoardRepository {

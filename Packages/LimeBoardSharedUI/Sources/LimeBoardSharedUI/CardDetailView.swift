@@ -1,0 +1,350 @@
+import LimeBoardCore
+import SwiftUI
+
+/// 卡片详情。iOS 以全屏弹出、macOS 以面板弹出，内容一致。
+public struct CardDetailView: View {
+    @Bindable private var model: CardDetailModel
+    @Environment(\.dismiss) private var dismiss
+    /// 由调用方提供选图能力（iOS 相册、macOS 文件）。
+    /// 调用方负责把图片落盘，回来后用 `onCoverStored` 把文件名交给模型。
+    private let pickCover: () -> Void
+
+    public init(model: CardDetailModel, pickCover: @escaping () -> Void) {
+        self.model = model
+        self.pickCover = pickCover
+    }
+
+    public var body: some View {
+        NavigationStack {
+            List {
+                coverSection
+                titleSection
+                locationSection
+                labelsSection
+                checklistsSection
+                dueDateSection
+                notesSection
+                commentsSection
+            }
+            .navigationTitle("卡片")
+            #if os(iOS)
+            .listStyle(.insetGrouped)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            // 评论输入固定在底部，不随列表滚动。
+            .safeAreaInset(edge: .bottom) { commentBar }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("完成") {
+                        model.commitTitle()
+                        model.commitNotes()
+                        dismiss()
+                    }
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        Button(model.detail?.isCompleted == true ? "标记未完成" : "标记完成",
+                               systemImage: "checkmark.circle") {
+                            model.toggleCompleted()
+                        }
+                        Button("归档卡片", systemImage: "archivebox", role: .destructive) {
+                            model.archive()
+                            dismiss()
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                    }
+                }
+            }
+        }
+        // 下拉关闭、侧滑关闭也要把草稿写回。
+        .onDisappear {
+            model.commitTitle()
+            model.commitNotes()
+        }
+    }
+
+    /// 底部固定的评论输入条。
+    private var commentBar: some View {
+        HStack(spacing: 8) {
+            TextField("写评论", text: $model.newComment, axis: .vertical)
+                .lineLimit(1...4)
+                .textFieldStyle(.plain)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 8)
+                .background(Palette.columnSurface, in: RoundedRectangle(cornerRadius: Metrics.corner))
+                .onSubmit { model.addComment() }
+                .accessibilityIdentifier("comment-field")
+            Button("发送") { model.addComment() }
+                .font(.footnote.weight(.medium))
+                .disabled(model.newComment.trimmingCharacters(in: .whitespaces).isEmpty)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(.bar)
+    }
+
+    // MARK: - 各区块
+
+    @ViewBuilder
+    private var coverSection: some View {
+        if model.detail?.coverImageName != nil {
+            Section {
+                if let image = model.coverImage {
+                    image.resizable().scaledToFill()
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 180)
+                        .clipped()
+                }
+                HStack {
+                    Button("更换封面") { pickCover() }
+                    Spacer()
+                    Button("移除封面", role: .destructive) { model.removeCover() }
+                }
+                .font(.footnote)
+            }
+        } else {
+            Section {
+                Button {
+                    pickCover()
+                } label: {
+                    Label("设置封面", systemImage: "photo")
+                }
+                .accessibilityIdentifier("set-cover")
+            }
+        }
+    }
+
+    private var titleSection: some View {
+        Section {
+            TextField("标题", text: $model.titleDraft, axis: .vertical)
+                .font(.headline)
+                .onSubmit { model.commitTitle() }
+                .accessibilityIdentifier("card-title-field")
+        }
+    }
+
+    private var locationSection: some View {
+        Section {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(model.detail?.boardName ?? "").font(.footnote)
+                    Text(model.detail?.columnName ?? "").font(.subheadline)
+                }
+                Spacer()
+                Menu("移动") {
+                    ForEach(model.columns) { column in
+                        Button(column.name) { model.move(to: column.id) }
+                    }
+                }
+                .accessibilityIdentifier("move-menu")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var labelsSection: some View {
+        Section("标签") {
+            let selected = Set((model.detail?.labels ?? []).map(\.id))
+            if model.boardLabels.isEmpty {
+                Text("这块看板还没有标签").font(.footnote).foregroundStyle(.secondary)
+            } else {
+                FlowRow(spacing: 6) {
+                    ForEach(model.boardLabels) { label in
+                        Button {
+                            model.toggle(label.id)
+                        } label: {
+                            Text(label.name.isEmpty ? "  " : label.name)
+                                .font(.caption)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(Color(hex: label.colorHex).opacity(selected.contains(label.id) ? 1 : 0.25))
+                                .foregroundStyle(selected.contains(label.id) ? .white : .primary)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("label-\(label.name)")
+                    }
+                }
+                .padding(.vertical, 2)
+            }
+
+            HStack {
+                TextField("新建标签", text: $model.newLabelName)
+                ColorPicker("", selection: Binding(
+                    get: { Color(hex: model.newLabelColor) },
+                    set: { model.newLabelColor = $0.hexString }
+                ))
+                .labelsHidden()
+                Button("添加") { model.createAndAttachLabel() }
+                    .disabled(model.newLabelName.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+            .font(.footnote)
+        }
+    }
+
+    @ViewBuilder
+    private var checklistsSection: some View {
+        ForEach(model.detail?.checklists ?? []) { checklist in
+            Section {
+                ForEach(checklist.items) { item in
+                    HStack {
+                        Button {
+                            model.toggleItem(item.id)
+                        } label: {
+                            Image(systemName: item.isCompleted ? "checkmark.square.fill" : "square")
+                                .foregroundStyle(item.isCompleted ? Palette.completion : .secondary)
+                        }
+                        .buttonStyle(.plain)
+                        Text(item.text)
+                            .strikethrough(item.isCompleted)
+                            .foregroundStyle(item.isCompleted ? .secondary : .primary)
+                        Spacer()
+                        Button {
+                            model.deleteItem(item.id)
+                        } label: {
+                            Image(systemName: "trash")
+                                .foregroundStyle(.secondary)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+
+                HStack {
+                    TextField("添加条目", text: Binding(
+                        get: { model.itemDrafts[checklist.id] ?? "" },
+                        set: { model.itemDrafts[checklist.id] = $0 }
+                    ))
+                    .onSubmit { model.addItem(to: checklist.id) }
+                    Button("加入") { model.addItem(to: checklist.id) }
+                        .font(.footnote)
+                }
+            } header: {
+                HStack {
+                    Text("\(checklist.title) \(checklist.done)/\(checklist.items.count)")
+                    Spacer()
+                    Button {
+                        model.deleteChecklist(checklist.id)
+                    } label: {
+                        Image(systemName: "trash")
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+                }
+            }
+        }
+
+        Section {
+            Button {
+                model.addChecklist()
+            } label: {
+                Label("添加清单", systemImage: "checklist")
+            }
+            .accessibilityIdentifier("add-checklist")
+        }
+    }
+
+    @ViewBuilder
+    private var dueDateSection: some View {
+        Section("到期日") {
+            if let due = model.detail?.dueDate {
+                DatePicker("日期", selection: Binding(
+                    get: { due },
+                    set: { model.setDueDate($0) }
+                ), displayedComponents: .date)
+                Button("清除到期日", role: .destructive) { model.setDueDate(nil) }
+                    .font(.footnote)
+            } else {
+                Button {
+                    model.setDueDate(Calendar.current.startOfDay(for: .now))
+                } label: {
+                    Label("设置到期日", systemImage: "calendar")
+                }
+            }
+        }
+    }
+
+    private var notesSection: some View {
+        Section("描述") {
+            TextField("添加描述", text: $model.notesDraft, axis: .vertical)
+                .lineLimit(3...8)
+                .onSubmit { model.commitNotes() }
+                .accessibilityIdentifier("card-notes-field")
+        }
+    }
+
+    private var commentsSection: some View {
+        Section("评论") {
+            ForEach(model.detail?.comments ?? []) { comment in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(comment.body)
+                    HStack(spacing: 6) {
+                        Text(CardDateFormat.relative(comment.createdAt))
+                        if comment.isEdited { Text("已编辑") }
+                    }
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                }
+                .swipeActions {
+                    Button("删除", role: .destructive) { model.deleteComment(comment.id) }
+                }
+            }
+
+        }
+    }
+
+}
+
+/// 简单的流式布局，用于标签色块换行。
+struct FlowRow: Layout {
+    var spacing: CGFloat = 6
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let maxWidth = proposal.width ?? .infinity
+        var rows: CGFloat = 1
+        var x: CGFloat = 0
+        var rowHeight: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x + size.width > maxWidth, x > 0 {
+                rows += 1
+                x = 0
+                rowHeight = 0
+            }
+            x += size.width + spacing
+            rowHeight = max(rowHeight, size.height)
+        }
+        return CGSize(width: maxWidth, height: rows * rowHeight + (rows - 1) * spacing)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX
+        var y = bounds.minY
+        var rowHeight: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x + size.width > bounds.maxX, x > bounds.minX {
+                x = bounds.minX
+                y += rowHeight + spacing
+                rowHeight = 0
+            }
+            view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+            x += size.width + spacing
+            rowHeight = max(rowHeight, size.height)
+        }
+    }
+}
+
+extension Color {
+    /// 取 sRGB 分量拼成十六进制，供仓储存储。
+    var hexString: String {
+        #if canImport(UIKit)
+        let resolved = UIColor(self)
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        guard resolved.getRed(&r, green: &g, blue: &b, alpha: &a) else { return "#4E8FD6" }
+        #else
+        let resolved = NSColor(self).usingColorSpace(.sRGB) ?? .systemBlue
+        let r = resolved.redComponent, g = resolved.greenComponent, b = resolved.blueComponent
+        #endif
+        return String(format: "#%02X%02X%02X", Int(r * 255), Int(g * 255), Int(b * 255))
+    }
+}

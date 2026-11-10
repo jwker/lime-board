@@ -21,6 +21,8 @@ final class MacAppModel {
     let imageStore: ImageStore?
     let images: MediaImages
 
+    /// 截图与冒烟测试用：启动后自动打开第一张卡片。
+    var openFirstCardAfterLaunch = false
     var selectedSpaceID: UUID?
     var selectedBoardID: UUID? {
         didSet { reloadBoard() }
@@ -31,8 +33,11 @@ final class MacAppModel {
         imageStore = store
         images = MediaImages(store: store)
         do {
-            let repository = try ModelContainerFactory.makeRepository()
             let args = ProcessInfo.processInfo.arguments
+            if args.contains("-resetStore") {
+                try? ModelContainerFactory.eraseStore()
+            }
+            let repository = try ModelContainerFactory.makeRepository()
             if args.contains("-seedDemo") {
                 try? DemoSeeder.seed(
                     into: repository,
@@ -47,6 +52,9 @@ final class MacAppModel {
         if ProcessInfo.processInfo.arguments.contains("-openFirstBoard"),
            let first = boardsBySpace.values.first?.first {
             selectedBoardID = first.id
+        }
+        if ProcessInfo.processInfo.arguments.contains("-openFirstCard") {
+            openFirstCardAfterLaunch = true
         }
     }
 
@@ -85,6 +93,18 @@ final class MacAppModel {
         guard let original = try? store.saveOriginal(data, in: .backgrounds) else { return }
         try? store.saveBlurredBackground(data, name: original.name)
         try? repository.setBackground(.image(original.name), for: boardID)
+        reloadBoard()
+    }
+
+    /// 用户选的卡片封面：复制进应用目录、生成缩略图，再写回卡片。
+    func setCoverImage(from url: URL, for detail: CardDetailModel) {
+        guard let store = imageStore else { return }
+        let accessing = url.startAccessingSecurityScopedResource()
+        defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+        guard let data = try? Data(contentsOf: url),
+              let original = try? store.saveOriginal(data, in: .covers) else { return }
+        try? store.saveThumbnail(data, name: original.name)
+        detail.setCover(name: original.name, aspect: .wide)
         reloadBoard()
     }
 

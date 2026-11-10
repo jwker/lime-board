@@ -14,7 +14,11 @@ struct BoardScreen: View {
     @State private var cardsByColumn: [UUID: [CardSummary]] = [:]
     @State private var currentColumnID: UUID?
     @State private var showsSettings = false
+    @State private var showsCoverPicker = false
     @State private var backgroundPick: PhotosPickerItem?
+    @State private var detailCardID: UUID?
+    @State private var coverPickCard: CardDetailModel?
+    @State private var coverPickItem: PhotosPickerItem?
     /// 视图模式跨看板记住。默认 automatic：iPhone 解析成紧凑态，iPad 用固定列宽。
     @AppStorage("boardColumnsMode") private var modeRaw = BoardColumnsMode.automatic.rawValue
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -51,6 +55,18 @@ struct BoardScreen: View {
         .sheet(isPresented: $showsSettings) {
             SettingsPlaceholderView()
         }
+        .fullScreenCover(isPresented: Binding(
+            get: { detailCardID != nil },
+            set: { if !$0 { detailCardID = nil } }
+        ), onDismiss: { reload() }) {
+            if let cardID = detailCardID, let repository = model.repository {
+                detailView(for: cardID, repository: repository)
+            }
+        }
+        .onChange(of: coverPickItem) { _, item in
+            guard let item, let model = coverPickCard else { return }
+            Task { await applyCover(from: item, to: model) }
+        }
         .onChange(of: backgroundPick) { _, item in
             guard let item else { return }
             Task { await applyBackground(from: item) }
@@ -72,7 +88,7 @@ struct BoardScreen: View {
             BoardColumnsView(
                 columns: columns,
                 cards: { cardsByColumn[$0] ?? [] },
-                onOpenCard: { _ in },
+                onOpenCard: { cardID in detailCardID = cardID },
                 onAddCard: { columnID in addCard(to: columnID) },
                 onMoveCard: { request in
                     guard let repository = model.repository else { return }
@@ -161,6 +177,32 @@ struct BoardScreen: View {
         }
     }
 
+    private func detailView(for cardID: UUID, repository: SwiftDataBoardRepository) -> some View {
+        let detailModel = CardDetailModel(
+            cardID: cardID,
+            repository: repository,
+            images: model.images
+        )
+        return CardDetailView(model: detailModel) {
+            // 选封面：先记下是哪张卡片，选完再写回。
+            coverPickCard = detailModel
+            coverPickItem = nil
+            showsCoverPicker = true
+        }
+        .photosPicker(isPresented: $showsCoverPicker, selection: $coverPickItem, matching: .images)
+    }
+
+    private func applyCover(from item: PhotosPickerItem, to detailModel: CardDetailModel) async {
+        guard let store = model.imageStore,
+              let data = try? await item.loadTransferable(type: Data.self) else { return }
+        if let original = try? store.saveOriginal(data, in: .covers) {
+            try? store.saveThumbnail(data, name: original.name)
+            detailModel.setCover(name: original.name, aspect: .wide)
+        }
+        coverPickItem = nil
+        reload()
+    }
+
     /// 选中的图片复制进应用目录，同时生成模糊底图；数据库里只记文件名。
     private func applyBackground(from item: PhotosPickerItem) async {
         guard let repository = model.repository,
@@ -210,6 +252,12 @@ struct BoardScreen: View {
         }
         cardsByColumn = map
         if currentColumnID == nil { currentColumnID = columns.first?.id }
+        // 截图与冒烟测试用：带参数启动时直接打开第一张卡片。
+        if detailCardID == nil,
+           ProcessInfo.processInfo.arguments.contains("-openFirstCard"),
+           let first = columns.first.flatMap({ map[$0.id]?.first }) {
+            detailCardID = first.id
+        }
     }
 
     private func createColumn() {

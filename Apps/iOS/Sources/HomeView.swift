@@ -29,6 +29,7 @@ struct HomeView: View {
                 }
             }
         }
+        .environment(\.locale, Locale(identifier: "zh_Hans_CN"))
         .task {
             reload()
             // 冒烟测试用：带参数启动时直接进入第一个看板。

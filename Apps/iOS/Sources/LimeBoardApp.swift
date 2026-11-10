@@ -36,8 +36,11 @@ final class AppModel {
         imageStore = store
         images = MediaImages(store: store)
         do {
-            let repository = try ModelContainerFactory.makeRepository()
             let args = ProcessInfo.processInfo.arguments
+            if args.contains("-resetStore") {
+                try? ModelContainerFactory.eraseStore()
+            }
+            let repository = try ModelContainerFactory.makeRepository()
             if args.contains("-seedDemo") {
                 try? DemoSeeder.seed(
                     into: repository,

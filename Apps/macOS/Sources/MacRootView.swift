@@ -5,6 +5,7 @@ import SwiftUI
 /// 主窗口：侧边栏（空间与看板）+ 详情（看板页）。
 struct MacRootView: View {
     @Environment(MacAppModel.self) private var model
+    private let appLocale = Locale(identifier: "zh_Hans_CN")
     /// 首次打开时侧边栏要展开，否则只看到一条空白的详情区。
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
 
@@ -53,6 +54,7 @@ struct MacRootView: View {
                 }
             }
         }
+        .environment(\.locale, Locale(identifier: "zh_Hans_CN"))
     }
 }
 
@@ -60,6 +62,9 @@ struct MacRootView: View {
 struct MacBoardScreen: View {
     @Environment(MacAppModel.self) private var model
     @State private var showsBackgroundImporter = false
+    @State private var detailCardID: UUID?
+    @State private var coverDetailModel: CardDetailModel?
+    @State private var showsCoverImporter = false
 
     var body: some View {
         Group {
@@ -77,7 +82,7 @@ struct MacBoardScreen: View {
                         BoardColumnsView(
                             columns: model.columns,
                             cards: { model.cardsByColumn[$0] ?? [] },
-                            onOpenCard: { _ in },
+                            onOpenCard: { cardID in detailCardID = cardID },
                             onAddCard: { columnID in
                                 if let repository = model.repository {
                                     _ = try? repository.createCard(title: "新卡片", in: columnID)
@@ -130,6 +135,39 @@ struct MacBoardScreen: View {
                 ) { result in
                     if case .success(let url) = result {
                         model.setBackgroundImage(from: url)
+                    }
+                }
+                .fileImporter(
+                    isPresented: $showsCoverImporter,
+                    allowedContentTypes: [.image]
+                ) { result in
+                    if case .success(let url) = result, let detail = coverDetailModel {
+                        model.setCoverImage(from: url, for: detail)
+                    }
+                }
+                .onAppear {
+                    if model.openFirstCardAfterLaunch,
+                       detailCardID == nil,
+                       let first = model.columns.first.flatMap({ model.cardsByColumn[$0.id]?.first }) {
+                        detailCardID = first.id
+                        model.openFirstCardAfterLaunch = false
+                    }
+                }
+                .sheet(isPresented: Binding(
+                    get: { detailCardID != nil },
+                    set: { if !$0 { detailCardID = nil } }
+                ), onDismiss: { model.reloadBoard() }) {
+                    if let cardID = detailCardID, let repository = model.repository {
+                        let detailModel = CardDetailModel(
+                            cardID: cardID,
+                            repository: repository,
+                            images: model.images
+                        )
+                        CardDetailView(model: detailModel) {
+                            coverDetailModel = detailModel
+                            showsCoverImporter = true
+                        }
+                        .frame(minWidth: 520, minHeight: 620)
                     }
                 }
             } else {

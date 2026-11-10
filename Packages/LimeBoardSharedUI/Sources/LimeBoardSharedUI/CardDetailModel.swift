@@ -1,0 +1,156 @@
+import LimeBoardCore
+import SwiftUI
+
+/// 卡片详情的状态与动作。界面只管排版，写操作全部经过仓储。
+@MainActor
+@Observable
+public final class CardDetailModel {
+    private let repository: SwiftDataBoardRepository
+    private let images: MediaImages
+
+    public let cardID: UUID
+    public private(set) var detail: CardDetail?
+    public private(set) var boardLabels: [LabelSummary] = []
+    public private(set) var columns: [ColumnSummary] = []
+
+    /// 编辑中的草稿。提交后由 reload 拉回真实数据。
+    public var titleDraft: String = ""
+    public var notesDraft: String = ""
+    public var newComment: String = ""
+    public var newLabelName: String = ""
+    public var newLabelColor: String = "#4E8FD6"
+    public var itemDrafts: [UUID: String] = [:]
+
+    public init(cardID: UUID, repository: SwiftDataBoardRepository, images: MediaImages) {
+        self.cardID = cardID
+        self.repository = repository
+        self.images = images
+        reload()
+    }
+
+    public var coverImage: Image? {
+        detail?.coverImageName.flatMap(images.coverImage(named:))
+    }
+
+    public func reload() {
+        detail = try? repository.cardDetail(cardID)
+        titleDraft = detail?.title ?? ""
+        notesDraft = detail?.notes ?? ""
+        if let boardID = detail?.boardID {
+            boardLabels = (try? repository.labelList(in: boardID)) ?? []
+            columns = (try? repository.columns(in: boardID)) ?? []
+        }
+    }
+
+    // MARK: - 基本字段
+
+    public func commitTitle() {
+        let trimmed = titleDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed != detail?.title else {
+            titleDraft = detail?.title ?? titleDraft
+            return
+        }
+        try? repository.setTitle(trimmed, of: cardID)
+        reload()
+    }
+
+    public func commitNotes() {
+        guard notesDraft != detail?.notes else { return }
+        try? repository.setNotes(notesDraft, of: cardID)
+        reload()
+    }
+
+    public func toggleCompleted() {
+        try? repository.toggleCompleted(cardID)
+        reload()
+    }
+
+    public func setDueDate(_ date: Date?) {
+        try? repository.setDueDate(date, of: cardID)
+        reload()
+    }
+
+    // MARK: - 位置
+
+    public func move(to columnID: UUID) {
+        _ = try? repository.moveCard(cardID, to: columnID, at: Int.max)
+        reload()
+    }
+
+    // MARK: - 标签
+
+    public func toggle(_ labelID: UUID) {
+        try? repository.toggleLabel(labelID, on: cardID)
+        reload()
+    }
+
+    public func createAndAttachLabel() {
+        guard let boardID = detail?.boardID else { return }
+        let name = newLabelName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let id = try? repository.createLabel(in: boardID, colorHex: newLabelColor, name: name) else { return }
+        try? repository.toggleLabel(id, on: cardID)
+        newLabelName = ""
+        reload()
+    }
+
+    // MARK: - 清单
+
+    public func addChecklist() {
+        _ = try? repository.createChecklist(in: cardID, title: "清单")
+        reload()
+    }
+
+    public func deleteChecklist(_ id: UUID) {
+        try? repository.deleteChecklist(id)
+        reload()
+    }
+
+    public func addItem(to checklistID: UUID) {
+        let text = (itemDrafts[checklistID] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        _ = try? repository.addItem(to: checklistID, text: text)
+        itemDrafts[checklistID] = ""
+        reload()
+    }
+
+    public func toggleItem(_ id: UUID) {
+        try? repository.toggleItem(id)
+        reload()
+    }
+
+    public func deleteItem(_ id: UUID) {
+        try? repository.deleteItem(id)
+        reload()
+    }
+
+    // MARK: - 评论
+
+    public func addComment() {
+        let text = newComment.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        _ = try? repository.addComment(to: cardID, body: text)
+        newComment = ""
+        reload()
+    }
+
+    public func deleteComment(_ id: UUID) {
+        try? repository.deleteComment(id)
+        reload()
+    }
+
+    // MARK: - 封面与归档
+
+    public func setCover(name: String, aspect: CoverAspect) {
+        try? repository.setCover(name, aspect: aspect, of: cardID)
+        reload()
+    }
+
+    public func removeCover() {
+        try? repository.setCover(nil, aspect: nil, of: cardID)
+        reload()
+    }
+
+    public func archive() {
+        try? repository.archiveCard(cardID)
+    }
+}
