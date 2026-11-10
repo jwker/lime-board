@@ -1,5 +1,6 @@
 import LimeBoardCore
 import LimeBoardSharedUI
+import PhotosUI
 import SwiftUI
 
 /// 看板页：背景 + 列布局 + 底部胶囊工具栏。
@@ -13,6 +14,7 @@ struct BoardScreen: View {
     @State private var cardsByColumn: [UUID: [CardSummary]] = [:]
     @State private var currentColumnID: UUID?
     @State private var showsSettings = false
+    @State private var backgroundPick: PhotosPickerItem?
     /// 视图模式跨看板记住，换一个看板仍是上次选的那一种。
     @AppStorage("boardColumnsMode") private var modeRaw = BoardColumnsMode.compact.rawValue
 
@@ -23,7 +25,10 @@ struct BoardScreen: View {
     var body: some View {
         Group {
             if let board {
-                BoardBackgroundView(background: board.background) {
+                BoardBackgroundView(
+                    background: board.background,
+                    backgroundImage: board.background.imageName.flatMap(model.images.backgroundImage(named:))
+                ) {
                     content
                 }
                 .safeAreaInset(edge: .bottom) { bottomBar }
@@ -36,6 +41,10 @@ struct BoardScreen: View {
         .toolbar { toolbar }
         .sheet(isPresented: $showsSettings) {
             SettingsPlaceholderView()
+        }
+        .onChange(of: backgroundPick) { _, item in
+            guard let item else { return }
+            Task { await applyBackground(from: item) }
         }
         .task(id: boardID) { reload() }
     }
@@ -63,6 +72,9 @@ struct BoardScreen: View {
                 },
                 onAddColumn: { createColumn() },
                 onArchiveColumn: { columnID in archiveColumn(columnID) },
+                coverImage: { card in
+                    card.coverImageName.flatMap(model.images.coverImage(named:))
+                },
                 mode: mode,
                 currentColumnID: $currentColumnID
             )
@@ -122,11 +134,38 @@ struct BoardScreen: View {
         ToolbarItem(placement: .primaryAction) {
             Menu {
                 Button("新建列", systemImage: "plus") { createColumn() }
+                PhotosPicker(selection: $backgroundPick, matching: .images) {
+                    Label("设置背景图片", systemImage: "photo")
+                }
+                Button("移除背景", systemImage: "xmark.circle") { removeBackground() }
+                Divider()
                 Button("归档该看板", systemImage: "archivebox") { archiveBoard() }
             } label: {
                 Image(systemName: "ellipsis.circle")
             }
         }
+    }
+
+    /// 选中的图片复制进应用目录，同时生成模糊底图；数据库里只记文件名。
+    private func applyBackground(from item: PhotosPickerItem) async {
+        guard let repository = model.repository,
+              let store = model.imageStore,
+              let data = try? await item.loadTransferable(type: Data.self) else { return }
+        do {
+            let original = try store.saveOriginal(data, in: .backgrounds)
+            try store.saveBlurredBackground(data, name: original.name)
+            try repository.setBackground(.image(original.name), for: boardID)
+        } catch {
+            return
+        }
+        backgroundPick = nil
+        reload()
+    }
+
+    private func removeBackground() {
+        guard let repository = model.repository else { return }
+        try? repository.setBackground(.defaultSolid, for: boardID)
+        reload()
     }
 
     // MARK: - 动作

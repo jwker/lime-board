@@ -1,4 +1,5 @@
 import LimeBoardCore
+import LimeBoardSharedUI
 import SwiftUI
 
 @main
@@ -27,12 +28,21 @@ final class AppModel {
     }
 
     private(set) var state: State
+    let imageStore: ImageStore?
+    let images: MediaImages
 
     init() {
+        let store = (try? ImageStore.defaultRoot()).map(ImageStore.init(root:))
+        imageStore = store
+        images = MediaImages(store: store)
         do {
             let repository = try ModelContainerFactory.makeRepository()
-            if ProcessInfo.processInfo.arguments.contains("-seedDemo") {
-                try? DemoSeeder.seed(into: repository)
+            let args = ProcessInfo.processInfo.arguments
+            if args.contains("-seedDemo") {
+                try? DemoSeeder.seed(
+                    into: repository,
+                    imageStore: args.contains("-seedImages") ? store : nil
+                )
             }
             state = .ready(repository)
         } catch {

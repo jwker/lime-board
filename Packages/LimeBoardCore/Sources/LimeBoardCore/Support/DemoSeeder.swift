@@ -3,9 +3,15 @@ import Foundation
 /// 演示数据。只用于预览、截图与冒烟测试，生产路径不会调用它。
 /// 已有数据时直接返回，可以反复调用。
 public enum DemoSeeder {
+    /// `imageStore` 不为空时，顺便给看板设置一张背景图、给第一张卡片设置封面，
+    /// 用来验证图片通路（降采样、模糊底图、封面缩略图）。
     @discardableResult
     @MainActor
-    public static func seed(into repository: SwiftDataBoardRepository, now: Date = .now) throws -> Bool {
+    public static func seed(
+        into repository: SwiftDataBoardRepository,
+        imageStore: ImageStore? = nil,
+        now: Date = .now
+    ) throws -> Bool {
         guard try repository.spaceList().isEmpty else { return false }
 
         let spaceID = try repository.createSpace(name: "工作")
@@ -54,6 +60,19 @@ public enum DemoSeeder {
         try repository.toggleLabel(design, on: denseB)
         try repository.toggleLabel(research, on: denseB)
         _ = try repository.createCard(title: "拖动时的手势优先级", in: doneID)
+
+        if let imageStore {
+            let data = SampleImage.makeJPEG()
+
+            let background = try imageStore.saveOriginal(data, in: .backgrounds)
+            try imageStore.saveBlurredBackground(data, name: background.name)
+            try repository.setBackground(.image(background.name), for: boardID)
+
+            let cover = try imageStore.saveOriginal(data, in: .covers)
+            try imageStore.saveThumbnail(data, name: cover.name)
+            try repository.setCover(cover.name, aspect: .wide, of: firstCardID)
+        }
         return true
     }
+
 }

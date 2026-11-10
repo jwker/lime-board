@@ -9,10 +9,15 @@ public struct ColumnView: View {
     public var onAddCard: () -> Void
     /// 拖拽回调。为空时卡片只是普通按钮，不参与拖动。
     public var onDrag: ((CardDragRequest) -> Void)?
+    /// 卡片封面图。数据库里只存文件名，图片由调用方从本地读出来。
+    public var coverImage: (CardSummary) -> Image?
     /// 列菜单里的「归档该列」。为空时菜单不显示这一项。
     public var onArchiveColumn: (() -> Void)?
     /// 底部右侧的从图片新建入口。为空时不显示。
     public var onAddCardFromMedia: (() -> Void)?
+
+    /// 列的内容宽度，用于给卡片封面算高度。
+    @State private var contentWidth: CGFloat = 0
 
     public init(
         column: ColumnSummary,
@@ -21,7 +26,8 @@ public struct ColumnView: View {
         onAddCard: @escaping () -> Void,
         onDrag: ((CardDragRequest) -> Void)? = nil,
         onArchiveColumn: (() -> Void)? = nil,
-        onAddCardFromMedia: (() -> Void)? = nil
+        onAddCardFromMedia: (() -> Void)? = nil,
+        coverImage: @escaping (CardSummary) -> Image? = { _ in nil }
     ) {
         self.column = column
         self.cards = cards
@@ -30,6 +36,7 @@ public struct ColumnView: View {
         self.onDrag = onDrag
         self.onArchiveColumn = onArchiveColumn
         self.onAddCardFromMedia = onAddCardFromMedia
+        self.coverImage = coverImage
     }
 
     public var body: some View {
@@ -41,7 +48,11 @@ public struct ColumnView: View {
                     Button {
                         onOpenCard(card.id)
                     } label: {
-                        CardFace(card: card)
+                        CardFace(
+                            card: card,
+                            coverImage: coverImage(card),
+                            cardWidth: contentWidth > 0 ? contentWidth : nil
+                        )
                     }
                     .buttonStyle(.plain)
                     .draggable(containerItemID: card.id)
@@ -53,6 +64,11 @@ public struct ColumnView: View {
                 .padding(.bottom, Metrics.cardSpacing)
             }
             footer
+        }
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.size.width - Metrics.cardPadding * 2
+        } action: { width in
+            contentWidth = width
         }
         .frame(maxHeight: .infinity, alignment: .top)
         .background(Palette.columnSurface, in: RoundedRectangle(cornerRadius: Metrics.columnCorner))

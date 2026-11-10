@@ -6,10 +6,13 @@ import SwiftUI
 public struct CardFace: View {
     public var card: CardSummary
     public var coverImage: Image?
+    /// 卡片内容区宽度。封面高度由它算出来，避免在无高度约束的列表里用 aspectRatio。
+    public var cardWidth: CGFloat?
 
-    public init(card: CardSummary, coverImage: Image? = nil) {
+    public init(card: CardSummary, coverImage: Image? = nil, cardWidth: CGFloat? = nil) {
         self.card = card
         self.coverImage = coverImage
+        self.cardWidth = cardWidth
     }
 
     public var body: some View {
@@ -47,18 +50,21 @@ public struct CardFace: View {
         }
     }
 
-    @ViewBuilder
+    /// 封面按设定比例铺满卡片宽度。高度直接用宽度算，
+    /// 不用 aspectRatio：列表里的高度提案是无限的，占位色块会把整列撑满。
     private var cover: some View {
         let ratio: CGFloat = card.coverAspect == .square ? 1 : 9.0 / 16.0
-        Group {
+        let width = cardWidth ?? 320
+        return Group {
             if let coverImage {
                 coverImage.resizable().scaledToFill()
             } else {
-                // 图片还没加载时用中性占位，避免卡片高度跳动。
+                // 图片还没读到或还没生成时用中性占位，避免卡片高度跳动。
                 Color(white: 0.85)
             }
         }
-        .aspectRatio(ratio, contentMode: .fit)
+        .frame(width: width, height: width * ratio)
+        .clipped()
         .clipShape(RoundedRectangle(cornerRadius: Metrics.cardCorner - 4))
     }
 

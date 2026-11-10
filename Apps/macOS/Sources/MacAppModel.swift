@@ -1,4 +1,5 @@
 import LimeBoardCore
+import LimeBoardSharedUI
 import Foundation
 import Observation
 
@@ -17,6 +18,8 @@ final class MacAppModel {
     private(set) var columns: [ColumnSummary] = []
     private(set) var cardsByColumn: [UUID: [CardSummary]] = [:]
     private(set) var currentBoard: BoardSummary?
+    let imageStore: ImageStore?
+    let images: MediaImages
 
     var selectedSpaceID: UUID?
     var selectedBoardID: UUID? {
@@ -24,10 +27,17 @@ final class MacAppModel {
     }
 
     init() {
+        let store = (try? ImageStore.defaultRoot()).map(ImageStore.init(root:))
+        imageStore = store
+        images = MediaImages(store: store)
         do {
             let repository = try ModelContainerFactory.makeRepository()
-            if ProcessInfo.processInfo.arguments.contains("-seedDemo") {
-                try? DemoSeeder.seed(into: repository)
+            let args = ProcessInfo.processInfo.arguments
+            if args.contains("-seedDemo") {
+                try? DemoSeeder.seed(
+                    into: repository,
+                    imageStore: args.contains("-seedImages") ? store : nil
+                )
             }
             state = .ready(repository)
         } catch {
@@ -63,6 +73,24 @@ final class MacAppModel {
         if selectedBoardID == nil {
             selectedBoardID = spaces.first.flatMap { boardsBySpace[$0.id]?.first?.id }
         }
+        reloadBoard()
+    }
+
+    /// 用户从磁盘选了一张背景图：复制进应用目录、生成模糊底图，再写回看板。
+    func setBackgroundImage(from url: URL) {
+        guard let repository, let store = imageStore, let boardID = selectedBoardID else { return }
+        let accessing = url.startAccessingSecurityScopedResource()
+        defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+        guard let data = try? Data(contentsOf: url) else { return }
+        guard let original = try? store.saveOriginal(data, in: .backgrounds) else { return }
+        try? store.saveBlurredBackground(data, name: original.name)
+        try? repository.setBackground(.image(original.name), for: boardID)
+        reloadBoard()
+    }
+
+    func clearBackground() {
+        guard let repository, let boardID = selectedBoardID else { return }
+        try? repository.setBackground(.defaultSolid, for: boardID)
         reloadBoard()
     }
 

@@ -19,7 +19,7 @@ public struct BoardBackgroundView<Content: View>: View {
 
     public var body: some View {
         ZStack {
-            fill.ignoresSafeArea()
+            backgroundLayer
             if background.kind == .image {
                 // 图片背景压一层遮罩，保证对比度；具体强度等视觉稿。
                 Color.black.opacity(0.28).ignoresSafeArea()
@@ -29,8 +29,17 @@ public struct BoardBackgroundView<Content: View>: View {
         .foregroundStyle(BackgroundStyle.titleColor(for: background))
     }
 
+    /// 背景层不能参与尺寸计算：可缩放图片的固有尺寸会把 ZStack 撑大，
+    /// 列与卡片会被挤出可视区域。所以统一放在按容器尺寸裁切的 GeometryReader 里。
+    private var backgroundLayer: some View {
+        GeometryReader { proxy in
+            fill(width: proxy.size.width, height: proxy.size.height)
+        }
+        .ignoresSafeArea()
+    }
+
     @ViewBuilder
-    private var fill: some View {
+    private func fill(width: CGFloat, height: CGFloat) -> some View {
         switch background.kind {
         case .solid:
             Color(hex: background.colorHex ?? BackgroundStyle.fallbackHex)
@@ -38,7 +47,11 @@ public struct BoardBackgroundView<Content: View>: View {
             BackgroundCatalog.linearGradient(for: background.gradientID)
         case .image:
             if let backgroundImage {
-                backgroundImage.resizable().scaledToFill()
+                backgroundImage
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: width, height: height)
+                    .clipped()
             } else {
                 Color(hex: background.colorHex ?? BackgroundStyle.fallbackHex)
             }

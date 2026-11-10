@@ -59,11 +59,15 @@ struct MacRootView: View {
 /// 看板页：背景与列布局。列数由窗口宽度推导，没有紧凑/展开两态。
 struct MacBoardScreen: View {
     @Environment(MacAppModel.self) private var model
+    @State private var showsBackgroundImporter = false
 
     var body: some View {
         Group {
             if let board = model.currentBoard {
-                BoardBackgroundView(background: board.background) {
+                BoardBackgroundView(
+                    background: board.background,
+                    backgroundImage: board.background.imageName.flatMap(model.images.backgroundImage(named:))
+                ) {
                     if model.columns.isEmpty {
                         EmptyStateView(
                             title: "还没有列",
@@ -96,11 +100,36 @@ struct MacBoardScreen: View {
                                     try? repository.archiveColumn(columnID)
                                     model.reloadBoard()
                                 }
+                            },
+                            coverImage: { card in
+                                card.coverImageName.flatMap(model.images.coverImage(named:))
                             }
                         )
                     }
                 }
                 .navigationTitle(board.name)
+                .toolbar {
+                    ToolbarItem(placement: .primaryAction) {
+                        Menu {
+                            Button("设置背景图片…", systemImage: "photo") {
+                                showsBackgroundImporter = true
+                            }
+                            Button("移除背景", systemImage: "xmark.circle") {
+                                model.clearBackground()
+                            }
+                        } label: {
+                            Image(systemName: "ellipsis.circle")
+                        }
+                    }
+                }
+                .fileImporter(
+                    isPresented: $showsBackgroundImporter,
+                    allowedContentTypes: [.image]
+                ) { result in
+                    if case .success(let url) = result {
+                        model.setBackgroundImage(from: url)
+                    }
+                }
             } else {
                 EmptyStateView(title: "选择一个看板", message: "从左侧选一个看板。")
             }

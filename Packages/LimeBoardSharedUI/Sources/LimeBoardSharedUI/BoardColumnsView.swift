@@ -36,6 +36,7 @@ public struct BoardColumnsView: View {
     public var onAddColumn: (() -> Void)?
     /// 列菜单里「归档该列」的动作，参数是列的 id。为空时菜单不显示这一项。
     public var onArchiveColumn: ((UUID) -> Void)?
+    public var coverImage: (CardSummary) -> Image?
     public var mode: BoardColumnsMode
     /// 当前停留的列，用于切换视图时保持位置，以及给页码点提供状态。
     @Binding public var currentColumnID: UUID?
@@ -50,6 +51,7 @@ public struct BoardColumnsView: View {
         onMoveCard: ((CardDragRequest) -> Void)? = nil,
         onAddColumn: (() -> Void)? = nil,
         onArchiveColumn: ((UUID) -> Void)? = nil,
+        coverImage: @escaping (CardSummary) -> Image? = { _ in nil },
         mode: BoardColumnsMode = .automatic,
         currentColumnID: Binding<UUID?> = .constant(nil)
     ) {
@@ -60,6 +62,7 @@ public struct BoardColumnsView: View {
         self.onMoveCard = onMoveCard
         self.onAddColumn = onAddColumn
         self.onArchiveColumn = onArchiveColumn
+        self.coverImage = coverImage
         self.mode = mode
         self._currentColumnID = currentColumnID
     }
@@ -153,7 +156,8 @@ public struct BoardColumnsView: View {
             onOpenCard: onOpenCard,
             onAddCard: { onAddCard(column.id) },
             onDrag: onMoveCard,
-            onArchiveColumn: onArchiveColumn.map { handler in { handler(column.id) } }
+            onArchiveColumn: onArchiveColumn.map { handler in { handler(column.id) } },
+            coverImage: coverImage
         )
     }
 
