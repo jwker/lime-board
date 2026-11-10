@@ -9,8 +9,11 @@ struct LimeBoardMacApp: App {
         WindowGroup {
             MacRootView()
                 .environment(model)
+                // 最小尺寸放在内容上，配合 windowResizability 生效，避免窗口被拖到不可用。
                 .frame(minWidth: 900, minHeight: 600)
         }
+        .defaultSize(width: 1100, height: 780)
+        .windowResizability(.contentMinSize)
         .commands {
             CommandGroup(replacing: .newItem) {
                 Button("新建空间") { model.createSpace() }

@@ -5,10 +5,12 @@ import SwiftUI
 /// 主窗口：侧边栏（空间与看板）+ 详情（看板页）。
 struct MacRootView: View {
     @Environment(MacAppModel.self) private var model
+    /// 首次打开时侧边栏要展开，否则只看到一条空白的详情区。
+    @State private var columnVisibility: NavigationSplitViewVisibility = .all
 
     var body: some View {
         @Bindable var model = model
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $columnVisibility) {
             List(selection: $model.selectedBoardID) {
                 ForEach(model.spaces) { space in
                     Section(space.name) {
@@ -17,6 +19,11 @@ struct MacRootView: View {
                                 .tag(board.id)
                         }
                     }
+                }
+                if model.spaces.isEmpty {
+                    Text("还没有空间")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
             }
             .navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 320)
@@ -28,8 +35,22 @@ struct MacRootView: View {
                 MacBoardScreen()
             } else if let message = model.failureMessage {
                 EmptyStateView(title: "无法打开数据", message: message)
+            } else if model.spaces.isEmpty {
+                EmptyStateView(
+                    title: "还没有空间",
+                    message: "空间用来给看板分组，先建一个。",
+                    actionTitle: "新建空间"
+                ) {
+                    model.createSpace()
+                }
             } else {
-                EmptyStateView(title: "选择一个看板", message: "从左侧选一个看板，或用 ⌘N 新建一个。")
+                EmptyStateView(
+                    title: "选择一个看板",
+                    message: "从左侧选一个看板，或用 ⌘N 新建一个。",
+                    actionTitle: "新建看板"
+                ) {
+                    model.createBoard()
+                }
             }
         }
     }
