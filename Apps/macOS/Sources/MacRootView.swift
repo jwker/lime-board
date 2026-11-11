@@ -31,6 +31,7 @@ struct MacBoardScreen: View {
     @State private var showsCoverImporter = false
     @State private var showsBackgroundImporter = false
     @State private var showsArchive = false
+    @State private var showsBackgroundPicker = false
     @State private var searchText = ""
 
     private var searchHits: [SearchHit] {
@@ -83,6 +84,20 @@ struct MacBoardScreen: View {
                 .navigationTitle(board.name)
                 .searchable(text: $searchText, prompt: "搜卡片")
                 .toolbar { toolbar }
+                .sheet(isPresented: $showsBackgroundPicker) {
+                    BackgroundPickerView(
+                        current: board.background,
+                        onSelect: { background in
+                            try? model.repository?.setBackground(background, for: boardID)
+                            reload()
+                        },
+                        onPickImage: {
+                                showsBackgroundPicker = false
+                            showsBackgroundImporter = true
+                        }
+                    )
+                    .frame(minWidth: 460, minHeight: 560)
+                }
                 .fileImporter(
                     isPresented: $showsBackgroundImporter,
                     allowedContentTypes: [.image]
@@ -147,8 +162,7 @@ struct MacBoardScreen: View {
         ToolbarItem(placement: .primaryAction) {
             Menu {
                 Button("新建列", systemImage: "plus") { createColumn() }
-                Button("设置背景图片…", systemImage: "photo") { showsBackgroundImporter = true }
-                Button("移除背景", systemImage: "xmark.circle") { clearBackground() }
+                Button("背景…", systemImage: "paintpalette") { showsBackgroundPicker = true }
                 Button("归档…", systemImage: "archivebox") { showsArchive = true }
                 Divider()
                 Button("归档该看板", systemImage: "archivebox") {

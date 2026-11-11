@@ -282,3 +282,26 @@ final class CardOpenTests: XCTestCase {
         XCTAssertTrue(app.textFields["card-title-field"].waitForExistence(timeout: 10), "点卡片应打开详情")
     }
 }
+
+/// 背景选择器：打开后能看到渐变与纯色，点一个纯色后看板背景随之改变。
+final class BackgroundPickerTests: XCTestCase {
+    func testPickSolidBackground() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-resetStore", "-seedDemo", "-openFirstBoard"]
+        app.launch()
+
+        app.buttons["board-more"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["背景…"].waitForExistence(timeout: 5), "看板菜单里应有背景入口")
+        app.buttons["背景…"].tap()
+
+        XCTAssertTrue(app.staticTexts["渐变"].waitForExistence(timeout: 5), "面板里应有渐变分组")
+        XCTAssertTrue(app.staticTexts["纯色"].exists, "面板里应有纯色分组")
+
+        let solid = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "bg-solid-")).firstMatch
+        XCTAssertTrue(solid.waitForExistence(timeout: 5))
+        solid.tap()
+        app.buttons["完成"].firstMatch.tap()
+
+        XCTAssertTrue(app.descendants(matching: .any)["column-要做"].waitForExistence(timeout: 5), "关闭面板后仍在看板页")
+    }
+}

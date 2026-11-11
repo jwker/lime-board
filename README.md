@@ -108,6 +108,7 @@ xcodebuild -project LimeBoard.xcodeproj -scheme LimeBoard \
 - `-openFirstBoard`：启动后直接进入第一个看板。
 - `-openFirstCard`：启动后直接打开第一张卡片的详情。
 - `-openArchive`：启动后直接打开归档面板。
+- `-openBackgroundPicker`：启动后直接打开背景选择器（iOS）。
 - `-resetStore`：启动前清空本地数据（截图与测试用）。
 
 在 Xcode 里通过 Scheme 的 Arguments 传入，或在命令行：

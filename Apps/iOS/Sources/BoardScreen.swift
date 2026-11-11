@@ -20,6 +20,7 @@ struct BoardScreen: View {
     @State private var currentColumnID: UUID?
     @State private var showsSettings = false
     @State private var showsCoverPicker = false
+    @State private var showsBackgroundImagePicker = false
     @State private var showsArchive = false
     @State private var searchText = ""
     @State private var searchPresented = false
@@ -32,6 +33,7 @@ struct BoardScreen: View {
         return (try? repository.search(searchText, in: boardID)) ?? []
     }
     @State private var backgroundPick: PhotosPickerItem?
+    @State private var showsBackgroundPicker = false
     @State private var coverPickCard: CardDetailModel?
     @State private var coverPickItem: PhotosPickerItem?
     /// 视图模式跨看板记住。默认 automatic：iPhone 解析成紧凑态，iPad 用固定列宽。
@@ -76,6 +78,24 @@ struct BoardScreen: View {
         .sheet(isPresented: $showsSettings) {
             SettingsPlaceholderView()
         }
+        .sheet(isPresented: $showsBackgroundPicker) {
+            if let board {
+                BackgroundPickerView(
+                    current: board.background,
+                    onSelect: { background in
+                        guard let repository = model.repository else { return }
+                        try? repository.setBackground(background, for: boardID)
+                        reload()
+                    },
+                    onPickImage: {
+                        showsBackgroundPicker = false
+                        backgroundPick = nil
+                        showsBackgroundImagePicker = true
+                    }
+                )
+            }
+        }
+        .photosPicker(isPresented: $showsBackgroundImagePicker, selection: $backgroundPick, matching: .images)
         .sheet(isPresented: $showsArchive) {
             if let repository = model.repository {
                 ArchiveView(model: ArchiveModel(repository: repository)) { reload() }
@@ -203,10 +223,7 @@ struct BoardScreen: View {
         ToolbarItem(placement: .primaryAction) {
             Menu {
                 Button("新建列", systemImage: "plus") { createColumn() }
-                PhotosPicker(selection: $backgroundPick, matching: .images) {
-                    Label("设置背景图片", systemImage: "photo")
-                }
-                Button("移除背景", systemImage: "xmark.circle") { removeBackground() }
+                Button("背景…", systemImage: "paintpalette") { showsBackgroundPicker = true }
                 Button("归档…", systemImage: "archivebox") { showsArchive = true }
                 Divider()
                 Button("归档该看板", systemImage: "archivebox") { archiveBoard() }
@@ -295,6 +312,12 @@ struct BoardScreen: View {
         cardsByColumn = map
         if currentColumnID == nil { currentColumnID = columns.first?.id }
         // 截图与冒烟测试用：带参数启动时直接打开第一张卡片。
+        if ProcessInfo.processInfo.arguments.contains("-openBackgroundPicker") {
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(300))
+                showsBackgroundPicker = true
+            }
+        }
         if ProcessInfo.processInfo.arguments.contains("-openFirstCard"),
            let first = columns.first.flatMap({ map[$0.id]?.first }) {
             detailRoute = CardRoute(id: first.id)
