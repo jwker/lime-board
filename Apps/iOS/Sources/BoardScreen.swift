@@ -118,14 +118,8 @@ struct BoardScreen: View {
                     background: board.background,
                     backgroundImage: board.background.imageName.flatMap(model.images.backgroundImage(named:))
                 ) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        // 标题放在内容区顶部左对齐；放进工具栏会被系统挤成玻璃胶囊并截断。
-                        Text(board.name)
-                            .font(.title3.weight(.semibold))
-                            .foregroundStyle(chromeColor)
-                            .lineLimit(1)
-                            .padding(.horizontal, Metrics.boardHorizontalPadding)
-                            .accessibilityIdentifier("board-title")
+                    VStack(alignment: .leading, spacing: 4) {
+                        headerRow(board)
                         content
                     }
                 }
@@ -137,9 +131,9 @@ struct BoardScreen: View {
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(true)
-        // 顶栏去掉玻璃背景，让看板背景整片透上来。
-        .toolbarBackground(.hidden, for: .navigationBar)
-        .toolbar { toolbar }
+        // 系统导航栏整个隐藏，顶栏自己画：叉和标题在同一行紧挨着，
+        // 这样标题不会被工具栏的宽度限制挤成胶囊或截断。
+        .toolbar(.hidden, for: .navigationBar)
         .sheet(item: $sheet) { target in
             switch target {
             case .search:
@@ -289,19 +283,34 @@ struct BoardScreen: View {
         BackgroundStyle.titleColor(for: board?.background ?? .defaultSolid)
     }
 
-    @ToolbarContentBuilder
-    private var toolbar: some ToolbarContent {
-        // 参考设计里看板页左上角是关闭，而不是返回箭头。
-        ToolbarItem(placement: .topBarLeading) {
+    /// 自绘顶栏：关闭按钮在左，标题紧挨在右侧，颜色跟随背景亮度。
+    private func headerRow(_ board: BoardSummary) -> some View {
+        HStack(spacing: 10) {
             Button {
                 dismiss()
             } label: {
                 Image(systemName: "xmark")
+                    .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(chromeColor)
+                    .frame(width: 38, height: 38)
+                    .contentShape(Circle())
             }
+            .buttonStyle(.plain)
+            .glassEffect(.regular.interactive(), in: Circle())
             .accessibilityIdentifier("board-close")
             .accessibilityLabel("关闭看板")
+
+            Text(board.name)
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(chromeColor)
+                .lineLimit(1)
+                .accessibilityIdentifier("board-title")
+
+            Spacer(minLength: 0)
         }
+        .padding(.horizontal, Metrics.boardHorizontalPadding)
+        .padding(.top, 2)
+        .padding(.bottom, 4)
     }
 
     private func detailView(for cardID: UUID, repository: SwiftDataBoardRepository) -> some View {
