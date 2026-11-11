@@ -12,9 +12,22 @@ struct MacRootView: View {
     var body: some View {
         @Bindable var model = model
         NavigationSplitView(columnVisibility: $columnVisibility) {
-            List(selection: $model.selectedBoardID) {
-                Label("看板", systemImage: "square.grid.2x2")
-                    .tag(UUID?.none)
+            VStack(spacing: 0) {
+                // 「看板」不能用 List 的 selection 实现：选中项无法通过点击被设回 nil。
+                Button {
+                    model.selectedBoardID = nil
+                } label: {
+                    Label("看板", systemImage: "square.grid.2x2")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .background(model.selectedBoardID == nil ? Color.accentColor.opacity(0.15) : Color.clear)
+                .accessibilityIdentifier("sidebar-home")
+
+                List(selection: $model.selectedBoardID) {
                 ForEach(model.spaces) { space in
                     Section(space.name) {
                         ForEach(model.boardsBySpace[space.id] ?? []) { board in
@@ -28,10 +41,11 @@ struct MacRootView: View {
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
-            }
-            .navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 320)
-            .onChange(of: model.selectedSpaceID) { _, newValue in
-                _ = newValue
+                }
+                .navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 320)
+                .onChange(of: model.selectedSpaceID) { _, newValue in
+                    _ = newValue
+                }
             }
         } detail: {
             if model.selectedBoardID == nil {

@@ -34,15 +34,15 @@
 
 /* Begin PBXFileReference section */
 		2CB664AD2BECB079AC9B5BC2 /* BoardScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardScreen.swift; sourceTree = "<group>"; };
-		45D56113F8DE455979455CBB /* LimeBoardMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LimeBoardMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		45D56113F8DE455979455CBB /* LimeBoard.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LimeBoard.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		70A638EB7DB877B4F4961965 /* LimeBoardSharedUI */ = {isa = PBXFileReference; lastKnownFileType = folder; name = LimeBoardSharedUI; path = Packages/LimeBoardSharedUI; sourceTree = SOURCE_ROOT; };
 		7EFF5C964233C89032E652AF /* DragHarnessView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DragHarnessView.swift; sourceTree = "<group>"; };
 		858EC04FC17E1FF0714FF2F6 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		8709A4A2BF8C8CC559F030CE /* MacAppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacAppModel.swift; sourceTree = "<group>"; };
 		89F410A11569B785F8548D5E /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
-		AE979C1E6E00ECD266A5E8C0 /* LimeBoard.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = LimeBoard.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		AE979C1E6E00ECD266A5E8C0 /* LimeBoard.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LimeBoard.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		C44A3B32E669B1AC5AF6BADD /* LimeBoardCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = LimeBoardCore; path = Packages/LimeBoardCore; sourceTree = SOURCE_ROOT; };
-		CE713CCDAB349B17F101B670 /* LimeBoardUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = LimeBoardUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		CE713CCDAB349B17F101B670 /* LimeBoardUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LimeBoardUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		CE78BF0E0943946EB11E0557 /* MacHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacHomeView.swift; sourceTree = "<group>"; };
 		E7381EDBD50BAFA01609E4B4 /* MacRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacRootView.swift; sourceTree = "<group>"; };
 		F6E9CC3A0D77A2FD7931BC67 /* BoardDragTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardDragTests.swift; sourceTree = "<group>"; };
@@ -126,7 +126,7 @@
 			isa = PBXGroup;
 			children = (
 				AE979C1E6E00ECD266A5E8C0 /* LimeBoard.app */,
-				45D56113F8DE455979455CBB /* LimeBoardMac.app */,
+				45D56113F8DE455979455CBB /* LimeBoard.app */,
 				CE713CCDAB349B17F101B670 /* LimeBoardUITests.xctest */,
 			);
 			name = Products;
@@ -193,7 +193,7 @@
 				CE9E102C2F255C2C6F9BEC2B /* LimeBoardSharedUI */,
 			);
 			productName = LimeBoardMac;
-			productReference = 45D56113F8DE455979455CBB /* LimeBoardMac.app */;
+			productReference = 45D56113F8DE455979455CBB /* LimeBoard.app */;
 			productType = "com.apple.product-type.application";
 		};
 		187EC5406527F21C7FE32DB2 /* LimeBoardUITests */ = {
@@ -253,7 +253,6 @@
 						TestTargetID = A217B18BCBC59F8888AD4CB0;
 					};
 					A217B18BCBC59F8888AD4CB0 = {
-						DevelopmentTeam = "";
 						ProvisioningStyle = Automatic;
 					};
 				};
@@ -330,6 +329,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DEVELOPMENT_TEAM = YOURTEAMID;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "看板";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -339,7 +339,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.jwker.limeboard;
+				PRODUCT_BUNDLE_IDENTIFIER = com.jiangweiku.limeboard;
 				PRODUCT_NAME = LimeBoard;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -556,6 +556,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DEVELOPMENT_TEAM = YOURTEAMID;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "看板";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -565,7 +566,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.jwker.limeboard;
+				PRODUCT_BUNDLE_IDENTIFIER = com.jiangweiku.limeboard;
 				PRODUCT_NAME = LimeBoard;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
