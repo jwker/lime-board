@@ -36,6 +36,28 @@ struct MacHomeView: View {
             .padding(24)
         }
         .navigationTitle("看板")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    model.showsArchive = true
+                } label: {
+                    Image(systemName: "archivebox")
+                }
+                .help("归档")
+                .accessibilityIdentifier("open-archive")
+            }
+        }
+        .sheet(isPresented: Binding(
+            get: { model.showsArchive },
+            set: { model.showsArchive = $0 }
+        )) {
+            if let repository = model.repository {
+                ArchiveView(model: ArchiveModel(repository: repository)) {
+                    model.reload()
+                }
+                .frame(minWidth: 480, minHeight: 520)
+            }
+        }
     }
 
     private func section(_ title: String, boards: [BoardSummary]) -> some View {

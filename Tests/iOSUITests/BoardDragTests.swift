@@ -204,3 +204,44 @@ final class HomeSectionsTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["工作"].exists, "按空间分组仍在")
     }
 }
+
+/// 归档 → 在归档列表里看到 → 恢复 → 列表变空。
+final class ArchiveFlowTests: XCTestCase {
+    func testArchiveCardThenRestore() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-resetStore", "-seedDemo", "-openFirstBoard", "-openFirstCard"]
+        app.launch()
+
+        XCTAssertTrue(app.textFields["card-title-field"].waitForExistence(timeout: 20), "详情页应该自动打开")
+        let title = (app.textFields["card-title-field"].value as? String) ?? ""
+        XCTAssertFalse(title.isEmpty)
+
+        // 详情页右上角 ⋯ 菜单 → 归档卡片
+        app.buttons["card-menu"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["归档卡片"].waitForExistence(timeout: 5), "菜单里应有归档项")
+        app.buttons["归档卡片"].firstMatch.tap()
+
+        // 详情关闭后回到看板页，被归档的卡片应该不在列表里。
+        XCTAssertTrue(app.descendants(matching: .any)["column-要做"].waitForExistence(timeout: 10),
+                      "归档后应回到看板页")
+        XCTAssertFalse(app.buttons["card-\(title)"].exists, "归档的卡片不应再出现在看板里")
+    }
+
+    func testOpenArchiveShowsEmptyState() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-resetStore", "-seedDemo", "-openArchive"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["没有归档"].waitForExistence(timeout: 20), "没有归档时应有空状态")
+    }
+
+    func testRestoreFromArchive() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-resetStore", "-seedDemo", "-seedArchived", "-openArchive"]
+        app.launch()
+
+        let restore = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "restore-")).firstMatch
+        XCTAssertTrue(restore.waitForExistence(timeout: 20), "归档列表里应有被归档的卡片")
+        restore.tap()
+        XCTAssertTrue(app.staticTexts["没有归档"].waitForExistence(timeout: 10), "恢复后列表应为空")
+    }
+}

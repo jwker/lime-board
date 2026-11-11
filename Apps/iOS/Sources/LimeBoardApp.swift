@@ -44,7 +44,8 @@ final class AppModel {
             if args.contains("-seedDemo") {
                 try? DemoSeeder.seed(
                     into: repository,
-                    imageStore: args.contains("-seedImages") ? store : nil
+                    imageStore: args.contains("-seedImages") ? store : nil,
+                    archiveOneCard: args.contains("-seedArchived")
                 )
             }
             state = .ready(repository)

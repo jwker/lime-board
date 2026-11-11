@@ -15,6 +15,7 @@ struct BoardScreen: View {
     @State private var currentColumnID: UUID?
     @State private var showsSettings = false
     @State private var showsCoverPicker = false
+    @State private var showsArchive = false
     @State private var backgroundPick: PhotosPickerItem?
     @State private var detailCardID: UUID?
     @State private var coverPickCard: CardDetailModel?
@@ -54,6 +55,11 @@ struct BoardScreen: View {
         .toolbar { toolbar }
         .sheet(isPresented: $showsSettings) {
             SettingsPlaceholderView()
+        }
+        .sheet(isPresented: $showsArchive) {
+            if let repository = model.repository {
+                ArchiveView(model: ArchiveModel(repository: repository)) { reload() }
+            }
         }
         .fullScreenCover(isPresented: Binding(
             get: { detailCardID != nil },
@@ -169,11 +175,13 @@ struct BoardScreen: View {
                     Label("设置背景图片", systemImage: "photo")
                 }
                 Button("移除背景", systemImage: "xmark.circle") { removeBackground() }
+                Button("归档…", systemImage: "archivebox") { showsArchive = true }
                 Divider()
                 Button("归档该看板", systemImage: "archivebox") { archiveBoard() }
             } label: {
                 Image(systemName: "ellipsis.circle")
             }
+            .accessibilityIdentifier("board-more")
         }
     }
 

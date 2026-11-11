@@ -103,7 +103,12 @@ xcodebuild -project LimeBoard.xcodeproj -scheme LimeBoard \
 两个应用都支持两个启动参数，用于截图与冒烟测试：
 
 - `-seedDemo`：库为空时写入一套演示数据（空间、看板、三列、带标签与清单的卡片）。
+- `-seedImages`：演示数据附带背景图与卡片封面（需要 `-seedDemo`）。
+- `-seedArchived`：演示数据里留一张已归档的卡片，用于验证归档列表。
 - `-openFirstBoard`：启动后直接进入第一个看板。
+- `-openFirstCard`：启动后直接打开第一张卡片的详情。
+- `-openArchive`：启动后直接打开归档面板。
+- `-resetStore`：启动前清空本地数据（截图与测试用）。
 
 在 Xcode 里通过 Scheme 的 Arguments 传入，或在命令行：
 

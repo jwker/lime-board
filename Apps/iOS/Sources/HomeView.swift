@@ -8,6 +8,7 @@ struct HomeView: View {
     @State private var spaces: [SpaceSummary] = []
     @State private var boards: [UUID: [BoardSummary]] = [:]
     @State private var path: [UUID] = []
+    @State private var showsArchive = false
 
     private var sections: HomeBoardSections {
         HomeBoardSections(spaces: spaces, boardsBySpace: boards)
@@ -28,7 +29,20 @@ struct HomeView: View {
             }
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
-                    Button("新建空间", systemImage: "plus") { createSpace() }
+                    Menu {
+                        Button("新建空间", systemImage: "plus") { createSpace() }
+                        Button("归档", systemImage: "archivebox") { showsArchive = true }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                    }
+                    .accessibilityIdentifier("home-menu")
+                }
+            }
+            .sheet(isPresented: $showsArchive) {
+                if let repository = model.repository {
+                    ArchiveView(model: ArchiveModel(repository: repository)) {
+                        reload()
+                    }
                 }
             }
         }
@@ -38,6 +52,11 @@ struct HomeView: View {
             if ProcessInfo.processInfo.arguments.contains("-openFirstBoard"),
                let first = boards.values.first?.first {
                 path = [first.id]
+            }
+            if ProcessInfo.processInfo.arguments.contains("-openArchive") {
+                // 等首帧渲染完成再弹窗，直接在 task 里设置会被丢掉。
+                try? await Task.sleep(for: .milliseconds(300))
+                showsArchive = true
             }
         }
     }

@@ -54,6 +54,7 @@ public struct CardDetailView: View {
                     } label: {
                         Image(systemName: "ellipsis.circle")
                     }
+                    .accessibilityIdentifier("card-menu")
                 }
             }
         }

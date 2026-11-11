@@ -30,6 +30,7 @@ struct MacBoardScreen: View {
     @State private var coverDetailModel: CardDetailModel?
     @State private var showsCoverImporter = false
     @State private var showsBackgroundImporter = false
+    @State private var showsArchive = false
 
     var body: some View {
         Group {
@@ -86,6 +87,12 @@ struct MacBoardScreen: View {
                         model.setCoverImage(from: url, for: detail)
                     }
                 }
+                .sheet(isPresented: $showsArchive) {
+                    if let repository = model.repository {
+                        ArchiveView(model: ArchiveModel(repository: repository)) { reload() }
+                            .frame(minWidth: 480, minHeight: 520)
+                    }
+                }
                 .sheet(isPresented: Binding(
                     get: { detailCardID != nil },
                     set: { if !$0 { detailCardID = nil } }
@@ -126,6 +133,7 @@ struct MacBoardScreen: View {
                 Button("新建列", systemImage: "plus") { createColumn() }
                 Button("设置背景图片…", systemImage: "photo") { showsBackgroundImporter = true }
                 Button("移除背景", systemImage: "xmark.circle") { clearBackground() }
+                Button("归档…", systemImage: "archivebox") { showsArchive = true }
                 Divider()
                 Button("归档该看板", systemImage: "archivebox") {
                     try? model.repository?.archiveBoard(boardID)

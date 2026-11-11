@@ -20,6 +20,8 @@ final class MacAppModel {
 
     /// 导航路径：空表示停在首页，放入看板 id 表示进入了看板页。
     var path: [UUID] = []
+    /// 首页是否展示归档面板（-openArchive 启动参数会用）。
+    var showsArchive = false
 
     init() {
         let store = (try? ImageStore.defaultRoot()).map(ImageStore.init(root:))
@@ -34,7 +36,8 @@ final class MacAppModel {
             if args.contains("-seedDemo") {
                 try? DemoSeeder.seed(
                     into: repository,
-                    imageStore: args.contains("-seedImages") ? store : nil
+                    imageStore: args.contains("-seedImages") ? store : nil,
+                    archiveOneCard: args.contains("-seedArchived")
                 )
             }
             state = .ready(repository)
@@ -46,6 +49,7 @@ final class MacAppModel {
            let first = boardsBySpace.values.first?.first {
             path = [first.id]
         }
+        showsArchive = ProcessInfo.processInfo.arguments.contains("-openArchive")
     }
 
     var repository: SwiftDataBoardRepository? {

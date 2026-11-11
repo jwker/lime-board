@@ -10,6 +10,7 @@ public enum DemoSeeder {
     public static func seed(
         into repository: SwiftDataBoardRepository,
         imageStore: ImageStore? = nil,
+        archiveOneCard: Bool = false,
         now: Date = .now
     ) throws -> Bool {
         guard try repository.spaceList().isEmpty else { return false }
@@ -71,6 +72,10 @@ public enum DemoSeeder {
             let cover = try imageStore.saveOriginal(data, in: .covers)
             try imageStore.saveThumbnail(data, name: cover.name)
             try repository.setCover(cover.name, aspect: .wide, of: firstCardID)
+        }
+        // 截图与测试用：留一张归档卡片，好验证归档列表与恢复。
+        if archiveOneCard, let victim = try repository.cards(inColumn: doneID).first {
+            try repository.archiveCard(victim.id)
         }
         return true
     }
