@@ -3,6 +3,25 @@ import LimeBoardSharedUI
 import PhotosUI
 import SwiftUI
 
+/// 看板页要弹出的面板。同一层只能挂一个 .sheet，所以用这个枚举统一驱动。
+enum BoardSheet: Identifiable {
+    case settings
+    case newColumn
+    case renameColumn(ColumnSummary)
+    case background
+    case archive
+
+    var id: String {
+        switch self {
+        case .settings: "settings"
+        case .newColumn: "newColumn"
+        case .renameColumn(let column): "renameColumn-\(column.id)"
+        case .background: "background"
+        case .archive: "archive"
+        }
+    }
+}
+
 /// 卡片详情的路由：用可选的 Identifiable 值驱动 fullScreenCover。
 struct CardRoute: Identifiable, Hashable {
     let id: UUID
@@ -18,10 +37,10 @@ struct BoardScreen: View {
     @State private var columns: [ColumnSummary] = []
     @State private var cardsByColumn: [UUID: [CardSummary]] = [:]
     @State private var currentColumnID: UUID?
-    @State private var showsSettings = false
+    /// 看板页只挂一个 .sheet：同一层挂多个时只有最后一个生效。
+    @State private var sheet: BoardSheet?
     @State private var showsCoverPicker = false
     @State private var showsBackgroundImagePicker = false
-    @State private var showsArchive = false
     @State private var searchText = ""
     @State private var searchPresented = false
     @State private var detailRoute: CardRoute?
@@ -33,7 +52,6 @@ struct BoardScreen: View {
         return (try? repository.search(searchText, in: boardID)) ?? []
     }
     @State private var backgroundPick: PhotosPickerItem?
-    @State private var showsBackgroundPicker = false
     @State private var coverPickCard: CardDetailModel?
     @State private var coverPickItem: PhotosPickerItem?
     /// 视图模式跨看板记住。默认 automatic：iPhone 解析成紧凑态，iPad 用固定列宽。
@@ -75,32 +93,46 @@ struct BoardScreen: View {
             prompt: "搜卡片"
         )
         .toolbar { toolbar }
-        .sheet(isPresented: $showsSettings) {
-            SettingsPlaceholderView()
-        }
-        .sheet(isPresented: $showsBackgroundPicker) {
-            if let board {
-                BackgroundPickerView(
-                    current: board.background,
-                    onSelect: { background in
-                        guard let repository = model.repository else { return }
-                        try? repository.setBackground(background, for: boardID)
-                        reload()
-                    },
-                    onPickImage: {
-                        showsBackgroundPicker = false
-                        backgroundPick = nil
-                        showsBackgroundImagePicker = true
-                    }
-                )
+        .sheet(item: $sheet) { target in
+            switch target {
+            case .settings:
+                SettingsPlaceholderView()
+            case .newColumn:
+                TextPromptSheet(title: "新建列", placeholder: "列名", confirmTitle: "创建") { name in
+                    createColumn(name: name)
+                }
+            case .renameColumn(let column):
+                TextPromptSheet(
+                    title: "重命名列",
+                    placeholder: "列名",
+                    initialText: column.name,
+                    confirmTitle: "保存"
+                ) { name in
+                    renameColumn(column.id, to: name)
+                }
+            case .background:
+                if let board {
+                    BackgroundPickerView(
+                        current: board.background,
+                        onSelect: { background in
+                            guard let repository = model.repository else { return }
+                            try? repository.setBackground(background, for: boardID)
+                            reload()
+                        },
+                        onPickImage: {
+                            sheet = nil
+                            backgroundPick = nil
+                            showsBackgroundImagePicker = true
+                        }
+                    )
+                }
+            case .archive:
+                if let repository = model.repository {
+                    ArchiveView(model: ArchiveModel(repository: repository)) { reload() }
+                }
             }
         }
         .photosPicker(isPresented: $showsBackgroundImagePicker, selection: $backgroundPick, matching: .images)
-        .sheet(isPresented: $showsArchive) {
-            if let repository = model.repository {
-                ArchiveView(model: ArchiveModel(repository: repository)) { reload() }
-            }
-        }
         .onDisappear { searchText = "" }
         .fullScreenCover(item: $detailRoute, onDismiss: {
             searchText = ""
@@ -140,14 +172,14 @@ struct BoardScreen: View {
                 message: "建一列，往里面放卡片。",
                 actionTitle: "新建列"
             ) {
-                createColumn()
+                sheet = .newColumn
             }
         } else {
             BoardColumnsView(
                 columns: columns,
                 cards: { cardsByColumn[$0] ?? [] },
                 onOpenCard: { cardID in detailRoute = CardRoute(id: cardID) },
-                onAddCard: { columnID in addCard(to: columnID) },
+                onAddCard: { columnID, title in addCard(title: title, to: columnID) },
                 onMoveCard: { request in
                     guard let repository = model.repository else { return }
                     // 写库放到下一个主线程周期，先让系统的落下动画跑完，避免"卡一下"。
@@ -156,7 +188,8 @@ struct BoardScreen: View {
                         reload()
                     }
                 },
-                onAddColumn: { createColumn() },
+                onAddColumn: { name in createColumn(name: name) },
+                onRenameColumn: { columnID, name in renameColumn(columnID, to: name) },
                 onArchiveColumn: { columnID in archiveColumn(columnID) },
                 coverImage: { card in
                     card.coverImageName.flatMap(model.images.coverImage(named:))
@@ -177,7 +210,7 @@ struct BoardScreen: View {
             }
             HStack(spacing: 18) {
                 Menu {
-                    Button("新建列", systemImage: "plus") { createColumn() }
+                    Button("新建列", systemImage: "plus") { sheet = .newColumn }
                     Button("新建看板说明", systemImage: "info.circle") {}
                 } label: {
                     Image(systemName: "line.3.horizontal")
@@ -185,7 +218,7 @@ struct BoardScreen: View {
                 .accessibilityIdentifier("board-menu")
 
                 Button {
-                    showsSettings = true
+                    sheet = .settings
                 } label: {
                     Image(systemName: "gearshape")
                 }
@@ -222,9 +255,9 @@ struct BoardScreen: View {
     private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .primaryAction) {
             Menu {
-                Button("新建列", systemImage: "plus") { createColumn() }
-                Button("背景…", systemImage: "paintpalette") { showsBackgroundPicker = true }
-                Button("归档…", systemImage: "archivebox") { showsArchive = true }
+                Button("新建列", systemImage: "plus") { sheet = .newColumn }
+                Button("背景…", systemImage: "paintpalette") { sheet = .background }
+                Button("归档…", systemImage: "archivebox") { sheet = .archive }
                 Divider()
                 Button("归档该看板", systemImage: "archivebox") { archiveBoard() }
             } label: {
@@ -315,7 +348,7 @@ struct BoardScreen: View {
         if ProcessInfo.processInfo.arguments.contains("-openBackgroundPicker") {
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(300))
-                showsBackgroundPicker = true
+                sheet = .background
             }
         }
         if ProcessInfo.processInfo.arguments.contains("-openFirstCard"),
@@ -328,15 +361,21 @@ struct BoardScreen: View {
         }
     }
 
-    private func createColumn() {
+    private func createColumn(name: String) {
         guard let repository = model.repository else { return }
-        _ = try? repository.createColumn(name: "新列", in: boardID)
+        _ = try? repository.createColumn(name: name, in: boardID)
         reload()
     }
 
-    private func addCard(to columnID: UUID) {
+    private func renameColumn(_ columnID: UUID, to name: String) {
         guard let repository = model.repository else { return }
-        _ = try? repository.createCard(title: "新卡片", in: columnID)
+        try? repository.renameColumn(columnID, to: name)
+        reload()
+    }
+
+    private func addCard(title: String, to columnID: UUID) {
+        guard let repository = model.repository else { return }
+        _ = try? repository.createCard(title: title, in: columnID)
         reload()
     }
 

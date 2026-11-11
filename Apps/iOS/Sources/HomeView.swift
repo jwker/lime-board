@@ -2,13 +2,32 @@ import LimeBoardCore
 import LimeBoardSharedUI
 import SwiftUI
 
-/// iPhone 与 iPad 的首页：加星标、最近查看、按空间分组三组看板。
+/// 首页要弹出的面板。同一层只能挂一个 .sheet，所以用这个枚举统一驱动。
+enum HomeSheet: Identifiable {
+    case newSpace
+    case newBoard(UUID)
+    case renameSpace(SpaceSummary)
+    case archive
+
+    var id: String {
+        switch self {
+        case .newSpace: "newSpace"
+        case .newBoard(let id): "newBoard-\(id)"
+        case .renameSpace(let space): "renameSpace-\(space.id)"
+        case .archive: "archive"
+        }
+    }
+}
+
+/// iPhone 与 iPad 的首页：加星标、按空间分组两组看板。
 struct HomeView: View {
     @Environment(AppModel.self) private var model
     @State private var spaces: [SpaceSummary] = []
     @State private var boards: [UUID: [BoardSummary]] = [:]
     @State private var path: [UUID] = []
     @State private var showsArchive = false
+    /// 首页只有一个 sheet 目标：同一层挂多个 .sheet 只会最后一个生效。
+    @State private var sheet: HomeSheet?
 
     private var sections: HomeBoardSections {
         HomeBoardSections(spaces: spaces, boardsBySpace: boards)
@@ -29,22 +48,42 @@ struct HomeView: View {
             }
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
-                    Button("新建空间", systemImage: "plus") { createSpace() }
+                    Button("新建空间", systemImage: "plus") { sheet = .newSpace }
                         .accessibilityIdentifier("new-space")
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
-                        Button("归档", systemImage: "archivebox") { showsArchive = true }
+                        Button("归档", systemImage: "archivebox") { sheet = .archive }
                     } label: {
                         Image(systemName: "ellipsis.circle")
                     }
                     .accessibilityIdentifier("home-menu")
                 }
             }
-            .sheet(isPresented: $showsArchive) {
-                if let repository = model.repository {
-                    ArchiveView(model: ArchiveModel(repository: repository)) {
-                        reload()
+            .sheet(item: $sheet) { target in
+                switch target {
+                case .newSpace:
+                    TextPromptSheet(title: "新建空间", placeholder: "空间名", confirmTitle: "创建") { name in
+                        createSpace(named: name)
+                    }
+                case .newBoard(let spaceID):
+                    BoardCreateSheet { name, background in
+                        createBoard(named: name, background: background, in: spaceID)
+                    }
+                case .renameSpace(let space):
+                    TextPromptSheet(
+                        title: "重命名空间",
+                        placeholder: "空间名",
+                        initialText: space.name,
+                        confirmTitle: "保存"
+                    ) { name in
+                        renameSpace(space.id, to: name)
+                    }
+                case .archive:
+                    if let repository = model.repository {
+                        ArchiveView(model: ArchiveModel(repository: repository)) {
+                            reload()
+                        }
                     }
                 }
             }
@@ -59,7 +98,7 @@ struct HomeView: View {
             if ProcessInfo.processInfo.arguments.contains("-openArchive") {
                 // 等首帧渲染完成再弹窗，直接在 task 里设置会被丢掉。
                 try? await Task.sleep(for: .milliseconds(300))
-                showsArchive = true
+                sheet = .archive
             }
         }
     }
@@ -72,7 +111,7 @@ struct HomeView: View {
                 message: "空间用来给看板分组，先建一个。",
                 actionTitle: "新建空间"
             ) {
-                createSpace()
+                sheet = .newSpace
             }
         } else {
             ScrollView {
@@ -82,7 +121,14 @@ struct HomeView: View {
                     }
                     ForEach(sections.grouped, id: \.space.id) { group in
                         section(group.space.name, boards: group.boards) {
-                            createBoard(in: group.space.id)
+                            sheet = .newBoard(group.space.id)
+                        } onMenu: { action in
+                            switch action {
+                            case .rename:
+                                sheet = .renameSpace(group.space)
+                            case .archive:
+                                archiveSpace(group.space.id)
+                            }
                         }
                     }
                 }
@@ -92,14 +138,33 @@ struct HomeView: View {
         }
     }
 
+    enum SpaceMenuAction { case rename, archive }
+
     private func section(
         _ title: String,
         boards items: [BoardSummary],
-        onCreate: (() -> Void)? = nil
+        onCreate: (() -> Void)? = nil,
+        onMenu: ((SpaceMenuAction) -> Void)? = nil
     ) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(title)
-                .font(.headline)
+            HStack {
+                Text(title)
+                    .font(.headline)
+                Spacer()
+                if let onMenu {
+                    Menu {
+                        Button("重命名") { onMenu(.rename) }
+                        Button("归档", systemImage: "archivebox", role: .destructive) { onMenu(.archive) }
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .frame(width: 22, height: 22)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityIdentifier("space-menu-\(title)")
+                }
+            }
 
             if items.isEmpty {
                 Button {
@@ -131,11 +196,15 @@ struct HomeView: View {
                 }
                 if let onCreate {
                     Button(action: onCreate) {
-                        Label("新建看板", systemImage: "plus")
-                            .font(.footnote)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                        HStack(spacing: 6) {
+                            Image(systemName: "plus")
+                            Text("新建看板")
+                        }
+                        .font(.footnote)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("new-board-\(title)")
                 }
             }
@@ -158,15 +227,27 @@ struct HomeView: View {
         reload()
     }
 
-    private func createSpace() {
+    private func renameSpace(_ id: UUID, to name: String) {
         guard let repository = model.repository else { return }
-        _ = try? repository.createSpace(name: "新空间")
+        try? repository.renameSpace(id, to: name)
         reload()
     }
 
-    private func createBoard(in spaceID: UUID) {
+    private func archiveSpace(_ id: UUID) {
         guard let repository = model.repository else { return }
-        let boardID = try? repository.createBoard(name: "新看板", in: spaceID, background: .defaultSolid)
+        try? repository.archiveSpace(id)
+        reload()
+    }
+
+    private func createSpace(named name: String) {
+        guard let repository = model.repository else { return }
+        _ = try? repository.createSpace(name: name)
+        reload()
+    }
+
+    private func createBoard(named name: String, background: BoardBackground, in spaceID: UUID) {
+        guard let repository = model.repository else { return }
+        let boardID = try? repository.createBoard(name: name, in: spaceID, background: background)
         reload()
         if let boardID { path.append(boardID) }
     }

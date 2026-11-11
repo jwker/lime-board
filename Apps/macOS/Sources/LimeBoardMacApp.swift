@@ -16,9 +16,9 @@ struct LimeBoardMacApp: App {
         .windowResizability(.contentMinSize)
         .commands {
             CommandGroup(replacing: .newItem) {
-                Button("新建空间") { model.createSpace() }
+                Button("新建空间") { model.createSpace(named: "新空间") }
                     .keyboardShortcut("n", modifiers: [.shift, .command])
-                Button("新建看板") { model.createBoard() }
+                Button("新建看板") { model.createBoard(named: "新看板", background: .defaultSolid) }
                     .keyboardShortcut("n", modifiers: [.command])
                 Divider()
                 Button("回到看板列表") { model.path.removeAll() }

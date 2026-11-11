@@ -6,7 +6,8 @@ public struct ColumnView: View {
     public var column: ColumnSummary
     public var cards: [CardSummary]
     public var onOpenCard: (UUID) -> Void
-    public var onAddCard: () -> Void
+    public var onAddCard: (String) -> Void
+    public var onRename: ((String) -> Void)?
     /// 拖拽回调。为空时卡片只是普通按钮，不参与拖动。
     public var onDrag: ((CardDragRequest) -> Void)?
     /// 卡片封面图。数据库里只存文件名，图片由调用方从本地读出来。
@@ -22,21 +23,27 @@ public struct ColumnView: View {
     @State private var headerHeight: CGFloat = 44
     @State private var cardListHeight: CGFloat = 0
     @State private var footerHeight: CGFloat = 40
+    @State private var isAddingCard = false
+    @State private var cardDraft = ""
+    @State private var isRenaming = false
+    @State private var nameDraft = ""
 
     public init(
         column: ColumnSummary,
         cards: [CardSummary],
         onOpenCard: @escaping (UUID) -> Void,
-        onAddCard: @escaping () -> Void,
+        onAddCard: @escaping (String) -> Void,
+        onRename: ((String) -> Void)? = nil,
         onDrag: ((CardDragRequest) -> Void)? = nil,
         onArchiveColumn: (() -> Void)? = nil,
-        onAddCardFromMedia: (() -> Void)? = nil,
-        coverImage: @escaping (CardSummary) -> Image? = { _ in nil }
+        coverImage: @escaping (CardSummary) -> Image? = { _ in nil },
+        onAddCardFromMedia: (() -> Void)? = nil
     ) {
         self.column = column
         self.cards = cards
         self.onOpenCard = onOpenCard
         self.onAddCard = onAddCard
+        self.onRename = onRename
         self.onDrag = onDrag
         self.onArchiveColumn = onArchiveColumn
         self.onAddCardFromMedia = onAddCardFromMedia
@@ -140,6 +147,7 @@ public struct ColumnView: View {
         )
     }
 
+    @ViewBuilder
     private var header: some View {
         HStack(spacing: 8) {
             Text(column.name)
@@ -153,7 +161,13 @@ public struct ColumnView: View {
                 .monospacedDigit()
                 .accessibilityIdentifier("count-\(column.name)")
             Menu {
-                Button("添加卡片", systemImage: "plus", action: onAddCard)
+                Button("添加卡片", systemImage: "plus") { isAddingCard = true }
+                if onRename != nil {
+                    Button("重命名") {
+                        nameDraft = column.name
+                        isRenaming = true
+                    }
+                }
                 if let onArchiveColumn {
                     Button("归档该列", systemImage: "archivebox", role: .destructive, action: onArchiveColumn)
                 }
@@ -170,15 +184,48 @@ public struct ColumnView: View {
         .padding(.vertical, 10)
     }
 
+    @ViewBuilder
     private var footer: some View {
+        if isAddingCard {
+            InlineNameField(
+                text: $cardDraft,
+                placeholder: "卡片标题",
+                submitTitle: "添加",
+                onSubmit: submitCard,
+                onCancel: {
+                    cardDraft = ""
+                    isAddingCard = false
+                }
+            )
+            .padding(.horizontal, Metrics.cardPadding)
+            .padding(.bottom, Metrics.cardSpacing)
+            .accessibilityIdentifier("add-card-field")
+        } else {
+            footerRow
+        }
+    }
+
+    private func submitCard() {
+        let title = cardDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else { return }
+        onAddCard(title)
+        // 回车连建：保留输入态，清空后继续。
+        cardDraft = ""
+    }
+
+    private var footerRow: some View {
         HStack(spacing: 4) {
-            Button(action: onAddCard) {
+            Button {
+                cardDraft = ""
+                isAddingCard = true
+            } label: {
                 Label("添加卡片", systemImage: "plus")
                     .font(.subheadline)
                     .foregroundStyle(Palette.secondaryText)
                     .padding(.vertical, 8)
             }
             .buttonStyle(.plain)
+            .accessibilityIdentifier("start-add-card-\(column.name)")
             Spacer(minLength: 0)
             if let onAddCardFromMedia {
                 Button(action: onAddCardFromMedia) {

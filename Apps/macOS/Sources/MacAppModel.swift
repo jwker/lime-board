@@ -20,8 +20,6 @@ final class MacAppModel {
 
     /// 导航路径：空表示停在首页，放入看板 id 表示进入了看板页。
     var path: [UUID] = []
-    /// 首页是否展示归档面板（-openArchive 启动参数会用）。
-    var showsArchive = false
 
     init() {
         let store = (try? ImageStore.defaultRoot()).map(ImageStore.init(root:))
@@ -49,7 +47,6 @@ final class MacAppModel {
            let first = boardsBySpace.values.first?.first {
             path = [first.id]
         }
-        showsArchive = ProcessInfo.processInfo.arguments.contains("-openArchive")
     }
 
     var repository: SwiftDataBoardRepository? {
@@ -74,16 +71,26 @@ final class MacAppModel {
 
     // MARK: - 首页动作
 
-    func createSpace() {
-        guard let repository else { return }
-        _ = try? repository.createSpace(name: "新空间")
+    func renameSpace(_ id: UUID, to name: String) {
+        try? repository?.renameSpace(id, to: name)
         reload()
     }
 
-    func createBoard(in spaceID: UUID? = nil) {
+    func archiveSpace(_ id: UUID) {
+        try? repository?.archiveSpace(id)
+        reload()
+    }
+
+    func createSpace(named name: String) {
+        guard let repository else { return }
+        _ = try? repository.createSpace(name: name)
+        reload()
+    }
+
+    func createBoard(named name: String, background: BoardBackground, in spaceID: UUID? = nil) {
         guard let repository else { return }
         guard let target = spaceID ?? spaces.first?.id ?? (try? repository.createSpace(name: "我的空间")) else { return }
-        if let boardID = try? repository.createBoard(name: "新看板", in: target, background: .defaultSolid) {
+        if let boardID = try? repository.createBoard(name: name, in: target, background: background) {
             reload()
             path.append(boardID)
         }

@@ -30,16 +30,18 @@ public struct BoardColumnsView: View {
     public var columns: [ColumnSummary]
     public var cards: (UUID) -> [CardSummary]
     public var onOpenCard: (UUID) -> Void
-    public var onAddCard: (UUID) -> Void
+    public var onAddCard: (UUID, String) -> Void
+    public var onAddColumn: ((String) -> Void)?
+    public var onRenameColumn: ((UUID, String) -> Void)?
     public var onMoveCard: ((CardDragRequest) -> Void)?
-    /// 末尾「添加另一个列表」按钮的动作。为空时不显示该按钮。
-    public var onAddColumn: (() -> Void)?
     /// 列菜单里「归档该列」的动作，参数是列的 id。为空时菜单不显示这一项。
     public var onArchiveColumn: ((UUID) -> Void)?
     public var coverImage: (CardSummary) -> Image?
     public var mode: BoardColumnsMode
     /// 当前停留的列，用于切换视图时保持位置，以及给页码点提供状态。
     @Binding public var currentColumnID: UUID?
+    @State private var isAddingColumn = false
+    @State private var columnDraft = ""
 
     @Environment(\.horizontalSizeClass) private var sizeClass
 
@@ -47,9 +49,10 @@ public struct BoardColumnsView: View {
         columns: [ColumnSummary],
         cards: @escaping (UUID) -> [CardSummary],
         onOpenCard: @escaping (UUID) -> Void,
-        onAddCard: @escaping (UUID) -> Void,
+        onAddCard: @escaping (UUID, String) -> Void,
         onMoveCard: ((CardDragRequest) -> Void)? = nil,
-        onAddColumn: (() -> Void)? = nil,
+        onAddColumn: ((String) -> Void)? = nil,
+        onRenameColumn: ((UUID, String) -> Void)? = nil,
         onArchiveColumn: ((UUID) -> Void)? = nil,
         coverImage: @escaping (CardSummary) -> Image? = { _ in nil },
         mode: BoardColumnsMode = .automatic,
@@ -59,6 +62,8 @@ public struct BoardColumnsView: View {
         self.cards = cards
         self.onOpenCard = onOpenCard
         self.onAddCard = onAddCard
+        self.onAddColumn = onAddColumn
+        self.onRenameColumn = onRenameColumn
         self.onMoveCard = onMoveCard
         self.onAddColumn = onAddColumn
         self.onArchiveColumn = onArchiveColumn
@@ -110,8 +115,8 @@ public struct BoardColumnsView: View {
                         .padding(.horizontal, Metrics.boardHorizontalPadding)
                         .frame(width: pageWidth)
                 }
-                if let onAddColumn {
-                    addColumnButton(action: onAddColumn)
+                if onAddColumn != nil {
+                    addColumnPlaceholder(width: pageWidth)
                         .padding(.horizontal, Metrics.boardHorizontalPadding)
                         .frame(width: pageWidth)
                 }
@@ -132,8 +137,8 @@ public struct BoardColumnsView: View {
                     columnView(column)
                         .frame(width: columnWidth)
                 }
-                if let onAddColumn {
-                    addColumnButton(action: onAddColumn)
+                if onAddColumn != nil {
+                    addColumnPlaceholder(width: columnWidth)
                         .frame(width: columnWidth)
                 }
             }
@@ -154,8 +159,8 @@ public struct BoardColumnsView: View {
                     columnView(column)
                         .frame(width: Metrics.columnWidth)
                 }
-                if let onAddColumn {
-                    addColumnButton(action: onAddColumn)
+                if onAddColumn != nil {
+                    addColumnPlaceholder(width: Metrics.columnWidth)
                         .frame(width: Metrics.columnWidth)
                 }
             }
@@ -169,7 +174,8 @@ public struct BoardColumnsView: View {
             column: column,
             cards: cards(column.id),
             onOpenCard: onOpenCard,
-            onAddCard: { onAddCard(column.id) },
+            onAddCard: { title in onAddCard(column.id, title) },
+            onRename: onRenameColumn.map { handler in { name in handler(column.id, name) } },
             onDrag: onMoveCard,
             onArchiveColumn: onArchiveColumn.map { handler in { handler(column.id) } },
             coverImage: coverImage
@@ -177,18 +183,44 @@ public struct BoardColumnsView: View {
     }
 
     /// 「添加另一个列表」：半透明白底压在看板背景上，文字沿用看板前景色。
-    private func addColumnButton(action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Label("添加另一个列表", systemImage: "plus")
-                .font(.subheadline.weight(.medium))
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, Metrics.cardPadding)
-                .padding(.vertical, 12)
+    @ViewBuilder
+    private func addColumnPlaceholder(width: CGFloat) -> some View {
+        if isAddingColumn {
+            InlineNameField(
+                text: $columnDraft,
+                placeholder: "列名",
+                submitTitle: "添加",
+                onSubmit: submitColumn,
+                onCancel: {
+                    columnDraft = ""
+                    isAddingColumn = false
+                }
+            )
+            .padding(.vertical, Metrics.cardSpacing)
+        } else {
+            Button {
+                columnDraft = ""
+                isAddingColumn = true
+            } label: {
+                Label("添加另一个列表", systemImage: "plus")
+                    .font(.subheadline.weight(.medium))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, Metrics.cardPadding)
+                    .padding(.vertical, 12)
+            }
+            .buttonStyle(.plain)
+            .background(Palette.addColumnSurface, in: RoundedRectangle(cornerRadius: Metrics.corner))
+            .accessibilityIdentifier("start-add-column")
         }
-        .buttonStyle(.plain)
-        .background(Palette.addColumnSurface, in: RoundedRectangle(cornerRadius: Metrics.corner))
-        .accessibilityIdentifier("add-column")
     }
+
+    private func submitColumn() {
+        let name = columnDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
+        onAddColumn?(name)
+        columnDraft = ""
+    }
+
 }
 
 extension CardDragRequest {

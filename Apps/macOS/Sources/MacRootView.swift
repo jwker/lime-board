@@ -2,6 +2,21 @@ import LimeBoardCore
 import LimeBoardSharedUI
 import SwiftUI
 
+/// macOS 看板页要弹出的面板。
+enum MacBoardSheet: Identifiable {
+    case newColumn
+    case background
+    case archive
+
+    var id: String {
+        switch self {
+        case .newColumn: "newColumn"
+        case .background: "background"
+        case .archive: "archive"
+        }
+    }
+}
+
 /// 主窗口：一个导航栈，首页是看板网格，进入后是看板页。
 struct MacRootView: View {
     @Environment(MacAppModel.self) private var model
@@ -30,8 +45,8 @@ struct MacBoardScreen: View {
     @State private var coverDetailModel: CardDetailModel?
     @State private var showsCoverImporter = false
     @State private var showsBackgroundImporter = false
-    @State private var showsArchive = false
-    @State private var showsBackgroundPicker = false
+    /// 看板页只挂一个 .sheet：同一层挂多个时只有最后一个生效。
+    @State private var sheet: MacBoardSheet?
     @State private var searchText = ""
 
     private var searchHits: [SearchHit] {
@@ -58,14 +73,14 @@ struct MacBoardScreen: View {
                             message: "用右上角菜单里的「新建列」开始。",
                             actionTitle: "新建列"
                         ) {
-                            createColumn()
+                            sheet = .newColumn
                         }
                     } else {
                         BoardColumnsView(
                             columns: columns,
                             cards: { cardsByColumn[$0] ?? [] },
                             onOpenCard: { detailCardID = $0 },
-                            onAddCard: { columnID in addCard(to: columnID) },
+                            onAddCard: { columnID, title in addCard(title: title, to: columnID) },
                             onMoveCard: { request in
                                 guard let repository = model.repository else { return }
                                 Task { @MainActor in
@@ -73,7 +88,8 @@ struct MacBoardScreen: View {
                                     reload()
                                 }
                             },
-                            onAddColumn: { createColumn() },
+                            onAddColumn: { name in createColumn(name: name) },
+                            onRenameColumn: { columnID, name in renameColumn(columnID, to: name) },
                             onArchiveColumn: { columnID in archiveColumn(columnID) },
                             coverImage: { card in
                                 card.coverImageName.flatMap(model.images.coverImage(named:))
@@ -84,19 +100,32 @@ struct MacBoardScreen: View {
                 .navigationTitle(board.name)
                 .searchable(text: $searchText, prompt: "搜卡片")
                 .toolbar { toolbar }
-                .sheet(isPresented: $showsBackgroundPicker) {
-                    BackgroundPickerView(
-                        current: board.background,
-                        onSelect: { background in
-                            try? model.repository?.setBackground(background, for: boardID)
-                            reload()
-                        },
-                        onPickImage: {
-                                showsBackgroundPicker = false
-                            showsBackgroundImporter = true
+                .sheet(item: $sheet) { target in
+                    switch target {
+                    case .background:
+                        BackgroundPickerView(
+                            current: board.background,
+                            onSelect: { background in
+                                try? model.repository?.setBackground(background, for: boardID)
+                                reload()
+                            },
+                            onPickImage: {
+                                sheet = nil
+                                showsBackgroundImporter = true
+                            }
+                        )
+                        .frame(minWidth: 460, minHeight: 560)
+                    case .newColumn:
+                        TextPromptSheet(title: "新建列", placeholder: "列名", confirmTitle: "创建") { name in
+                            createColumn(name: name)
                         }
-                    )
-                    .frame(minWidth: 460, minHeight: 560)
+                        .frame(minWidth: 360, minHeight: 160)
+                    case .archive:
+                        if let repository = model.repository {
+                            ArchiveView(model: ArchiveModel(repository: repository)) { reload() }
+                                .frame(minWidth: 480, minHeight: 520)
+                        }
+                    }
                 }
                 .fileImporter(
                     isPresented: $showsBackgroundImporter,
@@ -113,12 +142,6 @@ struct MacBoardScreen: View {
                 ) { result in
                     if case .success(let url) = result, let detail = coverDetailModel {
                         model.setCoverImage(from: url, for: detail)
-                    }
-                }
-                .sheet(isPresented: $showsArchive) {
-                    if let repository = model.repository {
-                        ArchiveView(model: ArchiveModel(repository: repository)) { reload() }
-                            .frame(minWidth: 480, minHeight: 520)
                     }
                 }
                 .sheet(isPresented: Binding(
@@ -161,9 +184,9 @@ struct MacBoardScreen: View {
         }
         ToolbarItem(placement: .primaryAction) {
             Menu {
-                Button("新建列", systemImage: "plus") { createColumn() }
-                Button("背景…", systemImage: "paintpalette") { showsBackgroundPicker = true }
-                Button("归档…", systemImage: "archivebox") { showsArchive = true }
+                Button("新建列", systemImage: "plus") { sheet = .newColumn }
+                Button("背景…", systemImage: "paintpalette") { sheet = .background }
+                Button("归档…", systemImage: "archivebox") { sheet = .archive }
                 Divider()
                 Button("归档该看板", systemImage: "archivebox") {
                     try? model.repository?.archiveBoard(boardID)
@@ -188,15 +211,20 @@ struct MacBoardScreen: View {
         cardsByColumn = map
     }
 
-    private func createColumn() {
+    private func createColumn(name: String) {
         guard let repository = model.repository else { return }
-        _ = try? repository.createColumn(name: "新列", in: boardID)
+        _ = try? repository.createColumn(name: name, in: boardID)
         reload()
     }
 
-    private func addCard(to columnID: UUID) {
+    private func renameColumn(_ columnID: UUID, to name: String) {
+        try? model.repository?.renameColumn(columnID, to: name)
+        reload()
+    }
+
+    private func addCard(title: String, to columnID: UUID) {
         guard let repository = model.repository else { return }
-        _ = try? repository.createCard(title: "新卡片", in: columnID)
+        _ = try? repository.createCard(title: title, in: columnID)
         reload()
     }
 

@@ -305,3 +305,60 @@ final class BackgroundPickerTests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["column-要做"].waitForExistence(timeout: 5), "关闭面板后仍在看板页")
     }
 }
+
+/// 新增与重命名：名称在提交前就能改，取消不落库。
+final class NamingTests: XCTestCase {
+
+    func testNewColumnAsksForName() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-resetStore", "-seedDemo", "-openFirstBoard", "-boardColumnsMode", "expanded"]
+        app.launch()
+
+        // 看板末尾的「添加另一个列表」变成内联输入
+        let start = app.descendants(matching: .any)["start-add-column"].firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 20), "列末尾应有新建列入口")
+        // 按钮在横向滚动区外侧，先滚到它出现再点。
+        for _ in 0..<6 where !start.exists || start.frame.minX > app.windows.firstMatch.frame.maxX {
+            app.swipeLeft()
+        }
+        start.tap()
+
+        let inline = app.descendants(matching: .any)["inline-field"].firstMatch
+        XCTAssertTrue(inline.waitForExistence(timeout: 10), "应出现内联输入")
+        inline.typeText("验收")
+        // 多行输入框里没有单独的提交键，用内联输入自带的「添加」按钮。
+        app.buttons["添加"].firstMatch.tap()
+
+        XCTAssertTrue(app.staticTexts["验收"].waitForExistence(timeout: 10), "应创建出名为「验收」的列")
+    }
+
+    func testNewBoardDialogTakesName() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-resetStore", "-seedDemo"]
+        app.launch()
+
+        app.descendants(matching: .any)["new-board-工作"].firstMatch.tap()
+        let field = app.textFields["board-name-field"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "应弹出新建看板对话框")
+        field.tap()
+        field.typeText("产品迭代")
+        app.buttons["board-create"].firstMatch.tap()
+
+        // 创建后直接进入看板页
+        XCTAssertTrue(app.navigationBars["产品迭代"].waitForExistence(timeout: 10), "创建后应进入看板页")
+    }
+
+    func testNewBoardDialogNeedsName() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-resetStore", "-seedDemo"]
+        app.launch()
+
+        let button = app.descendants(matching: .any)["new-board-工作"].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 10), "首页应有新建看板入口")
+        button.tap()
+        let create = app.buttons["board-create"].firstMatch
+        _ = create.waitForExistence(timeout: 5)
+        XCTAssertTrue(create.exists, "应弹出新建看板对话框")
+        XCTAssertFalse(create.isEnabled, "名称为空时创建按钮应置灰")
+    }
+}

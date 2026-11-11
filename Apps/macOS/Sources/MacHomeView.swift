@@ -2,9 +2,29 @@ import LimeBoardCore
 import LimeBoardSharedUI
 import SwiftUI
 
-/// macOS 主窗口的看板首页：加星标、最近查看、按空间分组。
+/// macOS 首页要弹出的面板。同一层只能挂一个 .sheet，所以用这个枚举统一驱动。
+enum MacHomeSheet: Identifiable {
+    case newSpace
+    case newBoard(UUID)
+    case renameSpace(SpaceSummary)
+    case archive
+
+    var id: String {
+        switch self {
+        case .newSpace: "newSpace"
+        case .newBoard(let id): "newBoard-\(id)"
+        case .renameSpace(let space): "renameSpace-\(space.id)"
+        case .archive: "archive"
+        }
+    }
+}
+
+/// macOS 主窗口的看板首页：加星标、按空间分组。
 struct MacHomeView: View {
     @Environment(MacAppModel.self) private var model
+
+    /// 同一层只能挂一个 .sheet，所以首页的面板统一由这个枚举驱动。
+    @State private var sheet: MacHomeSheet?
 
     private var sections: HomeBoardSections {
         HomeBoardSections(spaces: model.spaces, boardsBySpace: model.boardsBySpace)
@@ -19,7 +39,7 @@ struct MacHomeView: View {
                         message: "空间用来给看板分组，先建一个。",
                         actionTitle: "新建空间"
                     ) {
-                        model.createSpace()
+                        sheet = .newSpace
                     }
                 } else {
                     if !sections.starred.isEmpty {
@@ -27,6 +47,21 @@ struct MacHomeView: View {
                     }
                     ForEach(sections.grouped, id: \.space.id) { group in
                         section(group.space.name, boards: group.boards, spaceID: group.space.id)
+                            .overlay(alignment: .topTrailing) {
+                                Menu {
+                                    Button("重命名") { sheet = .renameSpace(group.space) }
+                                    Button("归档", systemImage: "archivebox", role: .destructive) {
+                                        model.archiveSpace(group.space.id)
+                                    }
+                                } label: {
+                                    Image(systemName: "ellipsis")
+                                        .font(.footnote)
+                                        .foregroundStyle(.secondary)
+                                }
+                                .menuStyle(.borderlessButton)
+                                .fixedSize()
+                                .accessibilityIdentifier("space-menu-\(group.space.name)")
+                            }
                     }
                 }
             }
@@ -36,7 +71,7 @@ struct MacHomeView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button {
-                    model.createSpace()
+                    sheet = .newSpace
                 } label: {
                     Label("新建空间", systemImage: "plus")
                 }
@@ -45,7 +80,7 @@ struct MacHomeView: View {
             }
             ToolbarItem(placement: .primaryAction) {
                 Button {
-                    model.showsArchive = true
+                    sheet = .archive
                 } label: {
                     Image(systemName: "archivebox")
                 }
@@ -53,15 +88,35 @@ struct MacHomeView: View {
                 .accessibilityIdentifier("open-archive")
             }
         }
-        .sheet(isPresented: Binding(
-            get: { model.showsArchive },
-            set: { model.showsArchive = $0 }
-        )) {
-            if let repository = model.repository {
-                ArchiveView(model: ArchiveModel(repository: repository)) {
-                    model.reload()
+        .sheet(item: $sheet) { target in
+            switch target {
+            case .newSpace:
+                TextPromptSheet(title: "新建空间", placeholder: "空间名", confirmTitle: "创建") { name in
+                    model.createSpace(named: name)
                 }
-                .frame(minWidth: 480, minHeight: 520)
+                .frame(minWidth: 360, minHeight: 160)
+            case .newBoard(let spaceID):
+                BoardCreateSheet { name, background in
+                    model.createBoard(named: name, background: background, in: spaceID)
+                }
+                .frame(minWidth: 420, minHeight: 300)
+            case .renameSpace(let space):
+                TextPromptSheet(
+                    title: "重命名空间",
+                    placeholder: "空间名",
+                    initialText: space.name,
+                    confirmTitle: "保存"
+                ) { name in
+                    model.renameSpace(space.id, to: name)
+                }
+                .frame(minWidth: 360, minHeight: 160)
+            case .archive:
+                if let repository = model.repository {
+                    ArchiveView(model: ArchiveModel(repository: repository)) {
+                        model.reload()
+                    }
+                    .frame(minWidth: 480, minHeight: 520)
+                }
             }
         }
     }
@@ -87,7 +142,7 @@ struct MacHomeView: View {
             }
             if let spaceID {
                 Button {
-                    model.createBoard(in: spaceID)
+                    sheet = .newBoard(spaceID)
                 } label: {
                     Label("新建看板", systemImage: "plus").font(.footnote)
                 }
