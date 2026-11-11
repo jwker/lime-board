@@ -25,11 +25,8 @@ struct MacHomeView: View {
                     if !sections.starred.isEmpty {
                         section("加星标", boards: sections.starred)
                     }
-                    if !sections.recent.isEmpty {
-                        section("最近查看", boards: sections.recent)
-                    }
                     ForEach(sections.grouped, id: \.space.id) { group in
-                        section(group.space.name, boards: group.boards)
+                        section(group.space.name, boards: group.boards, spaceID: group.space.id)
                     }
                 }
             }
@@ -37,6 +34,15 @@ struct MacHomeView: View {
         }
         .navigationTitle("看板")
         .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    model.createSpace()
+                } label: {
+                    Label("新建空间", systemImage: "plus")
+                }
+                .help("新建空间")
+                .accessibilityIdentifier("new-space")
+            }
             ToolbarItem(placement: .primaryAction) {
                 Button {
                     model.showsArchive = true
@@ -60,7 +66,7 @@ struct MacHomeView: View {
         }
     }
 
-    private func section(_ title: String, boards: [BoardSummary]) -> some View {
+    private func section(_ title: String, boards: [BoardSummary], spaceID: UUID? = nil) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(title).font(.headline)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 168), spacing: 16)], spacing: 18) {
@@ -78,6 +84,15 @@ struct MacHomeView: View {
                     .contentShape(Rectangle())
                     .onTapGesture { model.path.append(board.id) }
                 }
+            }
+            if let spaceID {
+                Button {
+                    model.createBoard(in: spaceID)
+                } label: {
+                    Label("新建看板", systemImage: "plus").font(.footnote)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("new-board-\(title)")
             }
         }
     }

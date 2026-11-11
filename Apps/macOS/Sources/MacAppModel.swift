@@ -80,11 +80,10 @@ final class MacAppModel {
         reload()
     }
 
-    func createBoard() {
+    func createBoard(in spaceID: UUID? = nil) {
         guard let repository else { return }
-        let spaceID = spaces.first?.id ?? (try? repository.createSpace(name: "我的空间"))
-        guard let spaceID else { return }
-        if let boardID = try? repository.createBoard(name: "新看板", in: spaceID, background: .defaultSolid) {
+        guard let target = spaceID ?? spaces.first?.id ?? (try? repository.createSpace(name: "我的空间")) else { return }
+        if let boardID = try? repository.createBoard(name: "新看板", in: target, background: .defaultSolid) {
             reload()
             path.append(boardID)
         }

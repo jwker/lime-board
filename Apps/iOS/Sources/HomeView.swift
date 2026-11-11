@@ -29,8 +29,11 @@ struct HomeView: View {
             }
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
+                    Button("新建空间", systemImage: "plus") { createSpace() }
+                        .accessibilityIdentifier("new-space")
+                }
+                ToolbarItem(placement: .primaryAction) {
                     Menu {
-                        Button("新建空间", systemImage: "plus") { createSpace() }
                         Button("归档", systemImage: "archivebox") { showsArchive = true }
                     } label: {
                         Image(systemName: "ellipsis.circle")
@@ -77,9 +80,6 @@ struct HomeView: View {
                     if !sections.starred.isEmpty {
                         section("加星标", boards: sections.starred)
                     }
-                    if !sections.recent.isEmpty {
-                        section("最近查看", boards: sections.recent)
-                    }
                     ForEach(sections.grouped, id: \.space.id) { group in
                         section(group.space.name, boards: group.boards) {
                             createBoard(in: group.space.id)
@@ -98,22 +98,20 @@ struct HomeView: View {
         onCreate: (() -> Void)? = nil
     ) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text(title)
-                    .font(.headline)
-                Spacer()
-                if let onCreate {
-                    Button(action: onCreate) {
-                        Image(systemName: "plus")
-                    }
-                    .accessibilityIdentifier("add-board-\(title)")
-                }
-            }
+            Text(title)
+                .font(.headline)
 
             if items.isEmpty {
-                Text("还没有看板")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                Button {
+                    onCreate?()
+                } label: {
+                    Label("新建看板", systemImage: "plus")
+                        .font(.footnote)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, 8)
+                }
+                .buttonStyle(.plain)
+                .disabled(onCreate == nil)
             } else {
                 LazyVGrid(
                     columns: [GridItem(.adaptive(minimum: 150), spacing: 12)],
@@ -130,6 +128,15 @@ struct HomeView: View {
                         .contentShape(Rectangle())
                         .onTapGesture { path.append(board.id) }
                     }
+                }
+                if let onCreate {
+                    Button(action: onCreate) {
+                        Label("新建看板", systemImage: "plus")
+                            .font(.footnote)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("new-board-\(title)")
                 }
             }
         }

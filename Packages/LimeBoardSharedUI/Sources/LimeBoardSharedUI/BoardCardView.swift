@@ -62,14 +62,11 @@ public struct BoardCardView: View {
     }
 }
 
-/// 首页三组看板：加星标、最近查看、按空间分组。
+/// 首页两组看板：加星标、按空间分组。
 /// 数据准备放在这里，两个平台的首页都复用它。
 public struct HomeBoardSections {
     public var starred: [BoardSummary]
-    public var recent: [BoardSummary]
     public var grouped: [(space: SpaceSummary, boards: [BoardSummary])]
-
-    public static let recentLimit = 6
 
     public init(spaces: [SpaceSummary], boardsBySpace: [UUID: [BoardSummary]]) {
         var all: [BoardSummary] = []
@@ -80,11 +77,6 @@ public struct HomeBoardSections {
             grouped.append((space, boards))
         }
         starred = all.filter(\.isStarred)
-        recent = all
-            .filter { $0.lastOpenedAt != nil }
-            .sorted { ($0.lastOpenedAt ?? .distantPast) > ($1.lastOpenedAt ?? .distantPast) }
-            .prefix(Self.recentLimit)
-            .map { $0 }
         self.grouped = grouped
     }
 }
