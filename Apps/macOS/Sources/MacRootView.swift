@@ -48,6 +48,13 @@ struct MacBoardScreen: View {
     @State private var addColumnRequest = 0
     @State private var searchText = ""
 
+    /// 打开菜单时才生成导出文件；文件名用当前看板名。
+    private var export: BoardExportFile? {
+        guard let repository = model.repository,
+              let data = try? repository.exportBoard(boardID, at: .now) else { return nil }
+        return BoardExportFile(filename: "\(board?.name ?? "看板").json", data: data)
+    }
+
     private var searchHits: [SearchHit] {
         guard let repository = model.repository,
               !searchText.trimmingCharacters(in: .whitespaces).isEmpty else { return [] }
@@ -181,6 +188,11 @@ struct MacBoardScreen: View {
             Menu {
                 Button("新建列", systemImage: "plus") { addColumnRequest += 1 }
                 Button("背景…", systemImage: "paintpalette") { sheet = .background }
+                if let export {
+                    ShareLink(item: export, preview: SharePreview(board?.name ?? "看板")) {
+                        Label("导出看板", systemImage: "square.and.arrow.up")
+                    }
+                }
                 Button("归档…", systemImage: "archivebox") { sheet = .archive }
                 Divider()
                 Button("归档该看板", systemImage: "archivebox") {

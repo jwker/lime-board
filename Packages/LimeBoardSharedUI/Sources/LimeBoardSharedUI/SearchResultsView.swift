@@ -19,8 +19,12 @@ public struct SearchResultsView: View {
                 EmptyStateView(title: "没有匹配", message: "换个词试试，匹配范围是标题、描述与清单条目。")
             } else {
                 List(hits) { hit in
-                    // 用点击手势而不是 Button：List 行里的 plain Button 有时收不到点击。
-                    VStack(alignment: .leading, spacing: 3) {
+                    // 用 Button 的 borderless 样式：List 行里 .plain 会吞掉点击，
+                    // borderless 是官方推荐的行内可点样式。
+                    Button {
+                        onOpen(hit.cardID)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 3) {
                             Text(hit.title)
                                 .font(.subheadline.weight(.medium))
                                 .foregroundStyle(Color.primary)
@@ -33,10 +37,9 @@ public struct SearchResultsView: View {
                                     .foregroundStyle(.secondary)
                             }
                         }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
-                    .onTapGesture { onOpen(hit.cardID) }
-                    .accessibilityAddTraits(.isButton)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .buttonStyle(.borderless)
                     .accessibilityIdentifier("search-hit-\(hit.title)")
                 }
                 .listStyle(.plain)

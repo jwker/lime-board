@@ -150,13 +150,15 @@ public struct CardDetailView: View {
 
     private var locationSection: some View {
         Section {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(model.detail?.boardName ?? "").font(.footnote)
-                    Text(model.detail?.columnName ?? "").font(.subheadline)
-                }
-                Spacer()
-                Menu("移动") {
+            // LabeledContent 负责「标签 / 内容」两列对齐与动态字体换行。
+            LabeledContent("看板") {
+                Text(model.detail?.boardName ?? "")
+            }
+            LabeledContent("列") {
+                Text(model.detail?.columnName ?? "")
+            }
+            LabeledContent("移动") {
+                Menu("选择目标列") {
                     ForEach(model.columns) { column in
                         Button(column.name) { model.move(to: column.id) }
                     }

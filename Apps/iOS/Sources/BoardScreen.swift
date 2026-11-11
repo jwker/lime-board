@@ -56,6 +56,13 @@ struct BoardScreen: View {
     @AppStorage("boardColumnsMode") private var modeRaw = BoardColumnsMode.automatic.rawValue
     @Environment(\.horizontalSizeClass) private var sizeClass
 
+    /// 打开菜单时才生成导出文件，避免每次渲染都跑一遍导出。
+    private var export: BoardExportFile? {
+        guard let repository = model.repository,
+              let data = try? repository.exportBoard(boardID, at: .now) else { return nil }
+        return BoardExportFile(filename: "\(board?.name ?? "看板").json", data: data)
+    }
+
     private var mode: BoardColumnsMode {
         BoardColumnsMode(rawValue: modeRaw) ?? .automatic
     }
@@ -243,6 +250,11 @@ struct BoardScreen: View {
             Menu {
                 Button("新建列", systemImage: "plus") { addColumnRequest += 1 }
                 Button("背景…", systemImage: "paintpalette") { sheet = .background }
+                if let export {
+                    ShareLink(item: export, preview: SharePreview(board?.name ?? "看板")) {
+                        Label("导出看板", systemImage: "square.and.arrow.up")
+                    }
+                }
                 Button("归档…", systemImage: "archivebox") { sheet = .archive }
                 Divider()
                 Button("归档该看板", systemImage: "archivebox") { archiveBoard() }

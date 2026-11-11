@@ -273,34 +273,40 @@ extension CardDragRequest {
     }
 }
 
-/// 空状态占位，两处复用：没有列、没有卡片。
+/// 空状态。底层直接用系统的 `ContentUnavailableView`，排版、无障碍与
+/// 动态字体交给系统；这里只是把「标题 + 说明 + 可选按钮」的调用方式固定下来。
 public struct EmptyStateView: View {
     public var title: String
     public var message: String
     public var actionTitle: String?
     public var action: (() -> Void)?
+    /// 图标，默认用系统给空状态配的占位图标。
+    public var systemImage: String
 
-    public init(title: String, message: String, actionTitle: String? = nil, action: (() -> Void)? = nil) {
+    public init(
+        title: String,
+        message: String,
+        actionTitle: String? = nil,
+        systemImage: String = "square.grid.2x2",
+        action: (() -> Void)? = nil
+    ) {
         self.title = title
         self.message = message
         self.actionTitle = actionTitle
+        self.systemImage = systemImage
         self.action = action
     }
 
     public var body: some View {
-        VStack(spacing: 8) {
-            Text(title).font(.headline).foregroundStyle(Color.primary)
+        ContentUnavailableView {
+            Label(title, systemImage: systemImage)
+        } description: {
             Text(message)
-                .font(.subheadline)
-                .foregroundStyle(Palette.secondaryText)
-                .multilineTextAlignment(.center)
+        } actions: {
             if let actionTitle, let action {
                 Button(actionTitle, action: action)
                     .buttonStyle(.borderedProminent)
-                    .padding(.top, 4)
             }
         }
-        .padding(24)
-        .frame(maxWidth: .infinity)
     }
 }
