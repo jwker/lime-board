@@ -239,7 +239,8 @@ struct BoardScreen: View {
             .font(.system(size: 19, weight: .medium))
             .padding(.horizontal, 22)
             .padding(.vertical, 12)
-            .background(.thinMaterial, in: Capsule())
+            // 系统液态玻璃：iOS 26 起提供，自动跟随背景取色与折射。
+            .glassEffect(.regular.interactive(), in: Capsule())
         }
         .padding(.bottom, 8)
     }
