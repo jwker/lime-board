@@ -20,6 +20,9 @@ public final class CardDetailModel {
     public var newLabelName: String = ""
     public var newLabelColor: String = "#4E8FD6"
     public var itemDrafts: [UUID: String] = [:]
+    /// 正在编辑的评论（nil 表示没在编辑）。
+    public var editingCommentID: UUID?
+    public var editingCommentBody: String = ""
 
     public init(cardID: UUID, repository: SwiftDataBoardRepository, images: MediaImages) {
         self.cardID = cardID
@@ -118,6 +121,16 @@ public final class CardDetailModel {
         reload()
     }
 
+    /// 拖动排序：把清单里的条目按新顺序写回。
+    public func moveItems(in checklistID: UUID, from source: IndexSet, to destination: Int) {
+        guard var items = detail?.checklists.first(where: { $0.id == checklistID })?.items else { return }
+        items.move(fromOffsets: source, toOffset: destination)
+        for (index, item) in items.enumerated() {
+            try? repository.moveItem(item.id, to: index)
+        }
+        reload()
+    }
+
     public func deleteItem(_ id: UUID) {
         try? repository.deleteItem(id)
         reload()
@@ -133,12 +146,39 @@ public final class CardDetailModel {
         reload()
     }
 
+    public func beginEditingComment(_ comment: CommentSummary) {
+        editingCommentID = comment.id
+        editingCommentBody = comment.body
+    }
+
+    public func commitEditingComment() {
+        guard let id = editingCommentID else { return }
+        let text = editingCommentBody.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !text.isEmpty {
+            try? repository.editComment(id, body: text)
+        }
+        editingCommentID = nil
+        editingCommentBody = ""
+        reload()
+    }
+
+    public func cancelEditingComment() {
+        editingCommentID = nil
+        editingCommentBody = ""
+    }
+
     public func deleteComment(_ id: UUID) {
         try? repository.deleteComment(id)
         reload()
     }
 
     // MARK: - 封面与归档
+
+    public func setCoverAspect(_ aspect: CoverAspect) {
+        guard let name = detail?.coverImageName else { return }
+        try? repository.setCover(name, aspect: aspect, of: cardID)
+        reload()
+    }
 
     public func setCover(name: String, aspect: CoverAspect) {
         try? repository.setCover(name, aspect: aspect, of: cardID)

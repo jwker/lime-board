@@ -320,7 +320,11 @@ struct BoardScreen: View {
         }
         if ProcessInfo.processInfo.arguments.contains("-openFirstCard"),
            let first = columns.first.flatMap({ map[$0.id]?.first }) {
-            detailRoute = CardRoute(id: first.id)
+            // 首帧还没稳定时直接弹全屏会被丢掉，等一下再弹。
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(300))
+                detailRoute = CardRoute(id: first.id)
+            }
         }
     }
 

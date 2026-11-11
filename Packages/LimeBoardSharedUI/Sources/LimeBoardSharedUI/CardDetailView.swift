@@ -34,6 +34,11 @@ public struct CardDetailView: View {
             // 评论输入固定在底部，不随列表滚动。
             .safeAreaInset(edge: .bottom) { commentBar }
             .toolbar {
+                #if os(iOS)
+                ToolbarItem(placement: .primaryAction) {
+                    EditButton()
+                }
+                #endif
                 ToolbarItem(placement: .cancellationAction) {
                     Button("完成") {
                         model.commitTitle()
@@ -62,6 +67,14 @@ public struct CardDetailView: View {
         .onDisappear {
             model.commitTitle()
             model.commitNotes()
+        }
+        .alert("编辑评论", isPresented: Binding(
+            get: { model.editingCommentID != nil },
+            set: { if !$0 { model.cancelEditingComment() } }
+        )) {
+            TextField("评论", text: $model.editingCommentBody, axis: .vertical)
+            Button("保存") { model.commitEditingComment() }
+            Button("取消", role: .cancel) { model.cancelEditingComment() }
         }
     }
 
@@ -98,9 +111,19 @@ public struct CardDetailView: View {
                         .clipped()
                 }
                 HStack {
-                    Button("更换封面") { pickCover() }
+                    Menu("更换封面") {
+                        Button("宽版（16:9）") { model.setCoverAspect(.wide) }
+                        Button("方形（1:1）") { model.setCoverAspect(.square) }
+                        Divider()
+                        Button("从图片重新选择") { pickCover() }
+                        Button("移除封面", role: .destructive) { model.removeCover() }
+                    }
+                    .font(.footnote)
+                    .accessibilityIdentifier("cover-menu")
                     Spacer()
-                    Button("移除封面", role: .destructive) { model.removeCover() }
+                    Text(model.detail?.coverAspect == .square ? "方形" : "宽版")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
                 }
                 .font(.footnote)
             }
@@ -209,6 +232,9 @@ public struct CardDetailView: View {
                         .buttonStyle(.plain)
                     }
                 }
+                .onMove { source, destination in
+                    model.moveItems(in: checklist.id, from: source, to: destination)
+                }
 
                 HStack {
                     TextField("添加条目", text: Binding(
@@ -286,6 +312,11 @@ public struct CardDetailView: View {
                     .foregroundStyle(.secondary)
                 }
                 .swipeActions {
+                    Button("编辑") { model.beginEditingComment(comment) }
+                    Button("删除", role: .destructive) { model.deleteComment(comment.id) }
+                }
+                .contextMenu {
+                    Button("编辑") { model.beginEditingComment(comment) }
                     Button("删除", role: .destructive) { model.deleteComment(comment.id) }
                 }
             }
