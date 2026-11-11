@@ -17,8 +17,10 @@ project.yml              工程定义，Xcode 工程由它生成
 LimeBoard.xcodeproj      生成产物，可直接打开
 Apps/iOS/Sources         iOS 与 iPadOS 应用
 Apps/macOS/Sources       macOS 应用
+Assets/AppIcon.xcassets  两端共用的应用图标资源
 Packages/LimeBoardCore   模型、仓储、图片、导出（不依赖界面）
 Packages/LimeBoardSharedUI  设计 token 与共享组件
+design/limeboard        图标的源资产、Icon Composer 包与渲染结果
 ```
 
 ## 不开 Xcode 的运行脚本

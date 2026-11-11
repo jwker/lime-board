@@ -1,0 +1,7 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" fill="none" xmlns="http://www.w3.org/2000/svg">
+<defs><clipPath id="limeboard-clip"><rect width="1024" height="1024" rx="224"/></clipPath></defs>
+<g clip-path="url(#limeboard-clip)"><rect width="1024" height="1024" fill="#0F1513"/>
+<rect x="196" y="252" width="180" height="296" rx="60" fill="#F4F7F2"/>
+<rect x="422" y="252" width="180" height="520" rx="60" fill="#A8E04F"/>
+<rect x="648" y="252" width="180" height="400" rx="60" fill="#F4F7F2"/></g>
+</svg>

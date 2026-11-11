@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		05B1AF29A4191449524BF614 /* LimeBoardSharedUI in Frameworks */ = {isa = PBXBuildFile; productRef = 00E100DE24704DB63A151419 /* LimeBoardSharedUI */; };
 		0635E8833A38228D51F16D1D /* DragHarnessView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFF5C964233C89032E652AF /* DragHarnessView.swift */; };
+		17AA04B050E81DA2F61C02CD /* AppIcon.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F305019189308EA0B6B8E4B9 /* AppIcon.xcassets */; };
 		256807BD19A96A48D26EE2FA /* LimeBoardApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA7CDF18EB03DF04562FD206 /* LimeBoardApp.swift */; };
 		367D0161EC7563A41970402D /* LimeBoardCore in Frameworks */ = {isa = PBXBuildFile; productRef = 5F7AC8765057D10255B1E92D /* LimeBoardCore */; };
 		446BAE70A0BF802964C2B798 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 858EC04FC17E1FF0714FF2F6 /* HomeView.swift */; };
@@ -20,6 +21,7 @@
 		AFAB73C64003207573FB3B1B /* LimeBoardSharedUI in Frameworks */ = {isa = PBXBuildFile; productRef = CE9E102C2F255C2C6F9BEC2B /* LimeBoardSharedUI */; };
 		C7C0DB94F688467357C6CF53 /* MacHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE78BF0E0943946EB11E0557 /* MacHomeView.swift */; };
 		CAE6EE32FE79CCC7270CC00A /* LimeBoardMacApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFE4022BCA43665BEBFBDBB0 /* LimeBoardMacApp.swift */; };
+		F5C130AB2E8633D5801D0459 /* AppIcon.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F305019189308EA0B6B8E4B9 /* AppIcon.xcassets */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -45,6 +47,7 @@
 		CE713CCDAB349B17F101B670 /* LimeBoardUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = LimeBoardUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		CE78BF0E0943946EB11E0557 /* MacHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacHomeView.swift; sourceTree = "<group>"; };
 		E7381EDBD50BAFA01609E4B4 /* MacRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacRootView.swift; sourceTree = "<group>"; };
+		F305019189308EA0B6B8E4B9 /* AppIcon.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = AppIcon.xcassets; sourceTree = "<group>"; };
 		F6E9CC3A0D77A2FD7931BC67 /* BoardDragTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardDragTests.swift; sourceTree = "<group>"; };
 		FA7CDF18EB03DF04562FD206 /* LimeBoardApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LimeBoardApp.swift; sourceTree = "<group>"; };
 		FFE4022BCA43665BEBFBDBB0 /* LimeBoardMacApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LimeBoardMacApp.swift; sourceTree = "<group>"; };
@@ -132,10 +135,19 @@
 			name = Products;
 			sourceTree = "<group>";
 		};
+		DB2CCE83B4715287992B393F /* Assets */ = {
+			isa = PBXGroup;
+			children = (
+				F305019189308EA0B6B8E4B9 /* AppIcon.xcassets */,
+			);
+			path = Assets;
+			sourceTree = "<group>";
+		};
 		DD774DF2108980DB4BF88AF7 = {
 			isa = PBXGroup;
 			children = (
 				091A566F93DEDE9D0E47016F /* Apps */,
+				DB2CCE83B4715287992B393F /* Assets */,
 				F1FDD5BA0B28A128582F935B /* configs */,
 				3DD53600B65FD9496007340A /* Packages */,
 				A06D4C33C0583FC0F284645B /* Tests */,
@@ -181,6 +193,7 @@
 			buildConfigurationList = E3947EE6246269DA1433B3C6 /* Build configuration list for PBXNativeTarget "LimeBoardMac" */;
 			buildPhases = (
 				59FE64C837D4CA7434D232F4 /* Sources */,
+				82B2D0C39E4027C3B7D25DD7 /* Resources */,
 				4CFDA02450E0E4309223F0DF /* Frameworks */,
 			);
 			buildRules = (
@@ -219,6 +232,7 @@
 			buildConfigurationList = 3D6EB8E0566D487487CB47B7 /* Build configuration list for PBXNativeTarget "LimeBoard" */;
 			buildPhases = (
 				FA1028EB453212B363BC9612 /* Sources */,
+				F408FD37A6C3E5C87AD2D683 /* Resources */,
 				BD264B1A3BFEAC9C9EBD0C3A /* Frameworks */,
 			);
 			buildRules = (
@@ -282,6 +296,25 @@
 			);
 		};
 /* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		82B2D0C39E4027C3B7D25DD7 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F5C130AB2E8633D5801D0459 /* AppIcon.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F408FD37A6C3E5C87AD2D683 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				17AA04B050E81DA2F61C02CD /* AppIcon.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		59FE64C837D4CA7434D232F4 /* Sources */ = {

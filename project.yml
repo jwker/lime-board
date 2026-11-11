@@ -30,11 +30,13 @@ targets:
     platform: iOS
     sources:
       - path: Apps/iOS/Sources
+      - path: Assets/AppIcon.xcassets
     dependencies:
       - package: LimeBoardCore
       - package: LimeBoardSharedUI
     settings:
       base:
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         PRODUCT_BUNDLE_IDENTIFIER: com.jiangweiku.limeboard
         PRODUCT_NAME: LimeBoard
         TARGETED_DEVICE_FAMILY: "1,2"
@@ -62,6 +64,7 @@ targets:
     platform: macOS
     sources:
       - path: Apps/macOS/Sources
+      - path: Assets/AppIcon.xcassets
     dependencies:
       - package: LimeBoardCore
       - package: LimeBoardSharedUI
@@ -72,6 +75,7 @@ targets:
         com.apple.security.files.user-selected.read-only: true
     settings:
       base:
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         PRODUCT_BUNDLE_IDENTIFIER: com.jiangweiku.limeboard.mac
         PRODUCT_NAME: LimeBoard
         GENERATE_INFOPLIST_FILE: YES
