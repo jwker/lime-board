@@ -244,6 +244,8 @@ struct BoardScreen: View {
 
     private func reload() {
         guard let repository = model.repository else { return }
+        // 打开看板即更新「最近查看」。
+        try? repository.openBoard(boardID)
         board = try? repository.board(boardID)
         columns = (try? repository.columns(in: boardID)) ?? []
         var map: [UUID: [CardSummary]] = [:]

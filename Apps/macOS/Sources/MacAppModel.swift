@@ -77,10 +77,6 @@ final class MacAppModel {
         }
         boardsBySpace = map
         if selectedSpaceID == nil { selectedSpaceID = spaces.first?.id }
-        // 没有选中看板时自动打开第一个，避免主窗口停在空状态。
-        if selectedBoardID == nil {
-            selectedBoardID = spaces.first.flatMap { boardsBySpace[$0.id]?.first?.id }
-        }
         reloadBoard()
     }
 

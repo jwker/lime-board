@@ -183,3 +183,24 @@ final class CardDetailTests: XCTestCase {
                       "详情页应该包含标签与清单区块")
     }
 }
+
+/// 首页三组：星标取消后「加星标」分组应该消失。
+final class HomeSectionsTests: XCTestCase {
+    func testUnstarRemovesStarredSection() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-resetStore", "-seedDemo"]
+        app.launch()
+
+        XCTAssertTrue(app.staticTexts["加星标"].waitForExistence(timeout: 20), "演示数据的看板默认加星")
+        XCTAssertTrue(app.staticTexts["工作"].exists, "按空间分组应该显示空间名")
+
+        app.buttons["star-产品看板"].firstMatch.tap()
+
+        let deadline = Date().addingTimeInterval(5)
+        while Date() < deadline && app.staticTexts["加星标"].exists {
+            usleep(200_000)
+        }
+        XCTAssertFalse(app.staticTexts["加星标"].exists, "取消星标后「加星标」分组应消失")
+        XCTAssertTrue(app.staticTexts["工作"].exists, "按空间分组仍在")
+    }
+}

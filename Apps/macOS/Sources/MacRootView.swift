@@ -13,6 +13,8 @@ struct MacRootView: View {
         @Bindable var model = model
         NavigationSplitView(columnVisibility: $columnVisibility) {
             List(selection: $model.selectedBoardID) {
+                Label("看板", systemImage: "square.grid.2x2")
+                    .tag(UUID?.none)
                 ForEach(model.spaces) { space in
                     Section(space.name) {
                         ForEach(model.boardsBySpace[space.id] ?? []) { board in
@@ -32,7 +34,9 @@ struct MacRootView: View {
                 _ = newValue
             }
         } detail: {
-            if let boardID = model.selectedBoardID, let board = model.currentBoard, board.id == boardID {
+            if model.selectedBoardID == nil {
+                MacHomeView(selectedBoardID: $model.selectedBoardID)
+            } else if let boardID = model.selectedBoardID, let board = model.currentBoard, board.id == boardID {
                 MacBoardScreen()
             } else if let message = model.failureMessage {
                 EmptyStateView(title: "无法打开数据", message: message)
