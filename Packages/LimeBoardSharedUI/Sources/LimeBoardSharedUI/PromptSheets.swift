@@ -30,32 +30,53 @@ public struct TextPromptSheet: View {
     }
 
     public var body: some View {
-        NavigationStack {
-            Form {
-                TextField(placeholder, text: $text)
-                    .accessibilityIdentifier("prompt-field")
-            }
-            .navigationTitle(title)
+        promptPanel
+            .frame(minWidth: 320)
             #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
+            .presentationDetents([.height(210)])
+            .presentationDragIndicator(.hidden)
+            .presentationBackground(Palette.cardSurfaceElevated)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { dismiss() }
+    }
+
+    /// 面板内容：标题、输入框、按钮行。不用系统 Form，样式自己定，和设计稿一致。
+    private var promptPanel: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title)
+                .font(.headline)
+
+            TextField(placeholder, text: $text)
+                .textFieldStyle(.plain)
+                .foregroundStyle(Color.primary)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 9)
+                .background(Palette.cardSurfaceElevated, in: RoundedRectangle(cornerRadius: Metrics.corner))
+                .overlay {
+                    RoundedRectangle(cornerRadius: Metrics.corner)
+                        .strokeBorder(Color.primary.opacity(0.15), lineWidth: 1)
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(confirmTitle) {
-                        onConfirm(trimmed)
-                        dismiss()
-                    }
+                .onSubmit(confirm)
+                .accessibilityIdentifier("prompt-field")
+
+            HStack(spacing: 10) {
+                Spacer(minLength: 0)
+                Button("取消") { dismiss() }
+                    .foregroundStyle(.secondary)
+                Button(confirmTitle, action: confirm)
+                    .buttonStyle(.borderedProminent)
                     .disabled(trimmed.isEmpty)
                     .accessibilityIdentifier("prompt-confirm")
-                }
             }
         }
-        #if os(macOS)
-        .frame(minWidth: 360, minHeight: 160)
-        #endif
+        .padding(20)
+        .background(Palette.cardSurfaceElevated, in: RoundedRectangle(cornerRadius: Metrics.corner + 4))
+    }
+
+    private func confirm() {
+        let name = trimmed
+        guard !name.isEmpty else { return }
+        onConfirm(name)
+        dismiss()
     }
 }
 
@@ -86,54 +107,71 @@ public struct BoardCreateSheet: View {
     }
 
     public var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    TextField("看板名称", text: $name)
-                        .accessibilityIdentifier("board-name-field")
+        VStack(alignment: .leading, spacing: 16) {
+            Text("新建看板")
+                .font(.headline)
+
+            TextField("看板名称", text: $name)
+                .textFieldStyle(.plain)
+                .foregroundStyle(Color.primary)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 9)
+                .background(Palette.cardSurfaceElevated, in: RoundedRectangle(cornerRadius: Metrics.corner))
+                .overlay {
+                    RoundedRectangle(cornerRadius: Metrics.corner)
+                        .strokeBorder(Color.primary.opacity(0.15), lineWidth: 1)
                 }
-                Section("背景") {
-                    HStack(spacing: 12) {
-                        ForEach(quickOptions, id: \.title) { option in
-                            Button {
-                                background = option.background
-                            } label: {
-                                VStack(spacing: 6) {
-                                    swatch(for: option.background)
-                                    Text(option.title)
-                                        .font(.caption2)
-                                        .foregroundStyle(.secondary)
-                                }
+                .onSubmit(create)
+                .accessibilityIdentifier("board-name-field")
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text("背景")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                HStack(spacing: 12) {
+                    ForEach(quickOptions, id: \.title) { option in
+                        Button {
+                            background = option.background
+                        } label: {
+                            VStack(spacing: 5) {
+                                swatch(for: option.background)
+                                Text(option.title)
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("board-bg-\(option.title)")
                         }
-                        Spacer()
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("board-bg-\(option.title)")
                     }
-                    .padding(.vertical, 4)
+                    Spacer(minLength: 0)
                 }
             }
-            .navigationTitle("新建看板")
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("创建") {
-                        onCreate(trimmed, background ?? .defaultSolid)
-                        dismiss()
-                    }
+
+            HStack(spacing: 10) {
+                Spacer(minLength: 0)
+                Button("取消") { dismiss() }
+                    .foregroundStyle(.secondary)
+                Button("创建", action: create)
+                    .buttonStyle(.borderedProminent)
                     .disabled(trimmed.isEmpty)
                     .accessibilityIdentifier("board-create")
-                }
             }
         }
-        #if os(macOS)
-        .frame(minWidth: 420, minHeight: 300)
+        .padding(20)
+        .background(Palette.cardSurfaceElevated, in: RoundedRectangle(cornerRadius: Metrics.corner + 4))
+        .frame(minWidth: 360)
+        #if os(iOS)
+        .presentationDetents([.height(330)])
+        .presentationDragIndicator(.hidden)
+        .presentationBackground(Palette.cardSurfaceElevated)
         #endif
+    }
+
+    private func create() {
+        let name = trimmed
+        guard !name.isEmpty else { return }
+        onCreate(name, background ?? .defaultSolid)
+        dismiss()
     }
 
     @ViewBuilder
@@ -193,21 +231,28 @@ public struct InlineNameField: View {
         VStack(alignment: .leading, spacing: 6) {
             TextField(placeholder, text: $text, axis: .vertical)
                 .textFieldStyle(.plain)
+                .accessibilityIdentifier("inline-field")
+                // 看板背景会把整棵子树的前景色设成白色（深色背景时），
+                // 不显式指定的话输入的文字会变成白底白字。
+                .foregroundStyle(Color.primary)
+                .tint(.accentColor)
                 .focused($focused)
                 .onSubmit(onSubmit)
                 #if os(macOS)
                 .onExitCommand(perform: onCancel)
                 #endif
-                .accessibilityIdentifier("inline-field")
 
             HStack(spacing: 10) {
                 Button(submitTitle, action: onSubmit)
                     .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .accessibilityIdentifier("inline-submit")
                 Button("取消", action: onCancel)
                     .foregroundStyle(.secondary)
-                Spacer()
+                    .accessibilityIdentifier("inline-cancel")
+                Spacer(minLength: 0)
             }
             .font(.caption)
+            .fixedSize(horizontal: false, vertical: true)
         }
         .padding(8)
         .background(Palette.cardSurfaceElevated, in: RoundedRectangle(cornerRadius: Metrics.corner))

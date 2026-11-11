@@ -25,7 +25,6 @@ struct HomeView: View {
     @State private var spaces: [SpaceSummary] = []
     @State private var boards: [UUID: [BoardSummary]] = [:]
     @State private var path: [UUID] = []
-    @State private var showsArchive = false
     /// 首页只有一个 sheet 目标：同一层挂多个 .sheet 只会最后一个生效。
     @State private var sheet: HomeSheet?
 
@@ -94,6 +93,10 @@ struct HomeView: View {
             if ProcessInfo.processInfo.arguments.contains("-openFirstBoard"),
                let first = boards.values.first?.first {
                 path = [first.id]
+            }
+            if ProcessInfo.processInfo.arguments.contains("-openNewSpace") {
+                try? await Task.sleep(for: .milliseconds(300))
+                sheet = .newSpace
             }
             if ProcessInfo.processInfo.arguments.contains("-openArchive") {
                 // 等首帧渲染完成再弹窗，直接在 task 里设置会被丢掉。

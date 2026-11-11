@@ -362,3 +362,49 @@ final class NamingTests: XCTestCase {
         XCTAssertFalse(create.isEnabled, "名称为空时创建按钮应置灰")
     }
 }
+
+/// 内联输入的排版：文字不能被按钮挡住，也不能看不见。
+final class InlineInputLayoutTests: XCTestCase {
+    func testCardInlineFieldVisibleAboveButtons() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-resetStore", "-seedDemo", "-openFirstBoard"]
+        app.launch()
+
+        let start = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier BEGINSWITH %@", "start-add-card-")
+        ).firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 20))
+        start.tap()
+
+        let field = app.textFields["inline-field"]
+        if !field.waitForExistence(timeout: 5) {
+            try? app.debugDescription.write(to: URL(fileURLWithPath: "/tmp/inline-dump.txt"), atomically: true, encoding: .utf8)
+        }
+        XCTAssertTrue(field.exists, "应出现内联输入框")
+        field.tap()
+        field.typeText("测试标题")
+
+        // 文字输入成功、输入框在按钮上方，说明没有被遮挡。
+        XCTAssertEqual(field.value as? String, "测试标题", "输入的文字应该留在输入框里")
+        let add = app.buttons["添加"].firstMatch
+        XCTAssertTrue(add.exists)
+        XCTAssertLessThanOrEqual(field.frame.maxY, add.frame.minY + 1, "输入框不应与按钮重叠")
+    }
+
+    func testColumnInlineFieldShowsTypedName() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-resetStore", "-seedDemo", "-openFirstBoard", "-boardColumnsMode", "expanded"]
+        app.launch()
+
+        // 走菜单入口：应该自动把末尾的内联输入滚进视野。
+        app.buttons["board-more"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["新建列"].waitForExistence(timeout: 5))
+        app.buttons["新建列"].tap()
+
+        let field = app.textFields["inline-field"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("验收")
+        XCTAssertEqual(field.value as? String, "验收", "列名应可见可编辑")
+    }
+}

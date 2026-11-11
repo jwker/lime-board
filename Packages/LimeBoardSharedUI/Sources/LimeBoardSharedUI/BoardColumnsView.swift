@@ -40,6 +40,8 @@ public struct BoardColumnsView: View {
     public var mode: BoardColumnsMode
     /// 当前停留的列，用于切换视图时保持位置，以及给页码点提供状态。
     @Binding public var currentColumnID: UUID?
+    /// 由外部（看板菜单）触发新建列：递增这个值就会打开末尾的内联输入。
+    public var addColumnRequest: Int
     @State private var isAddingColumn = false
     @State private var columnDraft = ""
 
@@ -56,7 +58,8 @@ public struct BoardColumnsView: View {
         onArchiveColumn: ((UUID) -> Void)? = nil,
         coverImage: @escaping (CardSummary) -> Image? = { _ in nil },
         mode: BoardColumnsMode = .automatic,
-        currentColumnID: Binding<UUID?> = .constant(nil)
+        currentColumnID: Binding<UUID?> = .constant(nil),
+        addColumnRequest: Int = 0
     ) {
         self.columns = columns
         self.cards = cards
@@ -65,14 +68,37 @@ public struct BoardColumnsView: View {
         self.onAddColumn = onAddColumn
         self.onRenameColumn = onRenameColumn
         self.onMoveCard = onMoveCard
-        self.onAddColumn = onAddColumn
         self.onArchiveColumn = onArchiveColumn
         self.coverImage = coverImage
         self.mode = mode
         self._currentColumnID = currentColumnID
+        self.addColumnRequest = addColumnRequest
     }
 
     public var body: some View {
+        ScrollViewReader { proxy in
+            content
+                .onChange(of: addColumnRequest) { _, _ in
+                    // 菜单里的「新建列」：打开末尾的内联输入，并滚到可见位置。
+                    columnDraft = ""
+                    isAddingColumn = true
+                    withAnimation(.snappy(duration: 0.25)) {
+                        proxy.scrollTo(Self.addColumnAnchor, anchor: .trailing)
+                    }
+                }
+                .onChange(of: isAddingColumn) { _, adding in
+                    guard adding else { return }
+                    withAnimation(.snappy(duration: 0.25)) {
+                        proxy.scrollTo(Self.addColumnAnchor, anchor: .trailing)
+                    }
+                }
+        }
+    }
+
+    private static let addColumnAnchor = "add-column-anchor"
+
+    @ViewBuilder
+    private var content: some View {
         switch resolvedMode {
         case .compact:
             pagedLayout(mode: .compact)
@@ -119,6 +145,7 @@ public struct BoardColumnsView: View {
                     addColumnPlaceholder(width: pageWidth)
                         .padding(.horizontal, Metrics.boardHorizontalPadding)
                         .frame(width: pageWidth)
+                        .id(Self.addColumnAnchor)
                 }
             }
             .scrollTargetLayout()
@@ -140,6 +167,7 @@ public struct BoardColumnsView: View {
                 if onAddColumn != nil {
                     addColumnPlaceholder(width: columnWidth)
                         .frame(width: columnWidth)
+                        .id(Self.addColumnAnchor)
                 }
             }
             .scrollTargetLayout()
@@ -162,6 +190,7 @@ public struct BoardColumnsView: View {
                 if onAddColumn != nil {
                     addColumnPlaceholder(width: Metrics.columnWidth)
                         .frame(width: Metrics.columnWidth)
+                        .id(Self.addColumnAnchor)
                 }
             }
             .padding(.vertical, 8)
@@ -197,6 +226,7 @@ public struct BoardColumnsView: View {
                 }
             )
             .padding(.vertical, Metrics.cardSpacing)
+            .frame(height: 66)
         } else {
             Button {
                 columnDraft = ""

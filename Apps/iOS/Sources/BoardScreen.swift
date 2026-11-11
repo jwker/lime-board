@@ -6,16 +6,12 @@ import SwiftUI
 /// 看板页要弹出的面板。同一层只能挂一个 .sheet，所以用这个枚举统一驱动。
 enum BoardSheet: Identifiable {
     case settings
-    case newColumn
-    case renameColumn(ColumnSummary)
     case background
     case archive
 
     var id: String {
         switch self {
         case .settings: "settings"
-        case .newColumn: "newColumn"
-        case .renameColumn(let column): "renameColumn-\(column.id)"
         case .background: "background"
         case .archive: "archive"
         }
@@ -39,6 +35,8 @@ struct BoardScreen: View {
     @State private var currentColumnID: UUID?
     /// 看板页只挂一个 .sheet：同一层挂多个时只有最后一个生效。
     @State private var sheet: BoardSheet?
+    /// 递增即触发看板末尾的内联新建列。
+    @State private var addColumnRequest = 0
     @State private var showsCoverPicker = false
     @State private var showsBackgroundImagePicker = false
     @State private var searchText = ""
@@ -97,19 +95,6 @@ struct BoardScreen: View {
             switch target {
             case .settings:
                 SettingsPlaceholderView()
-            case .newColumn:
-                TextPromptSheet(title: "新建列", placeholder: "列名", confirmTitle: "创建") { name in
-                    createColumn(name: name)
-                }
-            case .renameColumn(let column):
-                TextPromptSheet(
-                    title: "重命名列",
-                    placeholder: "列名",
-                    initialText: column.name,
-                    confirmTitle: "保存"
-                ) { name in
-                    renameColumn(column.id, to: name)
-                }
             case .background:
                 if let board {
                     BackgroundPickerView(
@@ -172,7 +157,7 @@ struct BoardScreen: View {
                 message: "建一列，往里面放卡片。",
                 actionTitle: "新建列"
             ) {
-                sheet = .newColumn
+                addColumnRequest += 1
             }
         } else {
             BoardColumnsView(
@@ -195,7 +180,8 @@ struct BoardScreen: View {
                     card.coverImageName.flatMap(model.images.coverImage(named:))
                 },
                 mode: mode,
-                currentColumnID: $currentColumnID
+                currentColumnID: $currentColumnID,
+                addColumnRequest: addColumnRequest
             )
             .animation(.snappy(duration: 0.28), value: modeRaw)
         }
@@ -210,7 +196,7 @@ struct BoardScreen: View {
             }
             HStack(spacing: 18) {
                 Menu {
-                    Button("新建列", systemImage: "plus") { sheet = .newColumn }
+                    Button("新建列", systemImage: "plus") { addColumnRequest += 1 }
                     Button("新建看板说明", systemImage: "info.circle") {}
                 } label: {
                     Image(systemName: "line.3.horizontal")
@@ -255,7 +241,7 @@ struct BoardScreen: View {
     private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .primaryAction) {
             Menu {
-                Button("新建列", systemImage: "plus") { sheet = .newColumn }
+                Button("新建列", systemImage: "plus") { addColumnRequest += 1 }
                 Button("背景…", systemImage: "paintpalette") { sheet = .background }
                 Button("归档…", systemImage: "archivebox") { sheet = .archive }
                 Divider()

@@ -14,15 +14,14 @@ public struct ColumnView: View {
     public var coverImage: (CardSummary) -> Image?
     /// 列菜单里的「归档该列」。为空时菜单不显示这一项。
     public var onArchiveColumn: (() -> Void)?
-    /// 底部右侧的从图片新建入口。为空时不显示。
-    public var onAddCardFromMedia: (() -> Void)?
-
     /// 列的内容宽度，用于给卡片封面算高度。
     @State private var contentWidth: CGFloat = 0
     // 下面三个高度用来让列高跟着内容走，最多到可视高度。
     @State private var headerHeight: CGFloat = 44
     @State private var cardListHeight: CGFloat = 0
-    @State private var footerHeight: CGFloat = 40
+    /// footer 高度是确定值：内联输入比普通按钮高，切��时若靠测量会有一帧算错，
+    /// 结果是按钮行盖在输入文字上。
+    private var footerHeight: CGFloat { isAddingCard ? 66 : 40 }
     @State private var isAddingCard = false
     @State private var cardDraft = ""
     @State private var isRenaming = false
@@ -36,8 +35,7 @@ public struct ColumnView: View {
         onRename: ((String) -> Void)? = nil,
         onDrag: ((CardDragRequest) -> Void)? = nil,
         onArchiveColumn: (() -> Void)? = nil,
-        coverImage: @escaping (CardSummary) -> Image? = { _ in nil },
-        onAddCardFromMedia: (() -> Void)? = nil
+        coverImage: @escaping (CardSummary) -> Image? = { _ in nil }
     ) {
         self.column = column
         self.cards = cards
@@ -46,7 +44,6 @@ public struct ColumnView: View {
         self.onRename = onRename
         self.onDrag = onDrag
         self.onArchiveColumn = onArchiveColumn
-        self.onAddCardFromMedia = onAddCardFromMedia
         self.coverImage = coverImage
     }
 
@@ -86,7 +83,6 @@ public struct ColumnView: View {
             .frame(height: cardAreaHeight(available: available))
             .scrollDisabled(cardListHeight <= cardAreaHeight(available: available))
             footer
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { footerHeight = $0 }
         }
         // 只覆盖内容高度，撑满屏幕的是可视高度上限而不是背景。
         .frame(height: columnHeight(available: available), alignment: .top)
@@ -199,7 +195,7 @@ public struct ColumnView: View {
             )
             .padding(.horizontal, Metrics.cardPadding)
             .padding(.bottom, Metrics.cardSpacing)
-            .accessibilityIdentifier("add-card-field")
+            .frame(height: footerHeight)
         } else {
             footerRow
         }
@@ -227,17 +223,7 @@ public struct ColumnView: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("start-add-card-\(column.name)")
             Spacer(minLength: 0)
-            if let onAddCardFromMedia {
-                Button(action: onAddCardFromMedia) {
-                    Image(systemName: "photo")
-                        .font(.subheadline)
-                        .foregroundStyle(Palette.secondaryText)
-                        .frame(width: 28, height: 28)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("从图片新建卡片")
-            }
+            // 菜单里的「添加卡片」也要能打开内联输入，所以这里保留可见入口。
         }
         .padding(.horizontal, Metrics.cardPadding)
         .padding(.bottom, 4)

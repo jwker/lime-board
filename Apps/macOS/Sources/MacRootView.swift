@@ -4,13 +4,11 @@ import SwiftUI
 
 /// macOS 看板页要弹出的面板。
 enum MacBoardSheet: Identifiable {
-    case newColumn
     case background
     case archive
 
     var id: String {
         switch self {
-        case .newColumn: "newColumn"
         case .background: "background"
         case .archive: "archive"
         }
@@ -47,6 +45,7 @@ struct MacBoardScreen: View {
     @State private var showsBackgroundImporter = false
     /// 看板页只挂一个 .sheet：同一层挂多个时只有最后一个生效。
     @State private var sheet: MacBoardSheet?
+    @State private var addColumnRequest = 0
     @State private var searchText = ""
 
     private var searchHits: [SearchHit] {
@@ -73,7 +72,7 @@ struct MacBoardScreen: View {
                             message: "用右上角菜单里的「新建列」开始。",
                             actionTitle: "新建列"
                         ) {
-                            sheet = .newColumn
+                            addColumnRequest += 1
                         }
                     } else {
                         BoardColumnsView(
@@ -93,7 +92,8 @@ struct MacBoardScreen: View {
                             onArchiveColumn: { columnID in archiveColumn(columnID) },
                             coverImage: { card in
                                 card.coverImageName.flatMap(model.images.coverImage(named:))
-                            }
+                            },
+                            addColumnRequest: addColumnRequest
                         )
                     }
                 }
@@ -115,11 +115,6 @@ struct MacBoardScreen: View {
                             }
                         )
                         .frame(minWidth: 460, minHeight: 560)
-                    case .newColumn:
-                        TextPromptSheet(title: "新建列", placeholder: "列名", confirmTitle: "创建") { name in
-                            createColumn(name: name)
-                        }
-                        .frame(minWidth: 360, minHeight: 160)
                     case .archive:
                         if let repository = model.repository {
                             ArchiveView(model: ArchiveModel(repository: repository)) { reload() }
@@ -184,7 +179,7 @@ struct MacBoardScreen: View {
         }
         ToolbarItem(placement: .primaryAction) {
             Menu {
-                Button("新建列", systemImage: "plus") { sheet = .newColumn }
+                Button("新建列", systemImage: "plus") { addColumnRequest += 1 }
                 Button("背景…", systemImage: "paintpalette") { sheet = .background }
                 Button("归档…", systemImage: "archivebox") { sheet = .archive }
                 Divider()
