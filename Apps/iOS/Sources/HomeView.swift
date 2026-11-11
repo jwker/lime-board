@@ -169,45 +169,25 @@ struct HomeView: View {
                 }
             }
 
-            if items.isEmpty {
-                Button {
-                    onCreate?()
-                } label: {
-                    Label("新建看板", systemImage: "plus")
-                        .font(.footnote)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.vertical, 8)
-                }
-                .buttonStyle(.plain)
-                .disabled(onCreate == nil)
-            } else {
-                LazyVGrid(
-                    columns: [GridItem(.adaptive(minimum: 150), spacing: 12)],
-                    spacing: 14
-                ) {
-                    ForEach(items) { board in
-                        // 不用 NavigationLink 包卡片：星标按钮在卡片内部，
-                        // 包在链接里点星标会被当成进入看板。
-                        BoardCardView(
-                            board: board,
-                            coverImage: board.background.imageName.flatMap(model.images.backgroundImage(named:)),
-                            onToggleStar: { toggleStar(board.id) }
-                        )
-                        .contentShape(Rectangle())
-                        .onTapGesture { path.append(board.id) }
-                    }
+            LazyVGrid(
+                columns: [GridItem(.adaptive(minimum: 150), spacing: 12)],
+                spacing: 14
+            ) {
+                ForEach(items) { board in
+                    // 不用 NavigationLink 包卡片：星标按钮在卡片内部，
+                    // 包在链接里点星标会被当成进入看板。
+                    BoardCardView(
+                        board: board,
+                        coverImage: board.background.imageName.flatMap(model.images.backgroundImage(named:)),
+                        onToggleStar: { toggleStar(board.id) }
+                    )
+                    .contentShape(Rectangle())
+                    .onTapGesture { path.append(board.id) }
                 }
                 if let onCreate {
-                    Button(action: onCreate) {
-                        HStack(spacing: 6) {
-                            Image(systemName: "plus")
-                            Text("新建看板")
-                        }
-                        .font(.footnote)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    NewBoardTile {
+                        onCreate()
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("new-board-\(title)")
                 }
             }

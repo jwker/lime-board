@@ -128,6 +128,8 @@ struct BoardScreen: View {
         .navigationTitle(board?.name ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(true)
+        // 顶栏去掉玻璃背景，让看板背景整片透上来。
+        .toolbarBackground(.hidden, for: .navigationBar)
         .toolbar { toolbar }
         .sheet(item: $sheet) { target in
             switch target {

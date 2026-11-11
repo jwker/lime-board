@@ -139,16 +139,14 @@ struct MacHomeView: View {
                     .contentShape(Rectangle())
                     .onTapGesture { model.path.append(board.id) }
                 }
-            }
-            if let spaceID {
-                Button {
-                    sheet = .newBoard(spaceID)
-                } label: {
-                    Label("新建看板", systemImage: "plus").font(.footnote)
+                if let spaceID {
+                    NewBoardTile {
+                        sheet = .newBoard(spaceID)
+                    }
+                    .accessibilityIdentifier("new-board-\(title)")
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("new-board-\(title)")
             }
+
         }
     }
 }

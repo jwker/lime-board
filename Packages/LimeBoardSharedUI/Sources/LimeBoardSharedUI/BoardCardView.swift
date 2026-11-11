@@ -13,32 +13,60 @@ public struct BoardCardView: View {
         self.onToggleStar = onToggleStar
     }
 
+    /// 卡片高度统一，首页的「新建看板」磁贴也用它，两者等大。
+    public static let coverHeight: CGFloat = 96
+
     public var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            ZStack(alignment: .topTrailing) {
-                cover
-                    .frame(height: 88)
-                    .frame(maxWidth: .infinity)
-                    .clipShape(RoundedRectangle(cornerRadius: Metrics.corner))
+        cover
+            .frame(height: Self.coverHeight)
+            .frame(maxWidth: .infinity)
+            // 图片背景无法预测明暗，压一层从上到下的暗角，保证名称可读。
+            .overlay {
+                if board.background.kind == .image {
+                    LinearGradient(
+                        colors: [.black.opacity(0.45), .black.opacity(0.05), .clear],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                }
+            }
+            // 名称压在背景区域左上角，卡片数在左下角，星标在右上角。
+            .overlay(alignment: .topLeading) {
+                Text(board.name)
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                    .foregroundStyle(titleColor)
+                    .shadow(color: .black.opacity(0.25), radius: 1, y: 1)
+                    .padding(10)
+                    .padding(.trailing, 28)
+            }
+            .overlay(alignment: .bottomLeading) {
+                Text("\(board.cardCount) 张卡片")
+                    .font(.caption2)
+                    .foregroundStyle(titleColor.opacity(0.85))
+                    .shadow(color: .black.opacity(0.25), radius: 1, y: 1)
+                    .padding(10)
+            }
+            .overlay(alignment: .topTrailing) {
                 Button(action: onToggleStar) {
                     Image(systemName: board.isStarred ? "star.fill" : "star")
                         .font(.caption)
-                        .foregroundStyle(board.isStarred ? Color.yellow : Color.white)
+                        .foregroundStyle(board.isStarred ? Color.yellow : titleColor)
                         .shadow(radius: 1)
-                        .padding(6)
+                        .padding(8)
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("star-\(board.name)")
             }
-            Text(board.name)
-                .font(.subheadline.weight(.medium))
-                .lineLimit(1)
-            Text("\(board.cardCount) 张卡片")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("board-\(board.name)")
+            .clipShape(RoundedRectangle(cornerRadius: Metrics.corner))
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("board-\(board.name)")
+    }
+
+    /// 压在封面上的文字颜色：纯色与渐变按亮度算，图片固定用白色。
+    private var titleColor: Color {
+        BackgroundStyle.titleColor(for: board.background)
     }
 
     @ViewBuilder
@@ -78,5 +106,36 @@ public struct HomeBoardSections {
         }
         starred = all.filter(\.isStarred)
         self.grouped = grouped
+    }
+}
+
+
+/// 首页里「新建看板」的磁贴：和看板卡片等大，虚线边框表示空位。
+public struct NewBoardTile: View {
+    public var title: String
+    public var action: () -> Void
+
+    public init(title: String = "新建看板", action: @escaping () -> Void) {
+        self.title = title
+        self.action = action
+    }
+
+    public var body: some View {
+        Button(action: action) {
+            RoundedRectangle(cornerRadius: Metrics.corner)
+                .strokeBorder(
+                    Color.secondary.opacity(0.45),
+                    style: StrokeStyle(lineWidth: 1.5, dash: [6, 4])
+                )
+                .frame(height: BoardCardView.coverHeight)
+                .overlay {
+                    Label(title, systemImage: "plus")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("new-board-tile")
     }
 }
