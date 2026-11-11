@@ -25,6 +25,11 @@ public struct CardDetailView: View {
                 dueDateSection
                 notesSection
                 commentsSection
+                // 给悬浮的评论输入条留出可滚动的空白。
+                Color.clear
+                    .frame(height: 56)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
             }
             .navigationTitle("卡片")
             #if os(iOS)
@@ -34,7 +39,7 @@ public struct CardDetailView: View {
             // 评论输入条：试过系统的 .bottomBar，在全屏弹窗里不预留空间、
             // 输入框被压成小胶囊，观感比自绘差，所以两端都用 safeAreaInset，
             // 但输入框用官方的 roundedBorder 样式，不自己画边框。
-            .safeAreaInset(edge: .bottom) { commentBar }
+            .overlay(alignment: .bottom) { commentBar }
             .toolbar {
                 #if os(iOS)
                 ToolbarItem(placement: .primaryAction) {
@@ -89,18 +94,20 @@ public struct CardDetailView: View {
             .accessibilityIdentifier("comment-field")
     }
 
-    /// 底部固定的评论输入条。输入框用系统的圆角边框样式。
+    /// 底部评论输入条。通栏玻璃，用较高的白色 tint 压住列表内容，
+    /// 只保留玻璃的折光和边缘；纯玻璃在这个浅色密集列表上会显得脏。
     private var commentBar: some View {
         HStack(spacing: 8) {
             commentField
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(.plain)
             Button("发送") { model.addComment() }
                 .font(.footnote.weight(.medium))
                 .disabled(model.newComment.trimmingCharacters(in: .whitespaces).isEmpty)
+                .accessibilityLabel("发送评论")
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 8)
-        .background(.bar)
+        .padding(.vertical, 10)
+        .glassEffect(.regular.tint(Color.white.opacity(0.6)), in: Rectangle())
     }
 
     // MARK: - 各区块

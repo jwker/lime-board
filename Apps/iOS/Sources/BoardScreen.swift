@@ -29,6 +29,7 @@ struct BoardScreen: View {
     let boardID: UUID
 
     @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
     @State private var board: BoardSummary?
     @State private var columns: [ColumnSummary] = []
     @State private var cardsByColumn: [UUID: [CardSummary]] = [:]
@@ -97,6 +98,7 @@ struct BoardScreen: View {
         }
         .navigationTitle(board?.name ?? "")
         .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(true)
         .searchable(
             text: $searchText,
             isPresented: $searchPresented,
@@ -207,63 +209,55 @@ struct BoardScreen: View {
             if resolvedMode == .compact, columns.count > 1 {
                 PageDots(count: columns.count, currentIndex: currentIndex)
             }
-            HStack(spacing: 18) {
-                Menu {
-                    Button("新建列", systemImage: "plus") { addColumnRequest += 1 }
-                    Button("新建看板说明", systemImage: "info.circle") {}
-                } label: {
-                    Image(systemName: "line.3.horizontal")
-                }
-                .accessibilityIdentifier("board-menu")
-
-                Button {
-                    sheet = .settings
-                } label: {
-                    Image(systemName: "gearshape")
-                }
-                .accessibilityIdentifier("board-settings")
-
-                // 宽屏（iPad）列数由窗口宽度决定，不需要切换，按钮直接隐藏。
-                if resolvedMode != .automatic {
-                    Button {
-                        toggleMode()
-                    } label: {
-                        Image(systemName: resolvedMode == .compact
-                              ? "arrow.up.left.and.arrow.down.right"
-                              : "arrow.down.right.and.arrow.up.left")
-                    }
-                    .accessibilityIdentifier("view-mode-toggle")
-                    .accessibilityLabel(resolvedMode == .compact ? "展开为两列" : "收起为一列")
-                }
-            }
-            .font(.system(size: 19, weight: .medium))
-            .padding(.horizontal, 22)
-            .padding(.vertical, 12)
-            // 系统液态玻璃：iOS 26 起提供，自动跟随背景取色与折射。
-            .glassEffect(.regular.interactive(), in: Capsule())
-        }
-        .padding(.bottom, 8)
-    }
-
-
-    @ToolbarContentBuilder
-    private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .primaryAction) {
+            // 底部只保留一个入口：新建列、背景、视图切换、导出、设置、归档都收进这个菜单。
             Menu {
                 Button("新建列", systemImage: "plus") { addColumnRequest += 1 }
                 Button("背景…", systemImage: "paintpalette") { sheet = .background }
+                if resolvedMode != .automatic {
+                    Button(
+                        resolvedMode == .compact ? "展开为两列" : "收起为一列",
+                        systemImage: resolvedMode == .compact
+                            ? "arrow.up.left.and.arrow.down.right"
+                            : "arrow.down.right.and.arrow.up.left"
+                    ) {
+                        toggleMode()
+                    }
+                }
                 if let export {
                     ShareLink(item: export, preview: SharePreview(board?.name ?? "看板")) {
                         Label("导出看板", systemImage: "square.and.arrow.up")
                     }
                 }
-                Button("归档…", systemImage: "archivebox") { sheet = .archive }
                 Divider()
-                Button("归档该看板", systemImage: "archivebox") { archiveBoard() }
+                Button("设置", systemImage: "gearshape") { sheet = .settings }
+                Button("归档…", systemImage: "archivebox") { sheet = .archive }
+                Button("归档该看板", systemImage: "archivebox", role: .destructive) { archiveBoard() }
             } label: {
-                Image(systemName: "ellipsis.circle")
+                Image(systemName: "line.3.horizontal")
+                    .font(.system(size: 19, weight: .medium))
+                    // 线条颜色与顶部按钮一致，用主色而不是强调色。
+                    .foregroundStyle(Color.primary)
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, 12)
+                    .contentShape(Rectangle())
             }
-            .accessibilityIdentifier("board-more")
+            .accessibilityIdentifier("board-menu")
+            .glassEffect(.regular.interactive(), in: Capsule())
+        }
+        .padding(.bottom, 8)
+    }
+
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        // 参考设计里看板页左上角是关闭，而不是返回箭头。
+        ToolbarItem(placement: .topBarLeading) {
+            Button {
+                dismiss()
+            } label: {
+                Image(systemName: "xmark")
+            }
+            .accessibilityIdentifier("board-close")
+            .accessibilityLabel("关闭看板")
         }
     }
 

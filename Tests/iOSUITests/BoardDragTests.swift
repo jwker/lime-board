@@ -100,18 +100,21 @@ final class BoardViewModeTests: XCTestCase {
 
         // 紧凑态：一列一页，第二列应该被推到窗口右边界之外。
         XCTAssertGreaterThanOrEqual(second.frame.minX, window.frame.maxX - 1, "紧凑态第二列应在窗口外")
-        XCTAssertEqual(app.buttons["view-mode-toggle"].label, "展开为两列")
         XCTAssertTrue(app.descendants(matching: .any)["page-dots"].exists, "紧凑态应该有页码点")
 
-        app.buttons["view-mode-toggle"].tap()
+        // 视图切换收进了底部菜单。
+        app.buttons["board-menu"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["展开为两列"].waitForExistence(timeout: 5))
+        app.buttons["展开为两列"].tap()
 
         // 展开态：两列并排，页码点消失。
         XCTAssertTrue(second.waitForExistence(timeout: 5))
         XCTAssertLessThan(second.frame.midX, window.frame.maxX, "展开后第二列应该在窗口内")
-        XCTAssertEqual(app.buttons["view-mode-toggle"].label, "收起为一列")
         XCTAssertFalse(app.descendants(matching: .any)["page-dots"].exists, "展开态不该显示页码点")
 
-        app.buttons["view-mode-toggle"].tap()
+        app.buttons["board-menu"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["收起为一列"].waitForExistence(timeout: 5))
+        app.buttons["收起为一列"].tap()
 
         // 收回紧凑态：又只剩一列。
         XCTAssertGreaterThanOrEqual(second.frame.minX, window.frame.maxX - 1, "收回后第二列应移出窗口")
@@ -292,7 +295,7 @@ final class BackgroundPickerTests: XCTestCase {
         app.launchArguments = ["-resetStore", "-seedDemo", "-openFirstBoard"]
         app.launch()
 
-        app.buttons["board-more"].firstMatch.tap()
+        app.buttons["board-menu"].firstMatch.tap()
         XCTAssertTrue(app.buttons["背景…"].waitForExistence(timeout: 5), "看板菜单里应有背景入口")
         app.buttons["背景…"].tap()
 
@@ -400,7 +403,7 @@ final class InlineInputLayoutTests: XCTestCase {
         app.launch()
 
         // 走菜单入口：应该自动把末尾的内联输入滚进视野。
-        app.buttons["board-more"].firstMatch.tap()
+        app.buttons["board-menu"].firstMatch.tap()
         XCTAssertTrue(app.buttons["新建列"].waitForExistence(timeout: 5))
         app.buttons["新建列"].tap()
 
