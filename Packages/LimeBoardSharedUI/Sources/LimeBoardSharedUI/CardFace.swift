@@ -16,23 +16,26 @@ public struct CardFace: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 0) {
+            // 封面通栏贴边，不参与卡片内边距；下面的文字区仍然按内边距缩进。
             if card.coverImageName != nil {
                 cover
             }
-            if !card.labelColors.isEmpty {
-                LabelBars(colors: card.labelColors)
+            VStack(alignment: .leading, spacing: 6) {
+                if !card.labelColors.isEmpty {
+                    LabelBars(colors: card.labelColors)
+                }
+                titleRow
+                if hasMeta {
+                    metaRow
+                }
             }
-            titleRow
-
-            if hasMeta {
-                metaRow
-            }
+            .padding(Metrics.cardPadding)
         }
-        .padding(Metrics.cardPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.cardSurfaceElevated, in: RoundedRectangle(cornerRadius: Metrics.corner))
-
+        .background(Palette.cardSurfaceElevated)
+        // 卡片整体裁圆角，封面的上边两角因此跟着卡片走。
+        .clipShape(RoundedRectangle(cornerRadius: Metrics.corner))
     }
 
     /// 标题行。完成时标题前压一个绿色对勾圆点，对齐第一行文字基线。
@@ -54,8 +57,8 @@ public struct CardFace: View {
     /// 不用 aspectRatio：列表里的高度提案是无限的，占位色块会把整列撑满。
     private var cover: some View {
         let ratio: CGFloat = card.coverAspect == .square ? 1 : 9.0 / 16.0
-        // cardWidth 是卡片外框宽度，封面还要再减掉卡片自身的内边距，否则会顶到卡片边缘。
-        let width = max(0, (cardWidth ?? 320) - Metrics.cardPadding * 2)
+        // 封面通栏：宽度就是卡片外框宽度，不再减内边距。
+        let width = max(0, cardWidth ?? 320)
         return Group {
             if let coverImage {
                 coverImage.resizable().scaledToFill()
