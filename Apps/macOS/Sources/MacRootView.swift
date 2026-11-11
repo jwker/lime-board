@@ -4,11 +4,13 @@ import SwiftUI
 
 /// macOS 看板页要弹出的面板。
 enum MacBoardSheet: Identifiable {
+    case search
     case background
     case archive
 
     var id: String {
         switch self {
+        case .search: "search"
         case .background: "background"
         case .archive: "archive"
         }
@@ -68,12 +70,7 @@ struct MacBoardScreen: View {
                     background: board.background,
                     backgroundImage: board.background.imageName.flatMap(model.images.backgroundImage(named:))
                 ) {
-                    if !searchText.trimmingCharacters(in: .whitespaces).isEmpty {
-                        SearchResultsView(query: searchText, hits: searchHits) { cardID in
-                            detailCardID = cardID
-                        }
-                        .background(.background)
-                    } else if columns.isEmpty {
+                    if columns.isEmpty {
                         EmptyStateView(
                             title: "还没有列",
                             message: "用右上角菜单里的「新建列」开始。",
@@ -105,10 +102,26 @@ struct MacBoardScreen: View {
                     }
                 }
                 .navigationTitle(board.name)
-                .searchable(text: $searchText, prompt: "搜卡片")
                 .toolbar { toolbar }
                 .sheet(item: $sheet) { target in
                     switch target {
+                    case .search:
+                        NavigationStack {
+                            SearchResultsView(query: searchText, hits: searchHits) { cardID in
+                                sheet = nil
+                                Task { @MainActor in
+                                    try? await Task.sleep(for: .milliseconds(200))
+                                    detailCardID = cardID
+                                }
+                            }
+                            .searchable(text: $searchText, prompt: "搜卡片")
+                            .toolbar {
+                                ToolbarItem(placement: .cancellationAction) {
+                                    Button("完成") { sheet = nil }
+                                }
+                            }
+                        }
+                        .frame(minWidth: 420, minHeight: 480)
                     case .background:
                         BackgroundPickerView(
                             current: board.background,
@@ -183,6 +196,15 @@ struct MacBoardScreen: View {
             }
             .help("回到看板列表")
             .accessibilityIdentifier("board-home")
+        }
+        ToolbarItem(placement: .primaryAction) {
+            Button {
+                sheet = .search
+            } label: {
+                Image(systemName: "magnifyingglass")
+            }
+            .help("搜索卡片")
+            .accessibilityIdentifier("board-search")
         }
         ToolbarItem(placement: .primaryAction) {
             Menu {

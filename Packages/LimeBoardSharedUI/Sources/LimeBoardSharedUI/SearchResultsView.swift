@@ -15,7 +15,14 @@ public struct SearchResultsView: View {
 
     public var body: some View {
         Group {
-            if hits.isEmpty {
+            if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                // 还没输入时给提示，而不是直接说「没有匹配」。
+                EmptyStateView(
+                    title: "搜索卡片",
+                    message: "输入关键词，匹配范围是标题、描述与清单条目。",
+                    systemImage: "magnifyingglass"
+                )
+            } else if hits.isEmpty {
                 EmptyStateView(title: "没有匹配", message: "换个词试试，匹配范围是标题、描述与清单条目。")
             } else {
                 List(hits) { hit in
