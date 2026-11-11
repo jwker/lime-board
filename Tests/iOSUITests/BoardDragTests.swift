@@ -348,8 +348,10 @@ final class NamingTests: XCTestCase {
         field.typeText("产品迭代")
         app.buttons["board-create"].firstMatch.tap()
 
-        // 创建后直接进入看板页
-        XCTAssertTrue(app.navigationBars["产品迭代"].waitForExistence(timeout: 10), "创建后应进入看板页")
+        // 创建后直接进入看板页（标题现在在内容区顶部而非导航栏）
+        let title = app.staticTexts["board-title"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 10), "创建后应进入看板页")
+        XCTAssertEqual(title.label, "产品迭代")
     }
 
     func testNewBoardDialogNeedsName() {

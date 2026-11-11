@@ -118,14 +118,23 @@ struct BoardScreen: View {
                     background: board.background,
                     backgroundImage: board.background.imageName.flatMap(model.images.backgroundImage(named:))
                 ) {
-                    content
+                    VStack(alignment: .leading, spacing: 6) {
+                        // 标题放在内容区顶部左对齐；放进工具栏会被系统挤成玻璃胶囊并截断。
+                        Text(board.name)
+                            .font(.title3.weight(.semibold))
+                            .foregroundStyle(chromeColor)
+                            .lineLimit(1)
+                            .padding(.horizontal, Metrics.boardHorizontalPadding)
+                            .accessibilityIdentifier("board-title")
+                        content
+                    }
                 }
                 .safeAreaInset(edge: .bottom) { bottomBar }
             } else {
                 EmptyStateView(title: "看板不存在", message: "它可能已被归档。")
             }
         }
-        .navigationTitle(board?.name ?? "")
+        .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(true)
         // 顶栏去掉玻璃背景，让看板背景整片透上来。
@@ -223,7 +232,7 @@ struct BoardScreen: View {
     private var bottomBar: some View {
         VStack(spacing: 10) {
             if resolvedMode == .compact, columns.count > 1 {
-                PageDots(count: columns.count, currentIndex: currentIndex)
+                PageDots(count: columns.count, currentIndex: currentIndex, tint: chromeColor)
             }
             HStack(spacing: 18) {
                 // 只有一个菜单入口：新建列、背景、导出、设置、归档都在里面。
@@ -266,12 +275,18 @@ struct BoardScreen: View {
                 .accessibilityLabel("搜索卡片")
             }
             .font(.system(size: 19, weight: .medium))
-            .foregroundStyle(Color.primary)
+            // 底部按钮颜色也跟随看板背景，深色背景上用浅色图标。
+            .foregroundStyle(chromeColor)
             .padding(.horizontal, 22)
             .padding(.vertical, 12)
             .glassEffect(.regular.interactive(), in: Capsule())
         }
         .padding(.bottom, 8)
+    }
+
+    /// 压在顶栏上的文字颜色：按看板背景亮度选深浅，跟首页卡片同一套规则。
+    private var chromeColor: Color {
+        BackgroundStyle.titleColor(for: board?.background ?? .defaultSolid)
     }
 
     @ToolbarContentBuilder
@@ -282,6 +297,7 @@ struct BoardScreen: View {
                 dismiss()
             } label: {
                 Image(systemName: "xmark")
+                    .foregroundStyle(chromeColor)
             }
             .accessibilityIdentifier("board-close")
             .accessibilityLabel("关闭看板")

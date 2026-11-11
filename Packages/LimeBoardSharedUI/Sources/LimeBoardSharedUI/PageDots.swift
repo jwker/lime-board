@@ -6,17 +6,20 @@ import SwiftUI
 public struct PageDots: View {
     public var count: Int
     public var currentIndex: Int
+    /// 点的颜色，跟随看板背景的深浅。
+    public var tint: Color
 
-    public init(count: Int, currentIndex: Int) {
+    public init(count: Int, currentIndex: Int, tint: Color = .primary) {
         self.count = count
         self.currentIndex = currentIndex
+        self.tint = tint
     }
 
     public var body: some View {
         HStack(spacing: 6) {
             ForEach(0..<max(count, 0), id: \.self) { index in
                 Circle()
-                    .fill(index == currentIndex ? Color.primary : Color.primary.opacity(0.24))
+                    .fill(index == currentIndex ? tint : tint.opacity(0.24))
                     .frame(width: 6, height: 6)
             }
         }
