@@ -35,7 +35,7 @@ targets:
       - package: LimeBoardSharedUI
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.jwker.limeboard
+        PRODUCT_BUNDLE_IDENTIFIER: com.jiangweiku.limeboard
         PRODUCT_NAME: LimeBoard
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: YES
@@ -53,7 +53,7 @@ targets:
       - target: LimeBoard
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.jwker.limeboard.uitests
+        PRODUCT_BUNDLE_IDENTIFIER: com.jiangweiku.limeboard.uitests
         TEST_TARGET_NAME: LimeBoard
         GENERATE_INFOPLIST_FILE: YES
 
@@ -72,7 +72,7 @@ targets:
         com.apple.security.files.user-selected.read-only: true
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.jwker.limeboard.mac
+        PRODUCT_BUNDLE_IDENTIFIER: com.jiangweiku.limeboard.mac
         PRODUCT_NAME: LimeBoard
         GENERATE_INFOPLIST_FILE: YES
         ENABLE_HARDENED_RUNTIME: YES

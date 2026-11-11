@@ -10,7 +10,7 @@ DERIVED=build/DerivedData
 bundle_ios() {
   /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" \
     "$DERIVED/Build/Products/Debug-iphonesimulator/LimeBoard.app/Info.plist" 2>/dev/null \
-    || echo "com.jwker.limeboard"
+    || echo "com.jiangweiku.limeboard"
 }
 
 usage() {
