@@ -326,8 +326,8 @@ final class NamingTests: XCTestCase {
         let inline = app.descendants(matching: .any)["inline-field"].firstMatch
         XCTAssertTrue(inline.waitForExistence(timeout: 10), "应出现内联输入")
         inline.typeText("验收")
-        // 多行输入框里没有单独的提交键，用内联输入自带的「添加」按钮。
-        app.buttons["添加"].firstMatch.tap()
+        // iOS 上内联输入没有按钮行，回车提交。
+        inline.typeText("\n")
 
         XCTAssertTrue(app.staticTexts["验收"].waitForExistence(timeout: 10), "应创建出名为「验收」的列")
     }
@@ -384,11 +384,12 @@ final class InlineInputLayoutTests: XCTestCase {
         field.tap()
         field.typeText("测试标题")
 
-        // 文字输入成功、输入框在按钮上方，说明没有被遮挡。
+        // 文字输入成功，说明输入框既可见也没被其它元素盖住。
         XCTAssertEqual(field.value as? String, "测试标题", "输入的文字应该留在输入框里")
-        let add = app.buttons["添加"].firstMatch
-        XCTAssertTrue(add.exists)
-        XCTAssertLessThanOrEqual(field.frame.maxY, add.frame.minY + 1, "输入框不应与按钮重叠")
+        field.typeText("\n")
+        XCTAssertTrue(app.buttons.matching(
+            NSPredicate(format: "identifier CONTAINS %@", "测试标题")
+        ).firstMatch.waitForExistence(timeout: 5), "回车应创建卡片")
     }
 
     func testColumnInlineFieldShowsTypedName() throws {
@@ -406,5 +407,7 @@ final class InlineInputLayoutTests: XCTestCase {
         field.tap()
         field.typeText("验收")
         XCTAssertEqual(field.value as? String, "验收", "列名应可见可编辑")
+        field.typeText("\n")
+        XCTAssertTrue(app.staticTexts["验收"].waitForExistence(timeout: 5), "回车应创建列")
     }
 }

@@ -229,7 +229,8 @@ public struct InlineNameField: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            TextField(placeholder, text: $text, axis: .vertical)
+            // 单行输入：多行 TextField 的回车会换行而不是提交。
+            TextField(placeholder, text: $text)
                 .textFieldStyle(.plain)
                 .accessibilityIdentifier("inline-field")
                 // 看板背景会把整棵子树的前景色设成白色（深色背景时），
@@ -237,11 +238,20 @@ public struct InlineNameField: View {
                 .foregroundStyle(Color.primary)
                 .tint(.accentColor)
                 .focused($focused)
+                .submitLabel(.done)
                 .onSubmit(onSubmit)
-                #if os(macOS)
-                .onExitCommand(perform: onCancel)
-                #endif
+                // 失去焦点时收尾：有内容就当提交，空内容当取消。
+                .onChange(of: focused) { _, isFocused in
+                    guard !isFocused else { return }
+                    if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        onCancel()
+                    } else {
+                        onSubmit()
+                    }
+                }
 
+            #if os(macOS)
+            // macOS 没有回车之外的提交手势，保留按钮行。
             HStack(spacing: 10) {
                 Button(submitTitle, action: onSubmit)
                     .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -253,6 +263,11 @@ public struct InlineNameField: View {
             }
             .font(.caption)
             .fixedSize(horizontal: false, vertical: true)
+            #else
+            Text("回车保存，点空白处结束")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+            #endif
         }
         .padding(8)
         .background(Palette.cardSurfaceElevated, in: RoundedRectangle(cornerRadius: Metrics.corner))

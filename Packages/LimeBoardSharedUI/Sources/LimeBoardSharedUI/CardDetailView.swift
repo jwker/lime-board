@@ -31,7 +31,9 @@ public struct CardDetailView: View {
             .listStyle(.insetGrouped)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            // 评论输入固定在底部，不随列表滚动。
+            // 评论输入条：试过系统的 .bottomBar，在全屏弹窗里不预留空间、
+            // 输入框被压成小胶囊，观感比自绘差，所以两端都用 safeAreaInset，
+            // 但输入框用官方的 roundedBorder 样式，不自己画边框。
             .safeAreaInset(edge: .bottom) { commentBar }
             .toolbar {
                 #if os(iOS)
@@ -78,17 +80,20 @@ public struct CardDetailView: View {
         }
     }
 
-    /// 底部固定的评论输入条。
+    /// 只负责输入框本身，底部容器由平台各自决定。
+    private var commentField: some View {
+        TextField("写评论", text: $model.newComment, axis: .vertical)
+            .lineLimit(1...4)
+            .textFieldStyle(.plain)
+            .onSubmit { model.addComment() }
+            .accessibilityIdentifier("comment-field")
+    }
+
+    /// 底部固定的评论输入条。输入框用系统的圆角边框样式。
     private var commentBar: some View {
         HStack(spacing: 8) {
-            TextField("写评论", text: $model.newComment, axis: .vertical)
-                .lineLimit(1...4)
-                .textFieldStyle(.plain)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 8)
-                .background(Palette.columnSurface, in: RoundedRectangle(cornerRadius: Metrics.corner))
-                .onSubmit { model.addComment() }
-                .accessibilityIdentifier("comment-field")
+            commentField
+                .textFieldStyle(.roundedBorder)
             Button("发送") { model.addComment() }
                 .font(.footnote.weight(.medium))
                 .disabled(model.newComment.trimmingCharacters(in: .whitespaces).isEmpty)

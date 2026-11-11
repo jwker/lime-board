@@ -226,7 +226,11 @@ public struct BoardColumnsView: View {
                 }
             )
             .padding(.vertical, Metrics.cardSpacing)
+            #if os(iOS)
+            .frame(height: 60)
+            #else
             .frame(height: 66)
+            #endif
         } else {
             Button {
                 columnDraft = ""

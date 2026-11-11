@@ -21,7 +21,11 @@ public struct ColumnView: View {
     @State private var cardListHeight: CGFloat = 0
     /// footer 高度是确定值：内联输入比普通按钮高，切��时若靠测量会有一帧算错，
     /// 结果是按钮行盖在输入文字上。
+    #if os(iOS)
+    private var footerHeight: CGFloat { isAddingCard ? 56 : 40 }
+    #else
     private var footerHeight: CGFloat { isAddingCard ? 66 : 40 }
+    #endif
     @State private var isAddingCard = false
     @State private var cardDraft = ""
     @State private var isRenaming = false
