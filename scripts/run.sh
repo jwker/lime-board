@@ -6,7 +6,12 @@ cd "$(dirname "$0")/.."
 
 PROJECT=LimeBoard.xcodeproj
 DERIVED=build/DerivedData
-BUNDLE_IOS=com.jwker.limeboard
+# bundle id 从构建产物里读，避免和工程设置漂移后启动到旧版本
+bundle_ios() {
+  /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" \
+    "$DERIVED/Build/Products/Debug-iphonesimulator/LimeBoard.app/Info.plist" 2>/dev/null \
+    || echo "com.jwker.limeboard"
+}
 
 usage() {
   cat <<'USAGE'
@@ -89,9 +94,10 @@ cmd_sim() {
     -destination "id=$udid" -derivedDataPath "$DERIVED" -quiet build
 
   local app="$DERIVED/Build/Products/Debug-iphonesimulator/LimeBoard.app"
-  xcrun simctl terminate "$udid" "$BUNDLE_IOS" >/dev/null 2>&1 || true
+  local bundle; bundle=$(bundle_ios)
+  xcrun simctl terminate "$udid" "$bundle" >/dev/null 2>&1 || true
   xcrun simctl install "$udid" "$app"
-  xcrun simctl launch "$udid" "$BUNDLE_IOS" ${args+"${args[@]}"} >/dev/null
+  xcrun simctl launch "$udid" "$bundle" ${args+"${args[@]}"} >/dev/null
   echo "已启动到模拟器 $udid"
   echo "看画面：scripts/run.sh sim-open"
   echo "截图：xcrun simctl io $udid screenshot --display=1 /tmp/shot.png"
@@ -107,7 +113,7 @@ cmd_device() {
     -destination "id=$udid" -derivedDataPath "$DERIVED" -allowProvisioningUpdates -quiet build
   xcrun devicectl device install app --device "$udid" \
     "$DERIVED/Build/Products/Debug-iphoneos/LimeBoard.app"
-  xcrun devicectl device process launch --device "$udid" "$BUNDLE_IOS"
+  xcrun devicectl device process launch --device "$udid" "$(bundle_ios)"
   echo "已装到真机 $udid"
 }
 
