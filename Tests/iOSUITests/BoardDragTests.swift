@@ -245,3 +245,40 @@ final class ArchiveFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["没有归档"].waitForExistence(timeout: 10), "恢复后列表应为空")
     }
 }
+
+/// 看板内搜索：输入关键词后出结果，点结果进详情。
+final class BoardSearchTests: XCTestCase {
+    func testSearchFindsCardAndOpensIt() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-resetStore", "-seedDemo", "-openFirstBoard"]
+        app.launch()
+
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 20), "看板页应有搜索框")
+        field.tap()
+        field.typeText("封面")
+
+        // 演示数据里「整理卡片详情页的字段」有一条清单条目叫「封面」
+        let hit = app.buttons.matching(
+            NSPredicate(format: "identifier BEGINSWITH %@", "search-hit-")
+        ).firstMatch
+        XCTAssertTrue(hit.waitForExistence(timeout: 10), "搜索应命中卡片")
+
+        hit.tap()
+        XCTAssertTrue(app.textFields["card-title-field"].waitForExistence(timeout: 10), "点结果应打开卡片详情")
+    }
+}
+
+/// 从看板列里点卡片，应该打开详情。
+final class CardOpenTests: XCTestCase {
+    func testTapCardOpensDetail() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-resetStore", "-seedDemo", "-openFirstBoard"]
+        app.launch()
+
+        let card = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "card-")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 20))
+        card.tap()
+        XCTAssertTrue(app.textFields["card-title-field"].waitForExistence(timeout: 10), "点卡片应打开详情")
+    }
+}

@@ -31,6 +31,13 @@ struct MacBoardScreen: View {
     @State private var showsCoverImporter = false
     @State private var showsBackgroundImporter = false
     @State private var showsArchive = false
+    @State private var searchText = ""
+
+    private var searchHits: [SearchHit] {
+        guard let repository = model.repository,
+              !searchText.trimmingCharacters(in: .whitespaces).isEmpty else { return [] }
+        return (try? repository.search(searchText, in: boardID)) ?? []
+    }
 
     var body: some View {
         Group {
@@ -39,7 +46,12 @@ struct MacBoardScreen: View {
                     background: board.background,
                     backgroundImage: board.background.imageName.flatMap(model.images.backgroundImage(named:))
                 ) {
-                    if columns.isEmpty {
+                    if !searchText.trimmingCharacters(in: .whitespaces).isEmpty {
+                        SearchResultsView(query: searchText, hits: searchHits) { cardID in
+                            detailCardID = cardID
+                        }
+                        .background(.background)
+                    } else if columns.isEmpty {
                         EmptyStateView(
                             title: "还没有列",
                             message: "用右上角菜单里的「新建列」开始。",
@@ -69,6 +81,7 @@ struct MacBoardScreen: View {
                     }
                 }
                 .navigationTitle(board.name)
+                .searchable(text: $searchText, prompt: "搜卡片")
                 .toolbar { toolbar }
                 .fileImporter(
                     isPresented: $showsBackgroundImporter,
@@ -96,7 +109,10 @@ struct MacBoardScreen: View {
                 .sheet(isPresented: Binding(
                     get: { detailCardID != nil },
                     set: { if !$0 { detailCardID = nil } }
-                ), onDismiss: { reload() }) {
+                ), onDismiss: {
+                    searchText = ""
+                    reload()
+                }) {
                     if let cardID = detailCardID, let repository = model.repository {
                         let detailModel = CardDetailModel(
                             cardID: cardID,

@@ -3,6 +3,11 @@ import LimeBoardSharedUI
 import PhotosUI
 import SwiftUI
 
+/// 卡片详情的路由：用可选的 Identifiable 值驱动 fullScreenCover。
+struct CardRoute: Identifiable, Hashable {
+    let id: UUID
+}
+
 /// 看板页：背景 + 列布局 + 底部胶囊工具栏。
 /// iPhone 上可以在紧凑态（一列翻页）与展开态（并排两列）之间切换。
 struct BoardScreen: View {
@@ -16,8 +21,17 @@ struct BoardScreen: View {
     @State private var showsSettings = false
     @State private var showsCoverPicker = false
     @State private var showsArchive = false
+    @State private var searchText = ""
+    @State private var searchPresented = false
+    @State private var detailRoute: CardRoute?
+
+    /// 搜索在内存里过滤，不走数据库查询（原因见技术方案 11 节）。
+    private var searchHits: [SearchHit] {
+        guard let repository = model.repository,
+              !searchText.trimmingCharacters(in: .whitespaces).isEmpty else { return [] }
+        return (try? repository.search(searchText, in: boardID)) ?? []
+    }
     @State private var backgroundPick: PhotosPickerItem?
-    @State private var detailCardID: UUID?
     @State private var coverPickCard: CardDetailModel?
     @State private var coverPickItem: PhotosPickerItem?
     /// 视图模式跨看板记住。默认 automatic：iPhone 解析成紧凑态，iPad 用固定列宽。
@@ -52,6 +66,12 @@ struct BoardScreen: View {
         }
         .navigationTitle(board?.name ?? "")
         .navigationBarTitleDisplayMode(.inline)
+        .searchable(
+            text: $searchText,
+            isPresented: $searchPresented,
+            placement: .navigationBarDrawer(displayMode: .always),
+            prompt: "搜卡片"
+        )
         .toolbar { toolbar }
         .sheet(isPresented: $showsSettings) {
             SettingsPlaceholderView()
@@ -61,12 +81,13 @@ struct BoardScreen: View {
                 ArchiveView(model: ArchiveModel(repository: repository)) { reload() }
             }
         }
-        .fullScreenCover(isPresented: Binding(
-            get: { detailCardID != nil },
-            set: { if !$0 { detailCardID = nil } }
-        ), onDismiss: { reload() }) {
-            if let cardID = detailCardID, let repository = model.repository {
-                detailView(for: cardID, repository: repository)
+        .onDisappear { searchText = "" }
+        .fullScreenCover(item: $detailRoute, onDismiss: {
+            searchText = ""
+            reload()
+        }) { route in
+            if let repository = model.repository {
+                detailView(for: route.id, repository: repository)
             }
         }
         .onChange(of: coverPickItem) { _, item in
@@ -82,7 +103,18 @@ struct BoardScreen: View {
 
     @ViewBuilder
     private var content: some View {
-        if columns.isEmpty {
+        if !searchText.trimmingCharacters(in: .whitespaces).isEmpty {
+            SearchResultsHost(query: searchText, hits: searchHits) { cardID in
+                // 搜索栏收起后键盘才会退，否则全屏弹窗会被挡住。
+                searchPresented = false
+                searchText = ""
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(250))
+                    detailRoute = CardRoute(id: cardID)
+                }
+            }
+            .background(.background)
+        } else if columns.isEmpty {
             EmptyStateView(
                 title: "还没有列",
                 message: "建一列，往里面放卡片。",
@@ -94,7 +126,7 @@ struct BoardScreen: View {
             BoardColumnsView(
                 columns: columns,
                 cards: { cardsByColumn[$0] ?? [] },
-                onOpenCard: { cardID in detailCardID = cardID },
+                onOpenCard: { cardID in detailRoute = CardRoute(id: cardID) },
                 onAddCard: { columnID in addCard(to: columnID) },
                 onMoveCard: { request in
                     guard let repository = model.repository else { return }
@@ -263,10 +295,9 @@ struct BoardScreen: View {
         cardsByColumn = map
         if currentColumnID == nil { currentColumnID = columns.first?.id }
         // 截图与冒烟测试用：带参数启动时直接打开第一张卡片。
-        if detailCardID == nil,
-           ProcessInfo.processInfo.arguments.contains("-openFirstCard"),
+        if ProcessInfo.processInfo.arguments.contains("-openFirstCard"),
            let first = columns.first.flatMap({ map[$0.id]?.first }) {
-            detailCardID = first.id
+            detailRoute = CardRoute(id: first.id)
         }
     }
 
@@ -308,6 +339,23 @@ struct SettingsPlaceholderView: View {
                         Button("完成") { dismiss() }
                     }
                 }
+        }
+    }
+}
+
+
+/// 搜索结果宿主：先把搜索框收起（键盘还在时会挡住全屏弹窗），再交给上层打开详情。
+struct SearchResultsHost: View {
+    let query: String
+    let hits: [SearchHit]
+    let onOpen: (UUID) -> Void
+
+    @Environment(\.dismissSearch) private var dismissSearch
+
+    var body: some View {
+        SearchResultsView(query: query, hits: hits) { cardID in
+            dismissSearch()
+            onOpen(cardID)
         }
     }
 }
