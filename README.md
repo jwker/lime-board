@@ -29,6 +29,7 @@ Packages/LimeBoardSharedUI  设计 token 与共享组件
 scripts/run.sh mac                                  # 构建并启动 macOS 版，增量 3~5 秒
 scripts/run.sh sim "iPad Pro 13-inch (M5)" -seedDemo # 装到模拟器并启动
 scripts/run.sh device                               # 装到已连接的真机并启动
+scripts/run.sh device iPad                          # 按名字挑设备（插了多台时用）
 scripts/run.sh sim-open                             # 打开模拟器窗口
 scripts/run.sh list                                 # 列出可用模拟器与真机
 scripts/run.sh test                                 # 单元测试 + 界面测试
@@ -38,6 +39,12 @@ scripts/run.sh build                                # 只构建两端
 调界面建议用 macOS 版：没有模拟器开销，构建产物在 `build/DerivedData`（已被 git 忽略）。模拟器命令会自己挑一台运行时装好的设备，Xcode 里同名的无效条目会被跳过。
 
 真机运行需要在 `configs/Signing.xcconfig` 填好 `DEVELOPMENT_TEAM`，首次运行会要求设备解锁并信任这台电脑。
+
+iPad 没有模拟器之外的替代品：iPadOS 界面只能跑在 iPad 或 iPad 模拟器上。想快速看 iPad 布局，两种办法：
+
+- 用模拟器但不开窗口：`scripts/run.sh sim "iPad Pro 13-inch (M5)"` 大约 13 秒，需要看画面时再 `scripts/run.sh sim-open`。
+- 接一台 iPad（iPadOS 27 及以上）后 `scripts/run.sh device iPad`。
+- 只想看布局的话，把 macOS 窗口拖到接近 iPad 的比例（约 1024×1366 点）也能看到同样的宽屏布局，因为列宽与列数都按宽度判断。
 
 ## 构建
 

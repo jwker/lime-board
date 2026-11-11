@@ -20,7 +20,7 @@ usage() {
 命令：
   mac                 构建并启动 macOS 版（增量 3~5 秒，调界面最快）
   sim [设备名] [参数]  构建并装到模拟器启动。参数会传给应用，例如 -seedDemo
-  device              构建并装到已连接的真机启动
+  device [名字片段]    构建并装到真机启动，例如 device iPad
   sim-open            打开模拟器窗口（sim 默认只无界面启动）
   test                跑核心单元测试与界面测试
   build               只构建，不运行
@@ -44,12 +44,18 @@ wait_booted() {
 
 # 取已连接真机的 UDID。devicectl 的 identifier 与 xcodebuild 需要的 UDID 不是同一个值，
 # 所以这里从 -showdestinations 里解析真正能用来构建的那一台。
-pick_device() {
+# 列出已连接的真机：每行 `id<TAB>name`
+list_devices() {
   xcodebuild -project "$PROJECT" -scheme LimeBoard -showdestinations 2>/dev/null |
     grep -E 'platform:iOS,' |
     grep -v -e Simulator -e placeholder |
-    head -1 |
-    sed -E 's/.*id:([^,]+),.*/\1/'
+    sed -E 's/.*id:([^,]+), name:(.*) \}/\1\t\2/'
+}
+
+# 选中真机：可传名字片段，例如 "iPad"
+pick_device() {
+  local filter="${1:-}"
+  list_devices | awk -F'\t' -v f="$filter" 'index($2, f) > 0 { print $1; exit }'
 }
 
 cmd_mac() {
@@ -104,11 +110,15 @@ cmd_sim() {
 }
 
 cmd_device() {
-  local udid; udid=$(pick_device)
+  local filter="${1:-}"
+  local udid; udid=$(pick_device "$filter")
   if [[ -z "$udid" ]]; then
-    echo "没有已连接的真机。插上 USB、解锁并信任这台电脑后重试。"
+    echo "没有匹配的真机。当前连接："
+    list_devices | awk -F'\t' '{ print "  " $2 }'
     exit 1
   fi
+  echo "目标设备：$(list_devices | awk -F'\t' -v id="$udid" '$1 == id { print $2 }')"
+
   xcodebuild -project "$PROJECT" -scheme LimeBoard -configuration Debug \
     -destination "id=$udid" -derivedDataPath "$DERIVED" -allowProvisioningUpdates -quiet build
   xcrun devicectl device install app --device "$udid" \
@@ -142,14 +152,14 @@ cmd_list() {
     xcrun simctl list devices | grep "$udid" | sed 's/^ *//'
   done < <(python3 scripts/pick_sim.py | head -6)
   echo "== 真机 =="
-  local udid; udid=$(pick_device)
-  [[ -n "$udid" ]] && echo "${udid}（已连接）" || echo "无"
+  local lines; lines=$(list_devices)
+  if [[ -n "$lines" ]]; then echo "$lines" | awk -F'\t' '{ print "  " $2 "  " $1 }'; else echo "  无"; fi
 }
 
 case "${1:-}" in
   mac) shift; cmd_mac "$@" ;;
   sim) shift; cmd_sim "$@" ;;
-  device) cmd_device ;;
+  device) shift; cmd_device "$@" ;;
   sim-open) open -a Simulator ;;
   test) cmd_test ;;
   build) cmd_build ;;
