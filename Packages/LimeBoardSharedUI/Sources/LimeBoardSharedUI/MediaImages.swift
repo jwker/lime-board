@@ -2,14 +2,23 @@ import LimeBoardCore
 import OSLog
 import SwiftUI
 
-/// 读取本地图片并按名字缓存。数据库里只存文件名，界面通过这里拿到 `Image`。
+/// 读取本地图片并按名字缓存。
+///
+/// 解码放在后台线程：首次访问返回 nil 并在后台解码，完成后递增 `revision`
+/// 让读取过它的视图重新求值。视图不需要感知这套机制，只要在 body 里调用
+/// `backgroundImage(named:)` / `coverImage(named:)` 即可。
 @MainActor
+@Observable
 public final class MediaImages {
     public static let shared = MediaImages()
 
+    /// 每解码完一张图递增，用来触发依赖它的视图刷新。
+    public private(set) var revision = 0
+
     private let store: ImageStore
     private let log = Logger(subsystem: "com.jwker.limeboard", category: "images")
-    private let cache = NSCache<NSString, ImageBox>()
+    private var cache: [String: PlatformImage] = [:]
+    private var pending: Set<String> = []
 
     public init(store: ImageStore? = nil) {
         if let store {
@@ -21,46 +30,59 @@ public final class MediaImages {
         }
     }
 
-    /// 看板背景用模糊底图，其他情况用缩略图。
+    /// 看板背景用模糊底图，缺失时回退原图。
     public func backgroundImage(named name: String) -> Image? {
         let derived = ImageStore.derivedNames(for: name)[1]
         return image(named: derived, in: .thumbnails) ?? image(named: name, in: .backgrounds)
     }
 
+    /// 卡片封面用缩略图，缺失时回退原图。
     public func coverImage(named name: String) -> Image? {
         let derived = ImageStore.derivedNames(for: name)[0]
         return image(named: derived, in: .thumbnails) ?? image(named: name, in: .covers)
     }
 
     private func image(named name: String, in folder: ImageStore.Folder) -> Image? {
-        if let cached = cache.object(forKey: name as NSString) { return cached.image }
+        // 读一下 revision，让调用方的 body 建立依赖。
+        _ = revision
+        let key = "\(folder.rawValue)/\(name)"
+        if let cached = cache[key] { return Image(platformImage: cached) }
+        load(name: name, folder: folder, key: key)
+        return nil
+    }
+
+    private func load(name: String, folder: ImageStore.Folder, key: String) {
+        guard !pending.contains(key) else { return }
+        pending.insert(key)
         let url = store.url(for: name, in: folder)
-        guard let data = try? Data(contentsOf: url) else {
-            log.debug("图片缺失：\(folder.rawValue, privacy: .public)/\(name, privacy: .public)")
-            return nil
+        Task.detached(priority: .userInitiated) {
+            let data = try? Data(contentsOf: url)
+            let decoded = data.flatMap(PlatformImage.init(data:))
+            await MainActor.run {
+                self.pending.remove(key)
+                if let decoded {
+                    self.cache[key] = decoded
+                    self.revision += 1
+                } else {
+                    self.log.debug("图片缺失或无法解码：\(key, privacy: .public)")
+                }
+            }
         }
+    }
+}
+
+#if canImport(UIKit)
+typealias PlatformImage = UIImage
+#else
+typealias PlatformImage = NSImage
+#endif
+
+extension Image {
+    init(platformImage: PlatformImage) {
         #if canImport(UIKit)
-        guard let platform = UIImage(data: data) else {
-            log.error("图片无法解码：\(name, privacy: .public)")
-            return nil
-        }
-        let image = Image(uiImage: platform)
+        self.init(uiImage: platformImage)
         #else
-        guard let platform = NSImage(data: data) else {
-            log.error("图片无法解码：\(name, privacy: .public)")
-            return nil
-        }
-        let image = Image(nsImage: platform)
+        self.init(nsImage: platformImage)
         #endif
-        cache.setObject(ImageBox(image: image), forKey: name as NSString)
-        return image
     }
 }
-
-private final class ImageBox {
-    let image: Image
-    init(image: Image) {
-        self.image = image
-    }
-}
-

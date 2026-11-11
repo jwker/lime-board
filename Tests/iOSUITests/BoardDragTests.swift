@@ -100,6 +100,7 @@ final class BoardViewModeTests: XCTestCase {
 
         // 紧凑态：一列一页，第二列应该被推到窗口右边界之外。
         XCTAssertGreaterThanOrEqual(second.frame.minX, window.frame.maxX - 1, "紧凑态第二列应在窗口外")
+        XCTAssertEqual(app.buttons["view-mode-toggle"].label, "展开为两列")
         XCTAssertTrue(app.descendants(matching: .any)["page-dots"].exists, "紧凑态应该有页码点")
 
         app.buttons["view-mode-toggle"].tap()
@@ -107,6 +108,7 @@ final class BoardViewModeTests: XCTestCase {
         // 展开态：两列并排，页码点消失。
         XCTAssertTrue(second.waitForExistence(timeout: 5))
         XCTAssertLessThan(second.frame.midX, window.frame.maxX, "展开后第二列应该在窗口内")
+        XCTAssertEqual(app.buttons["view-mode-toggle"].label, "收起为一列")
         XCTAssertFalse(app.descendants(matching: .any)["page-dots"].exists, "展开态不该显示页码点")
 
         app.buttons["view-mode-toggle"].tap()

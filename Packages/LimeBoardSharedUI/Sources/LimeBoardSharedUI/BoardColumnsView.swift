@@ -132,7 +132,9 @@ public struct BoardColumnsView: View {
         }
     }
 
-    /// 一页正好一屏，列在页内留边。页宽相同，翻页偏移就是屏宽的整数倍，不会错位。
+    /// 紧凑态一页正好一屏，列在页内留边。页宽相同，翻页偏移就是屏宽的整数倍，不会错位。
+    /// 没有换成 TabView(.page)：它会把不可见页从无障碍树里移除，跨列的容器拖拽也无法工作，
+    /// 而且「添加列」那页会多出一个页码点。
     private func compactPaging(pageWidth: CGFloat) -> some View {
         ScrollView(.horizontal) {
             LazyHStack(alignment: .top, spacing: 0) {

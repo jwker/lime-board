@@ -57,6 +57,12 @@ struct BoardScreen: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     /// 打开菜单时才生成导出文件，避免每次渲染都跑一遍导出。
+    private var currentIndex: Int {
+        guard let currentColumnID,
+              let index = columns.firstIndex(where: { $0.id == currentColumnID }) else { return 0 }
+        return index
+    }
+
     private var export: BoardExportFile? {
         guard let repository = model.repository,
               let data = try? repository.exportBoard(boardID, at: .now) else { return nil }
@@ -238,11 +244,6 @@ struct BoardScreen: View {
         .padding(.bottom, 8)
     }
 
-    private var currentIndex: Int {
-        guard let currentColumnID,
-              let index = columns.firstIndex(where: { $0.id == currentColumnID }) else { return 0 }
-        return index
-    }
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
