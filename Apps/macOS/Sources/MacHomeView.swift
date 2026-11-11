@@ -5,7 +5,6 @@ import SwiftUI
 /// macOS 主窗口的看板首页：加星标、最近查看、按空间分组。
 struct MacHomeView: View {
     @Environment(MacAppModel.self) private var model
-    @Binding var selectedBoardID: UUID?
 
     private var sections: HomeBoardSections {
         HomeBoardSections(spaces: model.spaces, boardsBySpace: model.boardsBySpace)
@@ -55,7 +54,7 @@ struct MacHomeView: View {
                         }
                     )
                     .contentShape(Rectangle())
-                    .onTapGesture { selectedBoardID = board.id }
+                    .onTapGesture { model.path.append(board.id) }
                 }
             }
         }

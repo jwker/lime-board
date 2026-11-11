@@ -20,12 +20,9 @@ struct LimeBoardMacApp: App {
                     .keyboardShortcut("n", modifiers: [.shift, .command])
                 Button("新建看板") { model.createBoard() }
                     .keyboardShortcut("n", modifiers: [.command])
-                    .disabled(model.selectedSpaceID == nil)
                 Divider()
-                Button("新建列") { model.createColumn() }
-                    .disabled(model.selectedBoardID == nil)
-                Button("添加卡片") { model.addCard() }
-                    .disabled(model.selectedBoardID == nil)
+                Button("回到看板列表") { model.path.removeAll() }
+                    .keyboardShortcut("h", modifiers: [.command, .shift])
             }
         }
     }
