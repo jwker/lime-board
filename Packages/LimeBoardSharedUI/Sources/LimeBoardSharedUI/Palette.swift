@@ -4,7 +4,8 @@ import SwiftUI
 public enum Palette {
     public static let boardChrome = Color.primary
     /// 列是不透明的浅灰，卡片是实色白：靠明度差区分，不做透明叠加。
-    public static let columnSurface = Color(uiColorLike: .secondarySystemGroupedBackground)
+    /// 用 groupedBackground 而不是 secondarySystemGroupedBackground —— 后者在 iOS 上就是白色，会和卡片撞色。
+    public static let columnSurface = Color(uiColorLike: .groupedBackground)
     public static let columnSurfaceDark = Color(uiColorLike: .tertiarySystemGroupedBackground)
     public static let cardSurface = Color(uiColorLike: .secondarySystemGroupedBackground)
     public static let cardSurfaceElevated = Color(uiColorLike: .systemBackground)
@@ -28,12 +29,14 @@ extension Color {
         case .secondarySystemGroupedBackground: self = Color(uiColor: .secondarySystemGroupedBackground)
         case .tertiarySystemGroupedBackground: self = Color(uiColor: .tertiarySystemGroupedBackground)
         case .systemBackground: self = Color(uiColor: .systemBackground)
+        case .groupedBackground: self = Color(uiColor: .systemGroupedBackground)
         }
         #else
         switch role {
         case .secondarySystemGroupedBackground: self = Color(nsColor: .underPageBackgroundColor)
         case .tertiarySystemGroupedBackground: self = Color(nsColor: .windowBackgroundColor)
         case .systemBackground: self = Color(nsColor: .textBackgroundColor)
+        case .groupedBackground: self = Color(nsColor: .underPageBackgroundColor)
         }
         #endif
     }
@@ -43,4 +46,6 @@ public enum ColorRole {
     case secondarySystemGroupedBackground
     case tertiarySystemGroupedBackground
     case systemBackground
+    /// 页面的分组底色：比卡片（白）暗一档，用来衬托卡片。
+    case groupedBackground
 }
