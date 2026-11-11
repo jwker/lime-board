@@ -102,19 +102,14 @@ final class BoardViewModeTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(second.frame.minX, window.frame.maxX - 1, "紧凑态第二列应在窗口外")
         XCTAssertTrue(app.descendants(matching: .any)["page-dots"].exists, "紧凑态应该有页码点")
 
-        // 视图切换收进了底部菜单。
-        app.buttons["board-menu"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["展开为两列"].waitForExistence(timeout: 5))
-        app.buttons["展开为两列"].tap()
+        app.buttons["view-mode-toggle"].tap()
 
         // 展开态：两列并排，页码点消失。
         XCTAssertTrue(second.waitForExistence(timeout: 5))
         XCTAssertLessThan(second.frame.midX, window.frame.maxX, "展开后第二列应该在窗口内")
         XCTAssertFalse(app.descendants(matching: .any)["page-dots"].exists, "展开态不该显示页码点")
 
-        app.buttons["board-menu"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["收起为一列"].waitForExistence(timeout: 5))
-        app.buttons["收起为一列"].tap()
+        app.buttons["view-mode-toggle"].tap()
 
         // 收回紧凑态：又只剩一列。
         XCTAssertGreaterThanOrEqual(second.frame.minX, window.frame.maxX - 1, "收回后第二列应移出窗口")
@@ -258,8 +253,12 @@ final class BoardSearchTests: XCTestCase {
         app.launchArguments = ["-resetStore", "-seedDemo", "-openFirstBoard"]
         app.launch()
 
+        let searchButton = app.buttons["board-search"].firstMatch
+        XCTAssertTrue(searchButton.waitForExistence(timeout: 20), "底部应有搜索按钮")
+        searchButton.tap()
+
         let field = app.searchFields.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 20), "看板页应有搜索框")
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "搜索面板里应有搜索框")
         field.tap()
         field.typeText("封面")
 

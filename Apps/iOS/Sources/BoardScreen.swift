@@ -5,12 +5,14 @@ import SwiftUI
 
 /// 看板页要弹出的面板。同一层只能挂一个 .sheet，所以用这个枚举统一驱动。
 enum BoardSheet: Identifiable {
+    case search
     case settings
     case background
     case archive
 
     var id: String {
         switch self {
+        case .search: "search"
         case .settings: "settings"
         case .background: "background"
         case .archive: "archive"
@@ -58,6 +60,33 @@ struct BoardScreen: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     /// 打开菜单时才生成导出文件，避免每次渲染都跑一遍导出。
+    /// 搜索面板：顶部搜索框只在面板里出现，点结果进卡片详情。
+    private var searchSheet: some View {
+        NavigationStack {
+            SearchResultsView(query: searchText, hits: searchHits) { cardID in
+                sheet = nil
+                // 等面板收起来、键盘退下去再弹详情。
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(250))
+                    detailRoute = CardRoute(id: cardID)
+                }
+            }
+            .searchable(
+                text: $searchText,
+                placement: .navigationBarDrawer(displayMode: .always),
+                prompt: "搜卡片"
+            )
+            .navigationTitle("搜索")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("完成") { sheet = nil }
+                }
+            }
+        }
+        .onDisappear { searchText = "" }
+    }
+
     private var currentIndex: Int {
         guard let currentColumnID,
               let index = columns.firstIndex(where: { $0.id == currentColumnID }) else { return 0 }
@@ -99,15 +128,11 @@ struct BoardScreen: View {
         .navigationTitle(board?.name ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(true)
-        .searchable(
-            text: $searchText,
-            isPresented: $searchPresented,
-            placement: .navigationBarDrawer(displayMode: .always),
-            prompt: "搜卡片"
-        )
         .toolbar { toolbar }
         .sheet(item: $sheet) { target in
             switch target {
+            case .search:
+                searchSheet
             case .settings:
                 SettingsPlaceholderView()
             case .background:
@@ -155,18 +180,7 @@ struct BoardScreen: View {
 
     @ViewBuilder
     private var content: some View {
-        if !searchText.trimmingCharacters(in: .whitespaces).isEmpty {
-            SearchResultsHost(query: searchText, hits: searchHits) { cardID in
-                // 搜索栏收起后键盘才会退，否则全屏弹窗会被挡住。
-                searchPresented = false
-                searchText = ""
-                Task { @MainActor in
-                    try? await Task.sleep(for: .milliseconds(250))
-                    detailRoute = CardRoute(id: cardID)
-                }
-            }
-            .background(.background)
-        } else if columns.isEmpty {
+        if columns.isEmpty {
             EmptyStateView(
                 title: "还没有列",
                 message: "建一列，往里面放卡片。",
@@ -209,39 +223,50 @@ struct BoardScreen: View {
             if resolvedMode == .compact, columns.count > 1 {
                 PageDots(count: columns.count, currentIndex: currentIndex)
             }
-            // 底部只保留一个入口：新建列、背景、视图切换、导出、设置、归档都收进这个菜单。
-            Menu {
-                Button("新建列", systemImage: "plus") { addColumnRequest += 1 }
-                Button("背景…", systemImage: "paintpalette") { sheet = .background }
+            HStack(spacing: 18) {
+                // 只有一个菜单入口：新建列、背景、导出、设置、归档都在里面。
+                Menu {
+                    Button("新建列", systemImage: "plus") { addColumnRequest += 1 }
+                    Button("背景…", systemImage: "paintpalette") { sheet = .background }
+                    if let export {
+                        ShareLink(item: export, preview: SharePreview(board?.name ?? "看板")) {
+                            Label("导出看板", systemImage: "square.and.arrow.up")
+                        }
+                    }
+                    Divider()
+                    Button("设置", systemImage: "gearshape") { sheet = .settings }
+                    Button("归档…", systemImage: "archivebox") { sheet = .archive }
+                    Button("归档该看板", systemImage: "archivebox", role: .destructive) { archiveBoard() }
+                } label: {
+                    Image(systemName: "line.3.horizontal")
+                }
+                .accessibilityIdentifier("board-menu")
+
+                // 视图切换提到外面：一列与两列之间切换用得多，不该埋进菜单。
                 if resolvedMode != .automatic {
-                    Button(
-                        resolvedMode == .compact ? "展开为两列" : "收起为一列",
-                        systemImage: resolvedMode == .compact
-                            ? "arrow.up.left.and.arrow.down.right"
-                            : "arrow.down.right.and.arrow.up.left"
-                    ) {
+                    Button {
                         toggleMode()
+                    } label: {
+                        Image(systemName: resolvedMode == .compact
+                              ? "arrow.up.left.and.arrow.down.right"
+                              : "arrow.down.right.and.arrow.up.left")
                     }
+                    .accessibilityIdentifier("view-mode-toggle")
+                    .accessibilityLabel(resolvedMode == .compact ? "展开为两列" : "收起为一列")
                 }
-                if let export {
-                    ShareLink(item: export, preview: SharePreview(board?.name ?? "看板")) {
-                        Label("导出看板", systemImage: "square.and.arrow.up")
-                    }
+
+                Button {
+                    sheet = .search
+                } label: {
+                    Image(systemName: "magnifyingglass")
                 }
-                Divider()
-                Button("设置", systemImage: "gearshape") { sheet = .settings }
-                Button("归档…", systemImage: "archivebox") { sheet = .archive }
-                Button("归档该看板", systemImage: "archivebox", role: .destructive) { archiveBoard() }
-            } label: {
-                Image(systemName: "line.3.horizontal")
-                    .font(.system(size: 19, weight: .medium))
-                    // 线条颜色与顶部按钮一致，用主色而不是强调色。
-                    .foregroundStyle(Color.primary)
-                    .padding(.horizontal, 24)
-                    .padding(.vertical, 12)
-                    .contentShape(Rectangle())
+                .accessibilityIdentifier("board-search")
+                .accessibilityLabel("搜索卡片")
             }
-            .accessibilityIdentifier("board-menu")
+            .font(.system(size: 19, weight: .medium))
+            .foregroundStyle(Color.primary)
+            .padding(.horizontal, 22)
+            .padding(.vertical, 12)
             .glassEffect(.regular.interactive(), in: Capsule())
         }
         .padding(.bottom, 8)
@@ -339,6 +364,12 @@ struct BoardScreen: View {
         cardsByColumn = map
         if currentColumnID == nil { currentColumnID = columns.first?.id }
         // 截图与冒烟测试用：带参数启动时直接打开第一张卡片。
+        if ProcessInfo.processInfo.arguments.contains("-openSearch") {
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(300))
+                sheet = .search
+            }
+        }
         if ProcessInfo.processInfo.arguments.contains("-openBackgroundPicker") {
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(300))
