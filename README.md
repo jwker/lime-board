@@ -2,7 +2,7 @@
 
 iPhone、iPad 与 Mac 共用的看板应用。结构是空间 → 看板 → 列 → 卡片，卡片下挂标签、清单与评论。看板可以设置纯色、渐变或图片背景，卡片可以设置封面。
 
-功能范围见 `docs/requirements.md`，技术方案见 `docs/tech-design.md`，文档评审记录见 `docs/docs-review.md`。
+功能范围见 `docs/requirements.md`，技术方案见 `docs/tech-design.md`，云SYNC方案见 `docs/cloudkit-sync-design.md`，文档评审记录见 `docs/docs-review.md`。
 
 ## 环境要求
 
@@ -121,12 +121,15 @@ xcrun simctl launch booted com.limeboard.app -seedDemo -openFirstBoard
 
 ## 当前进度
 
-已完成业务核心与工程骨架：数据层（八个实体、分数索引、仓储、图片存储、JSON 导出）有 57 个单元测试；两端应用能启动、读写数据并渲染看板页。界面目前是最小可用版本，拖拽、卡片详情、背景选择器等按技术方案第 17 节的三项验证逐个推进。
+已完成业务核心与工程骨架：数据层（八个实体、分数索引、仓储、图片存储、JSON 导出）有 63 个单元测试；两端应用能启动、读写数据并渲染看板页。界面目前是最小可用版本，拖拽、卡片详情、背景选择器等按技术方案第 17 节的三项验证逐个推进。
 
 ## 文档
 
 - `docs/requirements.md`：功能范围、每层的行为、验收场景。
 - `docs/tech-design.md`：技术路线、工程结构、数据模型与各项技术决策，每条断言都标了依据。
+- `docs/cloudkit-sync-design.md`：CloudKit 多设备SYNC方案，含开发容器与生产容器的划分、数据隔离、冲突处理、媒体SYNC与发布流程。
 - `docs/docs-review.md`：文档评审记录，含被推翻的结论与修订原因。
+- `docs/adr/`：架构决策记录，每份说明一个决定的背景与后果。
+- `GLOSSARY.md`：产品的领域语言，代码与文档里的术语以它为准。
 
 `.ai/` 是被 git 忽略的临时目录，放截图、草稿这类不进版本库的产物。设计参考截图（Trello 的界面）属于第三方素材，没有随文档入库。
