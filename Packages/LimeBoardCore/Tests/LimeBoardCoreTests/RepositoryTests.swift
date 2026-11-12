@@ -172,14 +172,14 @@ struct CardTests {
 
         let cardID: UUID
         do {
-            let repository = SwiftDataBoardRepository(container: try ModelContainerFactory.persistent(at: url))
+            let repository = SwiftDataBoardRepository(container: try ModelContainerFactory.persistent(at: url, cloudKitDatabase: .none))
             let spaceID = try repository.createSpace(name: "工作")
             let boardID = try repository.createBoard(name: "看板", in: spaceID, background: .solid("#123456"))
             let columnID = try repository.createColumn(name: "要做", in: boardID)
             cardID = try repository.createCard(title: "卡片", in: columnID)
         }
 
-        let reopened = SwiftDataBoardRepository(container: try ModelContainerFactory.persistent(at: url))
+        let reopened = SwiftDataBoardRepository(container: try ModelContainerFactory.persistent(at: url, cloudKitDatabase: .none))
         #expect(try reopened.spaceList().map(\.name) == ["工作"])
         let detail = try #require(try reopened.cardDetail(cardID))
         #expect(detail.title == "卡片")

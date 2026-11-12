@@ -28,15 +28,16 @@ public nonisolated struct ImageStore: Sendable {
 
     private var fileManager: FileManager { .default }
 
-    /// 默认目录：Application Support/media。这个目录默认不存在，必须创建。
-    public static func defaultRoot(fileManager: FileManager = .default) throws -> URL {
-        let base = try fileManager.url(
-            for: .applicationSupportDirectory,
-            in: .userDomainMask,
-            appropriateFor: nil,
-            create: true
-        )
-        return base.appending(path: "media", directoryHint: .isDirectory)
+    /// 配置对应的图片目录：Application Support 下的目录名随配置切。这个目录默认不存在，必须创建。
+    ///
+    /// 目录必须跟数据库一起切：`removeOrphans` 按「数据库无引用且超过 7 天未修改」删文件，
+    /// 两个库共用一个目录时，调试构建会删掉正式构建仍在引用的封面。
+    public static func root(for profile: SyncProfile, in base: URL) -> URL {
+        base.appending(path: profile.mediaDirectoryName, directoryHint: .isDirectory)
+    }
+
+    public static func root(for profile: SyncProfile, fileManager: FileManager = .default) throws -> URL {
+        try root(for: profile, in: AppStorage.applicationSupport(fileManager: fileManager))
     }
 
     public func prepare() throws {

@@ -23,7 +23,7 @@ public final class MediaImages {
     public init(store: ImageStore? = nil) {
         if let store {
             self.store = store
-        } else if let root = try? ImageStore.defaultRoot() {
+        } else if let root = try? ImageStore.root(for: .production) {
             self.store = ImageStore(root: root)
         } else {
             self.store = ImageStore(root: URL(filePath: NSTemporaryDirectory()))

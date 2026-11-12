@@ -31,7 +31,8 @@ swift build --triple arm64-apple-ios27.0-simulator --sdk "$(xcrun --sdk iphonesi
 ## 使用方式
 
 ```swift
-let container = try ModelContainerFactory.persistent(at: ModelContainerFactory.defaultStoreURL())
+let profile = SyncProfile.production
+let container = try ModelContainerFactory.persistent(for: profile)
 let repository = SwiftDataBoardRepository(container: container)
 
 let spaceID = try repository.createSpace(name: "工作")

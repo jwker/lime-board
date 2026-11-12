@@ -32,15 +32,16 @@ final class AppModel {
     let images: MediaImages
 
     init() {
-        let store = (try? ImageStore.defaultRoot()).map(ImageStore.init(root:))
+        let profile = Self.resolveProfile()
+        let store = (try? ImageStore.root(for: profile)).map(ImageStore.init(root:))
         imageStore = store
         images = MediaImages(store: store)
         do {
             let args = ProcessInfo.processInfo.arguments
             if args.contains("-resetStore") {
-                try? ModelContainerFactory.eraseStore()
+                try? ModelContainerFactory.eraseStore(for: profile)
             }
-            let repository = try ModelContainerFactory.makeRepository()
+            let repository = try ModelContainerFactory.makeRepository(for: profile)
             if args.contains("-seedDemo") {
                 try? DemoSeeder.seed(
                     into: repository,
@@ -57,5 +58,26 @@ final class AppModel {
     var repository: SwiftDataBoardRepository? {
         if case .ready(let repository) = state { return repository }
         return nil
+    }
+
+    /// 编译条件决定取值，Debug 构建允许 `-syncProfile` 覆盖。
+    /// 编译条件由工程 xcconfig 设置，没有定义时按生产文件名运行，等同于改造前的位置。
+    private static func resolveProfile() -> SyncProfile {
+        #if SYNC_PROFILE_DEVELOPER
+        let fallback = SyncProfile.developer
+        #elseif SYNC_PROFILE_PRODUCTION
+        let fallback = SyncProfile.production
+        #else
+        let fallback = SyncProfile.production
+        #endif
+        #if DEBUG
+        return SyncProfile.resolve(
+            fallback: fallback,
+            arguments: ProcessInfo.processInfo.arguments,
+            allowOverride: true
+        )
+        #else
+        return fallback
+        #endif
     }
 }
