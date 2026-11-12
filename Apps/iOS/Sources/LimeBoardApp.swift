@@ -29,11 +29,15 @@ final class AppModel {
     }
 
     private(set) var state: State
+    let profile: SyncProfile
     let imageStore: ImageStore?
+    private(set) var diagnostics: SyncDiagnostics?
+    private(set) var accountNotice: String?
     let images: MediaImages
 
     init() {
         let profile = Self.resolveProfile()
+        self.profile = profile
         Self.logStartup(profile: profile)
         let store = (try? ImageStore.root(for: profile)).map(ImageStore.init(root:))
         imageStore = store
@@ -55,11 +59,56 @@ final class AppModel {
         } catch {
             state = .failed(error.localizedDescription)
         }
+        Task { await refreshSyncDiagnostics() }
     }
 
     var repository: SwiftDataBoardRepository? {
         if case .ready(let repository) = state { return repository }
         return nil
+    }
+
+
+    // MARK: - SYNC诊断与账号归属
+
+    /// 读账号状态、刷新诊断字段，并在账号变过时先导出备份再提示。
+    func refreshSyncDiagnostics() async {
+        guard let identifier = profile.containerIdentifier else {
+            diagnostics = SyncDiagnosticsBuilder.make(profile: profile, accountStatus: .notConfigured)
+            return
+        }
+        let status = await CloudAccount.status(containerIdentifier: identifier)
+        syncLog.notice("账号状态 \(status.displayText, privacy: .public)")
+        if status == .available,
+           let current = await CloudAccount.currentUserRecordID(containerIdentifier: identifier) {
+            let stored = AccountOwnershipStore.load(for: profile)
+            if let stored, stored.userRecordID != current {
+                let backup = exportBackup()
+                syncLog.error("账号归属不一致，已导出备份 \(backup?.path ?? "失败", privacy: .public)")
+                accountNotice = "本机数据属于上一个 iCloud 账号。已导出备份：\(backup?.path ?? "导出失败")"
+                try? AccountOwnershipStore.save(AccountOwnership(userRecordID: current), for: profile)
+            } else if stored == nil {
+                try? AccountOwnershipStore.save(AccountOwnership(userRecordID: current), for: profile)
+            }
+        }
+        diagnostics = SyncDiagnosticsBuilder.make(profile: profile, accountStatus: status)
+    }
+
+    func clearAccountNotice() {
+        accountNotice = nil
+    }
+
+    /// 把所有看板导出成一份备份。账号切换可能清空本机库，提示之前先留一份可读副本。
+    private func exportBackup() -> URL? {
+        guard let repository else { return nil }
+        var documents: [BoardExportDocument] = []
+        for space in (try? repository.spaceList()) ?? [] {
+            for board in (try? repository.boards(in: space.id)) ?? [] {
+                guard let data = try? repository.exportBoard(board.id, at: .now),
+                      let document = try? BoardExporter.decode(data) else { continue }
+                documents.append(document)
+            }
+        }
+        return try? SyncBackup.write(documents)
     }
 
     /// 编译条件决定取值，Debug 构建允许 `-syncProfile` 覆盖。

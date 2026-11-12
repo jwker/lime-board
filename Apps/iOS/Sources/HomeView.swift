@@ -88,6 +88,17 @@ struct HomeView: View {
             }
         }
         .environment(\.locale, Locale(identifier: "zh_Hans_CN"))
+        .alert(
+            "iCloud 账号已变化",
+            isPresented: Binding(
+                get: { model.accountNotice != nil },
+                set: { if !$0 { model.clearAccountNotice() } }
+            )
+        ) {
+            Button("知道了") { model.clearAccountNotice() }
+        } message: {
+            Text(model.accountNotice ?? "")
+        }
         .task {
             reload()
             if ProcessInfo.processInfo.arguments.contains("-openFirstBoard"),

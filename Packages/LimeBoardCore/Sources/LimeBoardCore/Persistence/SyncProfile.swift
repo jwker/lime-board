@@ -52,6 +52,15 @@ public nonisolated enum SyncProfile: String, CaseIterable, Sendable {
         }
     }
 
+    /// 账号归属文件名。`local` 返回 `nil`：它不连 CloudKit，不写归属。
+    public var accountFileName: String? {
+        switch self {
+        case .local: nil
+        case .developer: "LimeBoard-account-dev.json"
+        case .production: "LimeBoard-account.json"
+        }
+    }
+
     /// 从启动参数里读配置覆盖，形如 `-syncProfile local`。没写或取值不认识时返回 `nil`。
     ///
     /// 这里只负责解析，不判断构建档位：是否允许覆盖由调用方决定，Release 构建不调用。

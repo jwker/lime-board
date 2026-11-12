@@ -1,0 +1,90 @@
+import Foundation
+
+/// 诊断页要显示的一组只读字段。
+///
+/// 只放元数据，不放任何用户内容：看板名、卡片标题、评论都不进这里，也不进日志。
+public nonisolated struct SyncDiagnostics: Equatable, Sendable {
+    public var profile: SyncProfile
+    public var containerIdentifier: String?
+    public var databasePath: String
+    public var databaseSize: Int64
+    public var mediaPath: String
+    public var mediaSize: Int64
+    public var accountStatus: CloudAccountStatus
+    public var recordedAccountID: String?
+    public var accountFileURL: URL?
+
+    /// CloudKit 环境由签名描述文件决定，运行时代码读不到，所以只能说明来源、不能猜值。
+    public var environmentNote: String { "由签名描述文件决定" }
+
+    /// 数据库大小，人类可读。
+    public var databaseSizeText: String { Self.format(databaseSize) }
+    /// 图片目录大小，人类可读。
+    public var mediaSizeText: String { Self.format(mediaSize) }
+
+    static func format(_ bytes: Int64) -> String {
+        let formatter = ByteCountFormatter()
+        formatter.countStyle = .file
+        formatter.allowedUnits = [.useKB, .useMB]
+        return formatter.string(fromByteCount: bytes)
+    }
+}
+
+/// 汇总诊断字段。路径、大小与归属都从磁盘读，账号状态由调用方传入。
+public nonisolated enum SyncDiagnosticsBuilder {
+    public static func make(
+        profile: SyncProfile,
+        accountStatus: CloudAccountStatus,
+        in base: URL,
+        fileManager: FileManager = .default
+    ) -> SyncDiagnostics {
+        let database = ModelContainerFactory.storeURL(for: profile, in: base)
+        let media = ImageStore.root(for: profile, in: base)
+        return SyncDiagnostics(
+            profile: profile,
+            containerIdentifier: profile.containerIdentifier,
+            databasePath: database.path,
+            databaseSize: databaseSize(at: database, fileManager: fileManager),
+            mediaPath: media.path,
+            mediaSize: directorySize(at: media, fileManager: fileManager),
+            accountStatus: accountStatus,
+            recordedAccountID: AccountOwnershipStore.load(for: profile, in: base)?.userRecordID,
+            accountFileURL: AccountOwnershipStore.fileURL(for: profile, in: base)
+        )
+    }
+
+    public static func make(
+        profile: SyncProfile,
+        accountStatus: CloudAccountStatus,
+        fileManager: FileManager = .default
+    ) -> SyncDiagnostics {
+        let base = (try? AppStorage.applicationSupport(fileManager: fileManager))
+            ?? URL(filePath: NSTemporaryDirectory())
+        return make(profile: profile, accountStatus: accountStatus, in: base, fileManager: fileManager)
+    }
+
+    /// 数据库由三个文件组成：主文件与 `-wal`、`-shm`。
+    static func databaseSize(at url: URL, fileManager: FileManager) -> Int64 {
+        ["", "-wal", "-shm"].reduce(0) { total, suffix in
+            let path = url.path + suffix
+            guard let attributes = try? fileManager.attributesOfItem(atPath: path),
+                  let size = attributes[.size] as? NSNumber else { return total }
+            return total + size.int64Value
+        }
+    }
+
+    /// 目录总大小，递归累加。目录不存在时返回 0。
+    static func directorySize(at url: URL, fileManager: FileManager) -> Int64 {
+        guard let enumerator = fileManager.enumerator(
+            at: url,
+            includingPropertiesForKeys: [.fileSizeKey, .isRegularFileKey]
+        ) else { return 0 }
+        var total: Int64 = 0
+        for case let file as URL in enumerator {
+            let values = try? file.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
+            guard values?.isRegularFile == true, let size = values?.fileSize else { continue }
+            total += Int64(size)
+        }
+        return total
+    }
+}

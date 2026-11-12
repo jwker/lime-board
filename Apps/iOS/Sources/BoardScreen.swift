@@ -139,7 +139,7 @@ struct BoardScreen: View {
             case .search:
                 searchSheet
             case .settings:
-                SettingsPlaceholderView()
+                SettingsView()
             case .background:
                 if let board {
                     BackgroundPickerView(
@@ -443,20 +443,27 @@ struct BoardScreen: View {
     }
 }
 
-/// 设置页。一期是占位，等设置项定稿后替换。
-struct SettingsPlaceholderView: View {
+/// 设置页。目前只有SYNC诊断，其余设置项定稿后再加。
+struct SettingsView: View {
+    @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
-            EmptyStateView(title: "设置", message: "一期还没有设置项。")
-                .navigationTitle("设置")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("完成") { dismiss() }
+            Group {
+                if let diagnostics = model.diagnostics {
+                    SyncDiagnosticsView(diagnostics: diagnostics) {
+                        Task { await model.refreshSyncDiagnostics() }
                     }
+                } else {
+                    EmptyStateView(title: "SYNC诊断", message: "正在读取当前配置…")
                 }
+            }
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("完成") { dismiss() }
+                }
+            }
         }
     }
 }

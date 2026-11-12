@@ -17,14 +17,6 @@ struct SyncProfileTests {
         #expect(production == SyncProfile.productionContainerIdentifier)
     }
 
-    @Test("三个配置的数据库文件与图片目录互不相同")
-    func filesAreDistinct() {
-        let databases = Set(SyncProfile.allCases.map(\.databaseFileName))
-        let media = Set(SyncProfile.allCases.map(\.mediaDirectoryName))
-        #expect(databases.count == SyncProfile.allCases.count)
-        #expect(media.count == SyncProfile.allCases.count)
-    }
-
     @Test("生产配置沿用现有文件名，老数据原地保留")
     func productionKeepsExistingNames() {
         #expect(SyncProfile.production.databaseFileName == "LimeBoard.store")

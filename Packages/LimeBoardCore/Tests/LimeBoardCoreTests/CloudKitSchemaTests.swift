@@ -140,6 +140,27 @@ struct CloudKitSchemaTests {
         }
     }
 
+    /// 第六条：数据库文件名、图片目录名与SYNC配置的对应关系正确，三个配置互不相同。
+    ///
+    /// 前五条检查模型本身，这一条检查「哪份数据往哪走」——配置写错时，调试构建会读到
+    /// 正式数据，而这种错误不会让模型校验失败。
+    @Test("SYNC配置与本地文件名一一对应")
+    func syncProfileMatchesLocalFiles() throws {
+        let base = URL(filePath: "/tmp/limeboard-schema-check", directoryHint: .isDirectory)
+        let databases = SyncProfile.allCases.map { ModelContainerFactory.storeURL(for: $0, in: base).lastPathComponent }
+        let media = SyncProfile.allCases.map { ImageStore.root(for: $0, in: base).lastPathComponent }
+        let accounts = SyncProfile.allCases.map(\.accountFileName)
+
+        #expect(Set(databases).count == SyncProfile.allCases.count)
+        #expect(Set(media).count == SyncProfile.allCases.count)
+        for profile in SyncProfile.allCases {
+            #expect(ModelContainerFactory.storeURL(for: profile, in: base).lastPathComponent == profile.databaseFileName)
+            #expect(ImageStore.root(for: profile, in: base).lastPathComponent == profile.mediaDirectoryName)
+        }
+        #expect(accounts[SyncProfile.allCases.firstIndex(of: .local)!] == nil)
+        #expect(Set(accounts.compactMap { $0 }).count == SyncProfile.allCases.count - 1)
+    }
+
     /// CloudKit 不支持唯一约束。`id` 字段只是普通属性，不加 `@Attribute(.unique)`。
     @Test("没有唯一约束")
     func noUniqueConstraints() {

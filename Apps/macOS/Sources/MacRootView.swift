@@ -7,12 +7,14 @@ enum MacBoardSheet: Identifiable {
     case search
     case background
     case archive
+    case syncDiagnostics
 
     var id: String {
         switch self {
         case .search: "search"
         case .background: "background"
         case .archive: "archive"
+        case .syncDiagnostics: "syncDiagnostics"
         }
     }
 }
@@ -30,6 +32,17 @@ struct MacRootView: View {
                 }
         }
         .environment(\.locale, Locale(identifier: "zh_Hans_CN"))
+        .alert(
+            "iCloud 账号已变化",
+            isPresented: Binding(
+                get: { model.accountNotice != nil },
+                set: { if !$0 { model.clearAccountNotice() } }
+            )
+        ) {
+            Button("知道了") { model.clearAccountNotice() }
+        } message: {
+            Text(model.accountNotice ?? "")
+        }
     }
 }
 
@@ -135,6 +148,25 @@ struct MacBoardScreen: View {
                             }
                         )
                         .frame(minWidth: 460, minHeight: 560)
+                    case .syncDiagnostics:
+                        NavigationStack {
+                            Group {
+                                if let diagnostics = model.diagnostics {
+                                    SyncDiagnosticsView(diagnostics: diagnostics) {
+                                        Task { await model.refreshSyncDiagnostics() }
+                                    }
+                                } else {
+                                    ProgressView("正在读取当前配置…")
+                                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                }
+                            }
+                            .toolbar {
+                                ToolbarItem(placement: .cancellationAction) {
+                                    Button("完成") { sheet = nil }
+                                }
+                            }
+                        }
+                        .frame(minWidth: 460, minHeight: 520)
                     case .archive:
                         if let repository = model.repository {
                             ArchiveView(model: ArchiveModel(repository: repository)) { reload() }
@@ -216,6 +248,7 @@ struct MacBoardScreen: View {
                     }
                 }
                 Button("归档…", systemImage: "archivebox") { sheet = .archive }
+                Button("SYNC诊断…", systemImage: "stethoscope") { sheet = .syncDiagnostics }
                 Divider()
                 Button("归档该看板", systemImage: "archivebox") {
                     try? model.repository?.archiveBoard(boardID)
