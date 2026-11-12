@@ -8,7 +8,7 @@ nonisolated final class BoardColumn: Archivable, Sortable {
     var name: String = ""
     var sortKey: String = ""
     @Relationship(deleteRule: .nullify, inverse: \Card.column)
-    var cards: [Card] = []
+    var cards: [Card]? = []
     var createdAt: Date = Date()
     var updatedAt: Date = Date()
     var archivedAt: Date?

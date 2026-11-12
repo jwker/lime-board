@@ -14,11 +14,11 @@ nonisolated final class Card: Archivable, Sortable {
     var dueDate: Date?
     var isCompleted: Bool = false
     @Relationship(deleteRule: .nullify, inverse: \Label.cards)
-    var labels: [Label] = []
+    var labels: [Label]? = []
     @Relationship(deleteRule: .cascade, inverse: \Checklist.card)
-    var checklists: [Checklist] = []
+    var checklists: [Checklist]? = []
     @Relationship(deleteRule: .cascade, inverse: \Comment.card)
-    var comments: [Comment] = []
+    var comments: [Comment]? = []
     var createdAt: Date = Date()
     var updatedAt: Date = Date()
     var archivedAt: Date?
@@ -37,7 +37,7 @@ nonisolated final class Card: Archivable, Sortable {
 
     /// 卡片正面显示的清单进度：所有清单的合计。
     var checklistProgress: (done: Int, total: Int) {
-        let all = checklists.flatMap(\.items)
+        let all = (checklists ?? []).flatMap { $0.items ?? [] }
         return (all.filter(\.isCompleted).count, all.count)
     }
 }

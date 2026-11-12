@@ -177,7 +177,7 @@ public final class SwiftDataBoardRepository: BoardRepository {
                     name: space.name,
                     sortKey: space.sortKey,
                     archivedAt: space.archivedAt,
-                    boardCount: space.boards.filter { $0.archivedAt == nil }.count
+                    boardCount: (space.boards ?? []).filter { $0.archivedAt == nil }.count
                 )
             }
     }
@@ -192,7 +192,7 @@ public final class SwiftDataBoardRepository: BoardRepository {
                     name: space.name,
                     sortKey: space.sortKey,
                     archivedAt: space.archivedAt,
-                    boardCount: space.boards.count
+                    boardCount: (space.boards ?? []).count
                 )
             }
     }
@@ -203,7 +203,7 @@ public final class SwiftDataBoardRepository: BoardRepository {
     public func createBoard(name: String, in spaceID: UUID, background: BoardBackground) throws -> UUID {
         let space = try spaceModel(spaceID)
         let board = Board(name: try validatedName(name), sortKey: "", background: background, createdAt: now)
-        let siblings = space.boards.filter { $0.archivedAt == nil }
+        let siblings = (space.boards ?? []).filter { $0.archivedAt == nil }
         context.insert(board)
         board.space = space
         place(board, at: siblings.count, among: siblings)
@@ -255,7 +255,7 @@ public final class SwiftDataBoardRepository: BoardRepository {
 
     public func boards(in spaceID: UUID) throws -> [BoardSummary] {
         let space = try spaceModel(spaceID)
-        return space.boards
+        return (space.boards ?? [])
             .filter { $0.archivedAt == nil }
             .sorted { $0.sortKey < $1.sortKey }
             .map(summary(of:))
@@ -263,7 +263,7 @@ public final class SwiftDataBoardRepository: BoardRepository {
 
     public func archivedBoards(in spaceID: UUID) throws -> [BoardSummary] {
         let space = try spaceModel(spaceID)
-        return space.boards
+        return (space.boards ?? [])
             .filter { $0.archivedAt != nil }
             .sorted { ($0.archivedAt ?? .distantPast) > ($1.archivedAt ?? .distantPast) }
             .map(summary(of:))
@@ -286,10 +286,10 @@ public final class SwiftDataBoardRepository: BoardRepository {
             isStarred: board.isStarred,
             lastOpenedAt: board.lastOpenedAt,
             archivedAt: board.archivedAt,
-            columnCount: board.columns.filter { $0.archivedAt == nil }.count,
-            cardCount: board.columns
+            columnCount: (board.columns ?? []).filter { $0.archivedAt == nil }.count,
+            cardCount: (board.columns ?? [])
                 .filter { $0.archivedAt == nil }
-                .reduce(0) { $0 + $1.cards.filter { $0.archivedAt == nil }.count }
+                .reduce(0) { $0 + ($1.cards ?? []).filter { $0.archivedAt == nil }.count }
         )
     }
 
@@ -299,7 +299,7 @@ public final class SwiftDataBoardRepository: BoardRepository {
     public func createColumn(name: String, in boardID: UUID) throws -> UUID {
         let board = try boardModel(boardID)
         let column = BoardColumn(name: try validatedName(name), sortKey: "", createdAt: now)
-        let siblings = board.columns.filter { $0.archivedAt == nil }
+        let siblings = (board.columns ?? []).filter { $0.archivedAt == nil }
         context.insert(column)
         column.board = board
         place(column, at: siblings.count, among: siblings)
@@ -330,7 +330,7 @@ public final class SwiftDataBoardRepository: BoardRepository {
 
     public func columns(in boardID: UUID) throws -> [ColumnSummary] {
         let board = try boardModel(boardID)
-        return board.columns
+        return (board.columns ?? [])
             .filter { $0.archivedAt == nil }
             .sorted { $0.sortKey < $1.sortKey }
             .map { column in
@@ -339,7 +339,7 @@ public final class SwiftDataBoardRepository: BoardRepository {
                     boardID: column.board?.id,
                     name: column.name,
                     sortKey: column.sortKey,
-                    cardCount: column.cards.filter { $0.archivedAt == nil }.count,
+                    cardCount: (column.cards ?? []).filter { $0.archivedAt == nil }.count,
                     archivedAt: column.archivedAt
                 )
             }
@@ -347,7 +347,7 @@ public final class SwiftDataBoardRepository: BoardRepository {
 
     public func archivedColumns(in boardID: UUID) throws -> [ColumnSummary] {
         let board = try boardModel(boardID)
-        return board.columns
+        return (board.columns ?? [])
             .filter { $0.archivedAt != nil }
             .sorted { ($0.archivedAt ?? .distantPast) > ($1.archivedAt ?? .distantPast) }
             .map { column in
@@ -356,7 +356,7 @@ public final class SwiftDataBoardRepository: BoardRepository {
                     boardID: column.board?.id,
                     name: column.name,
                     sortKey: column.sortKey,
-                    cardCount: column.cards.filter { $0.archivedAt == nil }.count,
+                    cardCount: (column.cards ?? []).filter { $0.archivedAt == nil }.count,
                     archivedAt: column.archivedAt
                 )
             }
@@ -368,7 +368,7 @@ public final class SwiftDataBoardRepository: BoardRepository {
     public func createCard(title: String, in columnID: UUID) throws -> UUID {
         let column = try columnModel(columnID)
         let card = Card(title: try validatedName(title), sortKey: "", createdAt: now)
-        let siblings = column.cards.filter { $0.archivedAt == nil }
+        let siblings = (column.cards ?? []).filter { $0.archivedAt == nil }
         context.insert(card)
         card.column = column
         place(card, at: siblings.count, among: siblings)
@@ -431,7 +431,7 @@ public final class SwiftDataBoardRepository: BoardRepository {
             destinationIndex: index
         )
 
-        let destinationSiblings = destination.cards.filter { $0.id != cardID && $0.archivedAt == nil }
+        let destinationSiblings = (destination.cards ?? []).filter { $0.id != cardID && $0.archivedAt == nil }
         card.column = destination
         place(card, at: index, among: destinationSiblings)
         card.updatedAt = now
@@ -447,7 +447,7 @@ public final class SwiftDataBoardRepository: BoardRepository {
 
     public func cards(inColumn columnID: UUID) throws -> [CardSummary] {
         let column = try columnModel(columnID)
-        return column.cards
+        return (column.cards ?? [])
             .filter { $0.archivedAt == nil }
             .sorted { $0.sortKey < $1.sortKey }
             .map(summary(of:))
@@ -455,8 +455,8 @@ public final class SwiftDataBoardRepository: BoardRepository {
 
     public func archivedCards(in boardID: UUID) throws -> [CardSummary] {
         let board = try boardModel(boardID)
-        return board.columns
-            .flatMap(\.cards)
+        return (board.columns ?? [])
+            .flatMap { $0.cards ?? [] }
             .filter { $0.archivedAt != nil }
             .sorted { ($0.archivedAt ?? .distantPast) > ($1.archivedAt ?? .distantPast) }
             .map(summary(of:))
@@ -479,19 +479,19 @@ public final class SwiftDataBoardRepository: BoardRepository {
             dueDate: card.dueDate,
             isCompleted: card.isCompleted,
             labels: visibleLabels(of: card).map(summary(of:)),
-            checklists: card.checklists
+            checklists: (card.checklists ?? [])
                 .sorted { $0.sortKey < $1.sortKey }
                 .map { checklist in
                     ChecklistSummary(
                         id: checklist.id,
                         title: checklist.title,
                         sortKey: checklist.sortKey,
-                        items: checklist.items
+                        items: (checklist.items ?? [])
                             .sorted { $0.sortKey < $1.sortKey }
                             .map { ChecklistItemSummary(id: $0.id, text: $0.text, isCompleted: $0.isCompleted, sortKey: $0.sortKey) }
                     )
                 },
-            comments: card.comments
+            comments: (card.comments ?? [])
                 .sorted { $0.createdAt > $1.createdAt }
                 .map {
                     CommentSummary(
@@ -507,7 +507,7 @@ public final class SwiftDataBoardRepository: BoardRepository {
     }
 
     private func visibleLabels(of card: Card) -> [Label] {
-        card.labels
+        (card.labels ?? [])
             .filter { $0.archivedAt == nil }
             .sorted { $0.sortKey < $1.sortKey }
     }
@@ -528,7 +528,7 @@ public final class SwiftDataBoardRepository: BoardRepository {
             labelCount: labels.count,
             checklistDone: progress.done,
             checklistTotal: progress.total,
-            commentCount: card.comments.count,
+            commentCount: (card.comments ?? []).count,
             archivedAt: card.archivedAt
         )
     }
@@ -538,7 +538,7 @@ public final class SwiftDataBoardRepository: BoardRepository {
     @discardableResult
     public func createLabel(in boardID: UUID, colorHex: String, name: String) throws -> UUID {
         let board = try boardModel(boardID)
-        let siblings = board.labels.filter { $0.archivedAt == nil }
+        let siblings = (board.labels ?? []).filter { $0.archivedAt == nil }
         guard siblings.count < RepositoryLimits.labelsPerBoard else {
             throw RepositoryError.limitReached("每块看板最多 \(RepositoryLimits.labelsPerBoard) 个标签")
         }
@@ -566,15 +566,19 @@ public final class SwiftDataBoardRepository: BoardRepository {
     public func toggleLabel(_ labelID: UUID, on cardID: UUID) throws {
         let card = try cardModel(cardID)
         let label = try labelModel(labelID)
-        if let index = card.labels.firstIndex(where: { $0.id == labelID }) {
-            card.labels.remove(at: index)
+        // 关系是可选数组，先取出副本再改，最后整体写回。
+        // 不能用 `card.labels?.append(...)`：可选链在值为 nil 时会静默跳过写入。
+        var labels = card.labels ?? []
+        if let index = labels.firstIndex(where: { $0.id == labelID }) {
+            labels.remove(at: index)
         } else {
             guard label.archivedAt == nil else { throw RepositoryError.notFound("标签") }
             guard visibleLabels(of: card).count < RepositoryLimits.labelsPerCard else {
                 throw RepositoryError.limitReached("每张卡片最多 \(RepositoryLimits.labelsPerCard) 个标签")
             }
-            card.labels.append(label)
+            labels.append(label)
         }
+        card.labels = labels
         card.updatedAt = now
         try save()
     }
@@ -595,7 +599,7 @@ public final class SwiftDataBoardRepository: BoardRepository {
 
     public func labelList(in boardID: UUID) throws -> [LabelSummary] {
         let board = try boardModel(boardID)
-        return board.labels
+        return (board.labels ?? [])
             .filter { $0.archivedAt == nil }
             .sorted { $0.sortKey < $1.sortKey }
             .map(summary(of:))
@@ -603,7 +607,7 @@ public final class SwiftDataBoardRepository: BoardRepository {
 
     public func archivedLabels(in boardID: UUID) throws -> [LabelSummary] {
         let board = try boardModel(boardID)
-        return board.labels
+        return (board.labels ?? [])
             .filter { $0.archivedAt != nil }
             .sorted { ($0.archivedAt ?? .distantPast) > ($1.archivedAt ?? .distantPast) }
             .map(summary(of:))
@@ -624,7 +628,7 @@ public final class SwiftDataBoardRepository: BoardRepository {
     @discardableResult
     public func createChecklist(in cardID: UUID, title: String) throws -> UUID {
         let card = try cardModel(cardID)
-        let siblings = card.checklists.sorted { $0.sortKey < $1.sortKey }
+        let siblings = (card.checklists ?? []).sorted { $0.sortKey < $1.sortKey }
         guard siblings.count < RepositoryLimits.checklistsPerCard else {
             throw RepositoryError.limitReached("每张卡片最多 \(RepositoryLimits.checklistsPerCard) 个清单")
         }
@@ -655,7 +659,7 @@ public final class SwiftDataBoardRepository: BoardRepository {
     @discardableResult
     public func addItem(to checklistID: UUID, text: String) throws -> UUID {
         let checklist = try checklistModel(checklistID)
-        let siblings = checklist.items.sorted { $0.sortKey < $1.sortKey }
+        let siblings = (checklist.items ?? []).sorted { $0.sortKey < $1.sortKey }
         guard siblings.count < RepositoryLimits.itemsPerChecklist else {
             throw RepositoryError.limitReached("每个清单最多 \(RepositoryLimits.itemsPerChecklist) 个条目")
         }
@@ -763,7 +767,7 @@ public final class SwiftDataBoardRepository: BoardRepository {
                     .first
             }
             if let target {
-                let siblings = target.cards.filter { $0.id != card.id }
+                let siblings = (target.cards ?? []).filter { $0.id != card.id }
                 card.column = target
                 place(card, at: siblings.count, among: siblings)
             }
@@ -777,13 +781,13 @@ public final class SwiftDataBoardRepository: BoardRepository {
         let query = term.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return [] }
         let board = try boardModel(boardID)
-        let columns = board.columns
+        let columns = (board.columns ?? [])
             .filter { $0.archivedAt == nil }
             .sorted { $0.sortKey < $1.sortKey }
 
         var hits: [SearchHit] = []
         for column in columns {
-            for card in column.cards.filter({ $0.archivedAt == nil }).sorted(by: { $0.sortKey < $1.sortKey }) {
+            for card in (column.cards ?? []).filter({ $0.archivedAt == nil }).sorted(by: { $0.sortKey < $1.sortKey }) {
                 if let snippet = snippet(in: card.title, matching: query) {
                     hits.append(SearchHit(cardID: card.id, title: card.title, columnName: column.name, snippet: snippet))
                     continue
@@ -792,8 +796,8 @@ public final class SwiftDataBoardRepository: BoardRepository {
                     hits.append(SearchHit(cardID: card.id, title: card.title, columnName: column.name, snippet: snippet))
                     continue
                 }
-                let itemText = card.checklists
-                    .flatMap(\.items)
+                let itemText = (card.checklists ?? [])
+                    .flatMap { $0.items ?? [] }
                     .map(\.text)
                     .first { $0.localizedStandardContains(query) }
                 if let itemText, let snippet = snippet(in: itemText, matching: query) {
@@ -822,17 +826,17 @@ public final class SwiftDataBoardRepository: BoardRepository {
 
     public func exportBoard(_ boardID: UUID, at date: Date) throws -> Data {
         let board = try boardModel(boardID)
-        let labels = board.labels
+        let labels = (board.labels ?? [])
             .sorted { $0.sortKey < $1.sortKey }
             .map { ExportLabel(id: $0.id, name: $0.name, colorHex: $0.colorHex) }
 
-        let columns = board.columns
+        let columns = (board.columns ?? [])
             .filter { $0.archivedAt == nil }
             .sorted { $0.sortKey < $1.sortKey }
             .map { column in
                 ExportColumn(
                     name: column.name,
-                    cards: column.cards
+                    cards: (column.cards ?? [])
                         .filter { $0.archivedAt == nil }
                         .sorted { $0.sortKey < $1.sortKey }
                         .map { card in
@@ -844,17 +848,17 @@ public final class SwiftDataBoardRepository: BoardRepository {
                                 coverImageName: card.coverImageName,
                                 coverAspect: card.coverAspect?.rawValue,
                                 labelIDs: visibleLabels(of: card).map(\.id),
-                                checklists: card.checklists
+                                checklists: (card.checklists ?? [])
                                     .sorted { $0.sortKey < $1.sortKey }
                                     .map { checklist in
                                         ExportChecklist(
                                             title: checklist.title,
-                                            items: checklist.items
+                                            items: (checklist.items ?? [])
                                                 .sorted { $0.sortKey < $1.sortKey }
                                                 .map { ExportItem(text: $0.text, isCompleted: $0.isCompleted) }
                                         )
                                     },
-                                comments: card.comments
+                                comments: (card.comments ?? [])
                                     .sorted { $0.createdAt < $1.createdAt }
                                     .map { ExportComment(body: $0.body, isEdited: $0.isEdited, createdAt: $0.createdAt, updatedAt: $0.updatedAt) }
                             )

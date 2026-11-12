@@ -8,7 +8,7 @@ nonisolated final class Checklist: Sortable {
     var title: String = "清单"
     var sortKey: String = ""
     @Relationship(deleteRule: .cascade, inverse: \ChecklistItem.checklist)
-    var items: [ChecklistItem] = []
+    var items: [ChecklistItem]? = []
     var createdAt: Date = Date()
     var updatedAt: Date = Date()
 

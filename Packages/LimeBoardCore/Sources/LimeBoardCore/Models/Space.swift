@@ -7,7 +7,7 @@ nonisolated final class Space: Archivable, Sortable {
     var name: String = ""
     var sortKey: String = ""
     @Relationship(deleteRule: .nullify, inverse: \Board.space)
-    var boards: [Board] = []
+    var boards: [Board]? = []
     var createdAt: Date = Date()
     var updatedAt: Date = Date()
     var archivedAt: Date?

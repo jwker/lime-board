@@ -15,9 +15,9 @@ nonisolated final class Board: Archivable, Sortable {
     var isStarred: Bool = false
     var lastOpenedAt: Date?
     @Relationship(deleteRule: .nullify, inverse: \BoardColumn.board)
-    var columns: [BoardColumn] = []
+    var columns: [BoardColumn]? = []
     @Relationship(deleteRule: .nullify, inverse: \Label.board)
-    var labels: [Label] = []
+    var labels: [Label]? = []
     var createdAt: Date = Date()
     var updatedAt: Date = Date()
     var archivedAt: Date?

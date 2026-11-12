@@ -9,7 +9,7 @@ nonisolated final class Label: Archivable, Sortable {
     var colorHex: String = "#3E8E68"
     var sortKey: String = ""
     /// 反向关系在 `Card.labels` 上声明。
-    var cards: [Card] = []
+    var cards: [Card]? = []
     var createdAt: Date = Date()
     var updatedAt: Date = Date()
     var archivedAt: Date?
