@@ -40,7 +40,7 @@ public nonisolated struct SortKey: Comparable, Hashable, Sendable {
     public static let headSpace: Int = (0..<headWidth).reduce(1) { result, _ in result * base }
 
     /// 头起始值对应的数值，恰好是头空间的中点。
-    static let headOriginValue: Int = headSpace / 2
+    static let headOriginValue: Int = decodeHead(headOrigin)
 
     /// 键的原始字符串，模型里存的就是它。
     public let raw: String
@@ -55,26 +55,32 @@ public nonisolated struct SortKey: Comparable, Hashable, Sendable {
 
     // MARK: - 解析
 
+    /// 是否带头。老格式的键没有头，一律排在新键之前。
+    var hasHead: Bool {
+        let bytes = raw.utf8
+        guard bytes.count > Self.headWidth + 1 else { return false }
+        return bytes[bytes.index(bytes.startIndex, offsetBy: Self.headWidth)] == Self.separatorByte
+    }
+
     /// 头。老格式的键没有头，返回 `nil`。
     public var head: String? {
-        let bytes = Array(raw.utf8)
-        guard bytes.count > Self.headWidth + 1, bytes[Self.headWidth] == Self.separatorByte else { return nil }
+        guard hasHead else { return nil }
         return String(raw.prefix(Self.headWidth))
     }
 
     /// 尾。新格式取分隔符之后的部分；老格式整串就是尾。
     public var tail: String {
-        guard head != nil else { return raw }
+        guard hasHead else { return raw }
         return String(raw.dropFirst(Self.headWidth + 1))
     }
 
     /// 是否是老格式的键。老键没有头，一律排在新键之前。
-    public var isLegacy: Bool { head == nil }
+    public var isLegacy: Bool { !hasHead }
 
     /// 头的数值。老格式的键没有头，返回 `nil`。
     var headValue: Int? {
-        guard let head else { return nil }
-        return Self.decodeHead(head)
+        guard hasHead else { return nil }
+        return Self.decodeHead(String(raw.prefix(Self.headWidth)))
     }
 
     // MARK: - 比较
@@ -82,17 +88,27 @@ public nonisolated struct SortKey: Comparable, Hashable, Sendable {
     /// 比较规则：先比头，头相同再比尾。
     ///
     /// 老格式的键一律排在新格式之前；老格式之间按尾的字典序比，与改造前的行为一致。
+    ///
+    /// 比较走 UTF-8 视图，不复制字符：排序是仓储里最频繁的操作。
     public static func < (lhs: SortKey, rhs: SortKey) -> Bool {
-        switch (lhs.head, rhs.head) {
-        case (nil, nil):
-            return lhs.tail < rhs.tail
-        case (nil, .some):
+        switch (lhs.hasHead, rhs.hasHead) {
+        case (false, false):
+            return lhs.raw < rhs.raw
+        case (false, true):
             return true
-        case (.some, nil):
+        case (true, false):
             return false
-        case (.some(let lhsHead), .some(let rhsHead)):
-            if lhsHead != rhsHead { return lhsHead < rhsHead }
-            return lhs.tail < rhs.tail
+        case (true, true):
+            let lhsBytes = lhs.raw.utf8
+            let rhsBytes = rhs.raw.utf8
+            let lhsHead = lhsBytes.prefix(Self.headWidth)
+            let rhsHead = rhsBytes.prefix(Self.headWidth)
+            if !lhsHead.elementsEqual(rhsHead) {
+                return lhsHead.lexicographicallyPrecedes(rhsHead)
+            }
+            let lhsTail = lhsBytes.dropFirst(Self.headWidth + 1)
+            let rhsTail = rhsBytes.dropFirst(Self.headWidth + 1)
+            return lhsTail.lexicographicallyPrecedes(rhsTail)
         }
     }
 
@@ -131,7 +147,7 @@ public nonisolated struct SortKey: Comparable, Hashable, Sendable {
                 return SortKey(head: head, tail: tailOrigin)
             }
             // 上界是老键：新格式的键一律排在新键之后，只能留在老格式里。
-            guard let tail = legacyBefore(upper.tail) else { return nil }
+            guard let tail = tailBefore(upper.tail) else { return nil }
             return SortKey(raw: tail)
 
         case (.some(let lower), nil):
@@ -145,7 +161,7 @@ public nonisolated struct SortKey: Comparable, Hashable, Sendable {
         case (.some(let lower), .some(let upper)):
             switch (lower.headValue, upper.headValue) {
             case (nil, nil):
-                guard let tail = legacyBetween(lower.tail, upper.tail) else { return nil }
+                guard let tail = tailBetween(lower.tail, upper.tail) else { return nil }
                 return SortKey(raw: tail)
 
             case (nil, .some(let upperHead)):
@@ -159,7 +175,7 @@ public nonisolated struct SortKey: Comparable, Hashable, Sendable {
             case (.some(let lowerHead), .some(let upperHead)):
                 if lowerHead == upperHead {
                     // 同一个头槽里，尾取两个尾之间的值。
-                    guard let tail = legacyBetween(lower.tail, upper.tail) else { return nil }
+                    guard let tail = tailBetween(lower.tail, upper.tail) else { return nil }
                     return SortKey(head: lowerHead, tail: tail)
                 }
                 guard lowerHead < upperHead else { return nil }
@@ -168,7 +184,7 @@ public nonisolated struct SortKey: Comparable, Hashable, Sendable {
                     return SortKey(head: lowerHead + 1, tail: tailOrigin)
                 }
                 // 头相邻：同槽细分，尾取下界的后继。
-                return SortKey(head: lowerHead, tail: legacySuccessor(lower.tail))
+                return SortKey(head: lowerHead, tail: tailSuccessor(lower.tail))
             }
         }
     }
@@ -221,12 +237,12 @@ public nonisolated struct SortKey: Comparable, Hashable, Sendable {
     // MARK: - 尾的算术
 
     /// 尾的后继：在尾尾接一个中位数字。
-    static func legacySuccessor(_ tail: String) -> String {
+    static func tailSuccessor(_ tail: String) -> String {
         tail + String(digits[base / 2])
     }
 
     /// 严格小于 `upper` 的尾。`nil` 表示已经到头。
-    static func legacyBefore(_ upper: String) -> String? {
+    static func tailBefore(_ upper: String) -> String? {
         let indexes = digitIndexes(of: upper)
         guard let position = indexes.firstIndex(where: { $0 > 0 }) else { return nil }
         let prefix = String(upper.prefix(position))
@@ -237,7 +253,7 @@ public nonisolated struct SortKey: Comparable, Hashable, Sendable {
     }
 
     /// 严格落在 `lower` 与 `upper` 之间的尾。`nil` 表示两者之间没有空间。
-    static func legacyBetween(_ lower: String, _ upper: String) -> String? {
+    static func tailBetween(_ lower: String, _ upper: String) -> String? {
         let low = digitIndexes(of: lower)
         let up = digitIndexes(of: upper)
         var index = 0

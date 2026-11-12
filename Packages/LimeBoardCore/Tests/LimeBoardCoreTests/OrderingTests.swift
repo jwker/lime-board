@@ -113,16 +113,13 @@ struct OrderingTests {
         let repository = SwiftDataBoardRepository(container: container)
         #expect(try DemoSeeder.seed(into: repository))
 
-        let boards = try repository.boards(in: spaceID(of: repository))
+        let space = try #require(try repository.spaceList().first)
+        let boards = try repository.boards(in: space.id)
         #expect(boards.count == 1)
         let columns = try repository.columns(in: boards[0].id)
         #expect(columns.map(\.name) == ["要做", "进行中", "完成"])
         let cards = try repository.cards(inColumn: columns[1].id)
         #expect(cards.map(\.title) == ["整理卡片详情页的字段", "看板背景的模糊底图"])
-    }
-
-    private func spaceID(of repository: SwiftDataBoardRepository) throws -> UUID {
-        try #require(try repository.spaceList().first?.id)
     }
 
     // MARK: - 规模边界
