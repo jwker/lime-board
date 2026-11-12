@@ -45,6 +45,13 @@ targets:
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+      configs:
+        Debug:
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG SYNC_PROFILE_DEVELOPER
+          CODE_SIGN_ENTITLEMENTS: Apps/iOS/LimeBoard-dev.entitlements
+        Release:
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: SYNC_PROFILE_PRODUCTION
+          CODE_SIGN_ENTITLEMENTS: Apps/iOS/LimeBoard.entitlements
 
   LimeBoardUITests:
     type: bundle.ui-testing
@@ -68,11 +75,6 @@ targets:
     dependencies:
       - package: LimeBoardCore
       - package: LimeBoardSharedUI
-    entitlements:
-      path: Apps/macOS/LimeBoardMac.entitlements
-      properties:
-        com.apple.security.app-sandbox: true
-        com.apple.security.files.user-selected.read-only: true
     settings:
       base:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
@@ -81,9 +83,13 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         ENABLE_HARDENED_RUNTIME: YES
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
-        # macOS 本地运行用 ad-hoc 签名，不需要开发者账号。
-        CODE_SIGN_STYLE: Manual
-        CODE_SIGN_IDENTITY: "-" 
+      configs:
+        Debug:
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG SYNC_PROFILE_DEVELOPER
+          CODE_SIGN_ENTITLEMENTS: Apps/macOS/LimeBoardMac-dev.entitlements
+        Release:
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: SYNC_PROFILE_PRODUCTION
+          CODE_SIGN_ENTITLEMENTS: Apps/macOS/LimeBoardMac.entitlements
 
 schemes:
   LimeBoard:

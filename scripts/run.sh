@@ -60,7 +60,7 @@ pick_device() {
 
 cmd_mac() {
   xcodebuild -project "$PROJECT" -scheme LimeBoardMac -configuration Debug \
-    -destination "platform=macOS" -derivedDataPath "$DERIVED" -quiet build
+    -destination "platform=macOS" -derivedDataPath "$DERIVED" -allowProvisioningUpdates -quiet build
   osascript -e 'tell application "LimeBoard" to quit' >/dev/null 2>&1 || true
   sleep 0.3
   open "$DERIVED/Build/Products/Debug/LimeBoard.app" --args "$@"
@@ -138,7 +138,7 @@ cmd_test() {
 
 cmd_build() {
   xcodebuild -project "$PROJECT" -scheme LimeBoardMac -configuration Debug \
-    -destination "platform=macOS" -derivedDataPath "$DERIVED" -quiet build
+    -destination "platform=macOS" -derivedDataPath "$DERIVED" -allowProvisioningUpdates -quiet build
   local udid; udid=$(python3 scripts/pick_sim.py | head -1)
   xcodebuild -project "$PROJECT" -scheme LimeBoard -destination "id=$udid" \
     -derivedDataPath "$DERIVED" -quiet build
