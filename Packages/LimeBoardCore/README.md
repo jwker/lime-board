@@ -1,13 +1,13 @@
 # LimeBoardCore
 
-看板应用的业务核心：八个 SwiftData 实体、分数索引、仓储、图片存储与导出。不依赖任何界面框架，iOS 与 macOS 共用。
+看板应用的业务核心：八个 SwiftData 实体、排序键、仓储、图片存储与导出。不依赖任何界面框架，iOS 与 macOS 共用。
 
 ## 目录
 
 ```
 Sources/LimeBoardCore/
 ├── Models/        实体定义、数据结构与上限常量
-├── Ordering/      分数索引
+├── Ordering/      排序键
 ├── Persistence/   模型容器、仓储协议与 SwiftData 实现
 ├── Media/         图片降采样、模糊与文件存储
 ├── Export/        JSON 导出结构
