@@ -40,6 +40,8 @@ scripts/run.sh build                                # 只构建两端
 
 调界面建议用 macOS 版：没有模拟器开销，构建产物在 `build/DerivedData`（已被 git 忽略）。模拟器命令会自己挑一台运行时装好的设备，Xcode 里同名的无效条目会被跳过。
 
+`scripts/check-sync.sh` 是SYNC配置的只读检查：列出 entitlements 文件与其中列出的 CloudKit 容器、每个构建配置用的是哪份 entitlements，以及已构建产物的 entitlements 与内嵌描述文件。它不构建、不改文件，接 CloudKit 时用它确认「Debug 与 Release 切到了不同容器」。
+
 真机运行需要在 `configs/Signing.xcconfig` 填好 `DEVELOPMENT_TEAM`，首次运行会要求设备解锁并信任这台电脑。
 
 iPad 没有模拟器之外的替代品：iPadOS 界面只能跑在 iPad 或 iPad 模拟器上。想快速看 iPad 布局，两种办法：
