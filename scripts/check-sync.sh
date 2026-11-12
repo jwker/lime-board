@@ -57,13 +57,21 @@ for app in "${apps[@]}"; do
   any=1
   echo "   $app"
   if codesign -d --entitlements - --xml "$app" 2>/dev/null | plutil -convert xml1 -o - - >/tmp/lb-ent.plist 2>/dev/null; then
-    for key in com.apple.developer.icloud-services aps-environment com.apple.developer.aps-environment; do
-      value=$(/usr/libexec/PlistBuddy -c "Print :$key" /tmp/lb-ent.plist 2>/dev/null)
-      [ -n "$value" ] && echo "     $key = $value"
-    done
+    services=$(/usr/libexec/PlistBuddy -c "Print :com.apple.developer.icloud-services" /tmp/lb-ent.plist 2>/dev/null \
+      | tr -d '\n' | tr -s ' ')
+    [ -n "$services" ] && echo "     icloud-services: $services"
     print_array /tmp/lb-ent.plist
   else
     echo "     （读不到 entitlements）"
+  fi
+  # 模拟器构建把 entitlements 注入二进制，签名里是空的；真正生效的是这个中间产物。
+  simulated=""
+  case "$app" in
+    *iphonesimulator*) simulated=$(find "$DERIVED/Build/Intermediates.noindex" -name "*-Simulated.xcent" -path "*Debug-iphonesimulator*" -print -quit 2>/dev/null) ;;
+  esac
+  if [ -n "$simulated" ] && [ -s "$simulated" ]; then
+    echo "     模拟器构建的生效 entitlements："
+    print_array "$simulated"
   fi
   profile="$app/embedded.mobileprovision"
   if [ -f "$profile" ]; then

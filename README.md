@@ -71,9 +71,10 @@ xcodebuild -project LimeBoard.xcodeproj -scheme LimeBoardMac -destination "platf
 
 签名设置放在 `configs/Signing.xcconfig`，工程从这里读，所以改签名不要动 Xcode 的 Signing & Capabilities 面板——下次 `xcodegen generate` 会把它覆盖掉。
 
-- **模拟器与 macOS**：开箱可用，不需要开发者账号。macOS 目标固定用本地 ad-hoc 签名。
-- **真机（iPhone / iPad）**：iOS 真机安装需要描述文件。Xcode → Settings → Accounts 添加自己的 Apple ID（免费账号即可），复制该账号的 Team ID，填进 `configs/Signing.xcconfig` 的 `DEVELOPMENT_TEAM`，保持 `CODE_SIGN_STYLE = Automatic`，Xcode 会自动生成描述文件。
-- 免费账号的限制：签名 7 天过期需要重新安装，不能用 iCloud / 推送 / App Groups 这些能力。要接 iCloud SYNC时必须换成付费账号（见技术方案 16.3）。
+- **两端都接 iCloud**：两个目标都要带 iCloud 容器的描述文件，因此都需要付费账号的 Team。`scripts/run.sh` 里的 macOS 构建带 `-allowProvisioningUpdates`，让 `xcodebuild` 自己去门户生成描述文件；第一次跑需要网络，并且 Xcode 里已登录该账号。
+- **模拟器**：不需要描述文件，开箱可用；但模拟器只连 CloudKit 的开发环境。
+- **真机（iPhone / iPad）**：iOS 真机安装同样需要描述文件。Xcode → Settings → Accounts 添加自己的 Apple ID，复制该账号的 Team ID，填进 `configs/Signing.xcconfig` 的 `DEVELOPMENT_TEAM`，保持 `CODE_SIGN_STYLE = Automatic`。
+- 免费的个人账号不提供 iCloud capability，因此免费账号只能跑不启用SYNC的改动（见技术方案 6.2）。
 - 当前的 bundle id 是 `com.jiangweiku.limeboard`、`.uitests` 与 `.mac`。如果真机安装报 bundle id 被占用（`The app identifier ... is not available`），把它改成自己域名下的唯一标识再重新 `xcodegen generate`。
 - 签名用自动签名（`CODE_SIGN_STYLE = Automatic`），Team 写在 `configs/Signing.xcconfig`。手动签名在没有写死描述文件时会报 `requires a provisioning profile`，所以不要切回 Manual。
 
