@@ -84,11 +84,49 @@ struct SortKeyTests {
 
     @Test("两个键之间没有空间时返回 nil，由调用方重排")
     func noSpaceReturnsNil() throws {
-        // 同一个头槽里，尾已经挤到没有中间位置。
-        let lower = SortKey(raw: "00000000-0")
-        let upper = SortKey(raw: "00000000-00")
-        #expect(SortKey.between(lower, upper) == nil)
-        #expect(SortKey.between(SortKey(raw: "00000000-0"), SortKey(raw: "00000000-0")) == nil)
+        let first = try #require(SortKey.between(nil, nil))
+        let second = try #require(SortKey.between(first, nil))
+        // 上下界颠倒，或上下界是同一个键。
+        #expect(SortKey.between(second, first) == nil)
+        #expect(SortKey.between(first, first) == nil)
+    }
+
+    @Test("同一个头槽里的空间用尽时返回 nil")
+    func slotSpaceRunsOut() throws {
+        let first = try #require(SortKey.between(nil, nil))
+        let second = try #require(SortKey.between(first, nil))
+        // 同一个头槽里的两个键，尾有前缀关系。
+        var upper = try #require(SortKey.between(first, second))
+        #expect(upper.head == first.head)
+
+        // 下界固定、上界不断下移，槽里的空间会被一点点吃掉。
+        var inserted = 0
+        while let next = SortKey.between(first, upper) {
+            upper = next
+            inserted += 1
+            if inserted > 100 { break }
+        }
+        #expect(inserted > 0)
+        // 空间用尽之后返回 nil，调用方据此重排整组键。
+        #expect(SortKey.between(first, upper) == nil)
+    }
+
+    @Test("同槽拥挤时键长增长在可接受范围内")
+    func crowdingKeepsKeysShort() throws {
+        var keys = [try #require(SortKey.between(nil, nil))]
+        var generator = SystemRandomNumberGenerator()
+        for _ in 0..<5000 {
+            let at = Int.random(in: 0...keys.count, using: &generator)
+            let lower = at > 0 ? keys[at - 1] : nil
+            let upper = at < keys.count ? keys[at] : nil
+            guard let key = SortKey.between(lower, upper) else { continue }
+            keys.insert(key, at: at)
+        }
+        #expect(keys == keys.sorted())
+        #expect(Set(keys).count == keys.count)
+        // 大量键挤进同一个头槽时尾会变长，但仍远小于旧格式的平方级增长。
+        let longest = keys.map(\.raw.count).max() ?? 0
+        #expect(longest <= 40)
     }
 
     @Test("同一对相邻键之间反复嵌套插入都成功")
@@ -122,6 +160,26 @@ struct SortKeyTests {
         #expect(sameSlot < adjacent)
     }
 
+    @Test("尾是前缀关系时也能插入")
+    func tailPrefixCase() throws {
+        let first = try #require(SortKey.between(nil, nil))
+        let second = try #require(SortKey.between(first, nil))
+        // 同一个头槽里，尾与上界的尾是前缀关系。
+        let sameSlot = try #require(SortKey.between(first, second))
+        #expect(sameSlot.head == first.head)
+
+        let middle = try #require(SortKey.between(first, sameSlot))
+        #expect(first < middle)
+        #expect(middle < sameSlot)
+    }
+
+    @Test("上下界颠倒时返回 nil")
+    func reversedBounds() throws {
+        let first = try #require(SortKey.between(nil, nil))
+        let second = try #require(SortKey.between(first, nil))
+        #expect(SortKey.between(second, first) == nil)
+    }
+
     @Test("中间有空槽时头落在两个头之间")
     func middleSlot() throws {
         let lower = try #require(SortKey.between(nil, nil))
@@ -135,9 +193,9 @@ struct SortKeyTests {
     // MARK: - 比较规则
 
     @Test("比较器按排序键再按标识升序")
-    func comparatorUsesKeyThenID() {
-        let lowKey = SortKey(raw: "00000000-0")
-        let highKey = SortKey(raw: "00000001-0")
+    func comparatorUsesKeyThenID() throws {
+        let lowKey = try #require(SortKey.between(nil, nil))
+        let highKey = try #require(SortKey.between(lowKey, nil))
         let small = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
         let large = UUID(uuidString: "00000000-0000-0000-0000-000000000002")!
 
