@@ -237,6 +237,10 @@ public nonisolated struct SortKey: Comparable, Hashable, Sendable {
     // MARK: - 尾的算术
 
     /// 尾的后继：在尾尾接一个中位数字。
+    ///
+    /// 它严格大于给定的尾，但不一定是其中最小的一个——这一点不影响正确性：
+    /// 用在「头相邻」的情形里时，下界是该头槽里尾最大的那个，
+    /// 因此任何大于它的尾都大于槽内所有其他尾。
     static func tailSuccessor(_ tail: String) -> String {
         tail + String(digits[base / 2])
     }
