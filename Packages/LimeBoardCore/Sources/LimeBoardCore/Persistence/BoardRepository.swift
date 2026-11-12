@@ -47,7 +47,6 @@ public nonisolated struct CardMove: Hashable, Sendable {
     public var cardID: UUID
     public var sourceColumnID: UUID?
     public var sourceIndex: Int
-    public var sourceSortKey: String
     public var destinationColumnID: UUID?
     public var destinationIndex: Int
 }
@@ -57,7 +56,6 @@ public nonisolated struct CardMove: Hashable, Sendable {
 public nonisolated struct SpaceSummary: Identifiable, Hashable, Sendable {
     public var id: UUID
     public var name: String
-    public var sortKey: String
     public var archivedAt: Date?
     public var boardCount: Int
 }
@@ -66,7 +64,6 @@ public nonisolated struct BoardSummary: Identifiable, Hashable, Sendable {
     public var id: UUID
     public var spaceID: UUID?
     public var name: String
-    public var sortKey: String
     public var background: BoardBackground
     public var isStarred: Bool
     public var lastOpenedAt: Date?
@@ -79,7 +76,6 @@ public nonisolated struct ColumnSummary: Identifiable, Hashable, Sendable {
     public var id: UUID
     public var boardID: UUID?
     public var name: String
-    public var sortKey: String
     public var cardCount: Int
     public var archivedAt: Date?
 }
@@ -88,7 +84,6 @@ public nonisolated struct LabelSummary: Identifiable, Hashable, Sendable {
     public var id: UUID
     public var name: String
     public var colorHex: String
-    public var sortKey: String
     public var archivedAt: Date?
 }
 
@@ -97,7 +92,6 @@ public nonisolated struct CardSummary: Identifiable, Hashable, Sendable {
     public var id: UUID
     public var columnID: UUID?
     public var title: String
-    public var sortKey: String
     public var coverImageName: String?
     public var coverAspect: CoverAspect?
     public var dueDate: Date?
@@ -115,13 +109,11 @@ public nonisolated struct ChecklistItemSummary: Identifiable, Hashable, Sendable
     public var id: UUID
     public var text: String
     public var isCompleted: Bool
-    public var sortKey: String
 }
 
 public nonisolated struct ChecklistSummary: Identifiable, Hashable, Sendable {
     public var id: UUID
     public var title: String
-    public var sortKey: String
     public var items: [ChecklistItemSummary]
 
     public var done: Int { items.filter(\.isCompleted).count }
@@ -143,7 +135,6 @@ public nonisolated struct CardDetail: Identifiable, Hashable, Sendable {
     public var boardName: String
     public var title: String
     public var notes: String
-    public var sortKey: String
     public var coverImageName: String?
     public var coverAspect: CoverAspect?
     public var dueDate: Date?

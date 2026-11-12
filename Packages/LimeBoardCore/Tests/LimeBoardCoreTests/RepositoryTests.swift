@@ -136,11 +136,8 @@ struct CardTests {
             ids.removeAll { $0 == moving }
             ids.insert(moving, at: min(target, ids.count))
         }
-        let expected = ids.enumerated().map { "\($0.offset)" }
-        #expect(try fixture.titles(in: fixture.todoID).count == 3)
-        #expect(expected.count == 3)
-        let keys = try repository.cards(inColumn: fixture.todoID).map(\.sortKey)
-        #expect(keys == keys.sorted())
+        let expected = ids
+        #expect(try repository.cards(inColumn: fixture.todoID).map(\.id) == expected)
     }
 
     @Test("到期日、完成状态与封面")

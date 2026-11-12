@@ -176,7 +176,6 @@ public final class SwiftDataBoardRepository: BoardRepository {
                 SpaceSummary(
                     id: space.id,
                     name: space.name,
-                    sortKey: space.sortKey,
                     archivedAt: space.archivedAt,
                     boardCount: (space.boards ?? []).filter { $0.archivedAt == nil }.count
                 )
@@ -191,7 +190,6 @@ public final class SwiftDataBoardRepository: BoardRepository {
                 SpaceSummary(
                     id: space.id,
                     name: space.name,
-                    sortKey: space.sortKey,
                     archivedAt: space.archivedAt,
                     boardCount: (space.boards ?? []).count
                 )
@@ -282,7 +280,6 @@ public final class SwiftDataBoardRepository: BoardRepository {
             id: board.id,
             spaceID: board.space?.id,
             name: board.name,
-            sortKey: board.sortKey,
             background: board.background,
             isStarred: board.isStarred,
             lastOpenedAt: board.lastOpenedAt,
@@ -339,7 +336,6 @@ public final class SwiftDataBoardRepository: BoardRepository {
                     id: column.id,
                     boardID: column.board?.id,
                     name: column.name,
-                    sortKey: column.sortKey,
                     cardCount: (column.cards ?? []).filter { $0.archivedAt == nil }.count,
                     archivedAt: column.archivedAt
                 )
@@ -356,7 +352,6 @@ public final class SwiftDataBoardRepository: BoardRepository {
                     id: column.id,
                     boardID: column.board?.id,
                     name: column.name,
-                    sortKey: column.sortKey,
                     cardCount: (column.cards ?? []).filter { $0.archivedAt == nil }.count,
                     archivedAt: column.archivedAt
                 )
@@ -427,7 +422,6 @@ public final class SwiftDataBoardRepository: BoardRepository {
             cardID: cardID,
             sourceColumnID: card.column?.id,
             sourceIndex: sourceIndex,
-            sourceSortKey: card.sortKey,
             destinationColumnID: columnID,
             destinationIndex: index
         )
@@ -474,7 +468,6 @@ public final class SwiftDataBoardRepository: BoardRepository {
             boardName: card.column?.board?.name ?? "",
             title: card.title,
             notes: card.notes,
-            sortKey: card.sortKey,
             coverImageName: card.coverImageName,
             coverAspect: card.coverAspect,
             dueDate: card.dueDate,
@@ -486,10 +479,9 @@ public final class SwiftDataBoardRepository: BoardRepository {
                     ChecklistSummary(
                         id: checklist.id,
                         title: checklist.title,
-                        sortKey: checklist.sortKey,
                         items: (checklist.items ?? [])
                             .sorted { $0.sortIdentity < $1.sortIdentity }
-                            .map { ChecklistItemSummary(id: $0.id, text: $0.text, isCompleted: $0.isCompleted, sortKey: $0.sortKey) }
+                            .map { ChecklistItemSummary(id: $0.id, text: $0.text, isCompleted: $0.isCompleted) }
                     )
                 },
             comments: (card.comments ?? [])
@@ -520,7 +512,6 @@ public final class SwiftDataBoardRepository: BoardRepository {
             id: card.id,
             columnID: card.column?.id,
             title: card.title,
-            sortKey: card.sortKey,
             coverImageName: card.coverImageName,
             coverAspect: card.coverAspect,
             dueDate: card.dueDate,
@@ -619,7 +610,6 @@ public final class SwiftDataBoardRepository: BoardRepository {
             id: label.id,
             name: label.name,
             colorHex: label.colorHex,
-            sortKey: label.sortKey,
             archivedAt: label.archivedAt
         )
     }
