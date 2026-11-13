@@ -149,3 +149,29 @@ struct SyncOwnershipTests {
         #expect(decoded.schemaVersion == 1)
     }
 }
+
+@Suite("账号切换前的备份")
+struct SyncBackupExportTests {
+    @Test("把所有看板收集成一份备份文档")
+    @MainActor
+    func collectsAllBoards() throws {
+        let repository = SwiftDataBoardRepository(container: try ModelContainerFactory.inMemory())
+        let spaceID = try repository.createSpace(name: "工作")
+        let boardID = try repository.createBoard(name: "产品看板", in: spaceID, background: .solid("#123456"))
+        let columnID = try repository.createColumn(name: "要做", in: boardID)
+        _ = try repository.createCard(title: "第一张", in: columnID)
+
+        let documents = try SyncBackup.exportAllBoards(from: repository)
+
+        #expect(documents.count == 1)
+        #expect(documents.first?.board.name == "产品看板")
+        #expect(documents.first?.board.columns.first?.cards.map(\.title) == ["第一张"])
+    }
+
+    @Test("没有看板时返回空数组")
+    @MainActor
+    func emptyRepository() throws {
+        let repository = SwiftDataBoardRepository(container: try ModelContainerFactory.inMemory())
+        #expect(try SyncBackup.exportAllBoards(from: repository).isEmpty)
+    }
+}

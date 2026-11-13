@@ -9,11 +9,14 @@ import Observation
 @Observable
 final class MacAppModel {
     enum State {
+        case loading
         case ready(SwiftDataBoardRepository)
         case failed(String)
     }
 
-    private(set) var state: State
+    private(set) var state: State = .loading
+    /// 每次准备完成加一，界面靠它重读数据。
+    private(set) var dataGeneration = 0
     let profile: SyncProfile
     /// 以 `.none` 打开同一个数据库，不连 CloudKit。降级阶梯的验证入口，仅 Debug 可由启动参数打开。
     let syncDisabled: Bool
@@ -36,16 +39,67 @@ final class MacAppModel {
         let store = (try? ImageStore.root(for: profile)).map(ImageStore.init(root:))
         imageStore = store
         images = MediaImages(store: store)
-        do {
-            let args = ProcessInfo.processInfo.arguments
-            if args.contains("-resetStore") {
-                try? ModelContainerFactory.eraseStore(for: profile)
+        Task { await prepare() }
+    }
+
+    var repository: SwiftDataBoardRepository? {
+        if case .ready(let repository) = state { return repository }
+        return nil
+    }
+
+    var isLoading: Bool {
+        if case .loading = state { return true }
+        return false
+    }
+
+    // MARK: - 启动
+
+    /// 先查账号归属，再决定用哪份数据开场。
+    ///
+    /// 顺序是有意的：账号变过时必须先用 `.none` 打开旧库导出备份，成功之后才清空，
+    /// 最后才带 CloudKit 打开。反过来的话，新账号的导入会和旧数据混在同一份库里。
+    private func prepare() async {
+        let args = ProcessInfo.processInfo.arguments
+        if args.contains("-resetStore") {
+            try? ModelContainerFactory.eraseStore(for: profile)
+        }
+
+        var disableSync = syncDisabled
+        var status: CloudAccountStatus = profile.containerIdentifier == nil ? .notConfigured : .undetermined
+        if syncDisabled { status = .disabled }
+        var notice: String?
+
+        if let identifier = profile.containerIdentifier, !syncDisabled {
+            let accountStatus = await CloudAccount.status(containerIdentifier: identifier)
+            status = accountStatus
+            syncLog.notice("账号状态 \(accountStatus.displayText, privacy: .public)")
+            if accountStatus == .available,
+               let current = await CloudAccount.currentUserRecordID(containerIdentifier: identifier) {
+                let stored = AccountOwnershipStore.load(for: profile)
+                if let stored, stored.userRecordID != current {
+                    if let backup = exportBackupBeforeSwitch() {
+                        syncLog.error("账号已变化，已备份 \(backup.lastPathComponent, privacy: .public) 后清空本机库")
+                        try? ModelContainerFactory.eraseStore(for: profile)
+                        try? AccountOwnershipStore.save(AccountOwnership(userRecordID: current), for: profile)
+                        notice = "本机数据属于上一个 iCloud 账号。已导出备份 \(backup.lastPathComponent)，本机已切换为当前账号的数据。"
+                    } else {
+                        syncLog.error("账号已变化但备份失败，停用SYNC")
+                        disableSync = true
+                        status = .disabled
+                        notice = "本机数据属于上一个 iCloud 账号，且备份失败。已停用SYNC，避免把旧数据写进当前账号。"
+                    }
+                } else if stored == nil {
+                    try? AccountOwnershipStore.save(AccountOwnership(userRecordID: current), for: profile)
+                }
             }
-            let repository = try ModelContainerFactory.makeRepository(for: profile, disableSync: syncDisabled)
+        }
+
+        do {
+            let repository = try ModelContainerFactory.makeRepository(for: profile, disableSync: disableSync)
             if args.contains("-seedDemo") {
                 try? DemoSeeder.seed(
                     into: repository,
-                    imageStore: args.contains("-seedImages") ? store : nil,
+                    imageStore: args.contains("-seedImages") ? imageStore : nil,
                     archiveOneCard: args.contains("-seedArchived")
                 )
             }
@@ -54,17 +108,22 @@ final class MacAppModel {
             syncLog.error("打开数据库失败 \(error.localizedDescription, privacy: .public)")
             state = .failed(error.localizedDescription)
         }
+
+        diagnostics = SyncDiagnosticsBuilder.make(profile: profile, accountStatus: status)
+        accountNotice = notice
         reload()
-        Task { await refreshSyncDiagnostics() }
-        if ProcessInfo.processInfo.arguments.contains("-openFirstBoard"),
+        dataGeneration += 1
+        if args.contains("-openFirstBoard"),
            let first = boardsBySpace.values.first?.first {
             path = [first.id]
         }
     }
 
-    var repository: SwiftDataBoardRepository? {
-        if case .ready(let repository) = state { return repository }
-        return nil
+    /// 账号变过时，把旧库以 `.none` 打开并导出全部看板。返回 `nil` 表示备份失败。
+    private func exportBackupBeforeSwitch() -> URL? {
+        guard let container = try? ModelContainerFactory.persistent(for: profile, disableSync: true) else { return nil }
+        guard let documents = try? SyncBackup.exportAllBoards(from: SwiftDataBoardRepository(container: container)) else { return nil }
+        return try? SyncBackup.write(documents)
     }
 
     /// 启动时打印一行：当前连的是哪份数据。防误用的第二层，调试时看控制台就能确认。
@@ -108,49 +167,21 @@ final class MacAppModel {
 
     // MARK: - SYNC诊断与账号归属
 
-    /// 读账号状态、刷新诊断字段，并在账号变过时先导出备份再提示。
+    /// 诊断页的刷新按钮：只重读账号状态与字段，不重复账号切换的处理。
     func refreshSyncDiagnostics() async {
-        if syncDisabled {
-            diagnostics = SyncDiagnosticsBuilder.make(profile: profile, accountStatus: .disabled)
-            return
-        }
-        guard let identifier = profile.containerIdentifier else {
-            diagnostics = SyncDiagnosticsBuilder.make(profile: profile, accountStatus: .notConfigured)
+        guard !syncDisabled, let identifier = profile.containerIdentifier else {
+            diagnostics = SyncDiagnosticsBuilder.make(
+                profile: profile,
+                accountStatus: syncDisabled ? .disabled : .notConfigured
+            )
             return
         }
         let status = await CloudAccount.status(containerIdentifier: identifier)
-        syncLog.notice("账号状态 \(status.displayText, privacy: .public)")
-        if status == .available,
-           let current = await CloudAccount.currentUserRecordID(containerIdentifier: identifier) {
-            let stored = AccountOwnershipStore.load(for: profile)
-            if let stored, stored.userRecordID != current {
-                let backup = exportBackup()
-                syncLog.error("账号归属不一致，已导出备份 \(backup?.path ?? "失败", privacy: .public)")
-                accountNotice = "本机数据属于上一个 iCloud 账号。已导出备份：\(backup?.path ?? "导出失败")"
-                try? AccountOwnershipStore.save(AccountOwnership(userRecordID: current), for: profile)
-            } else if stored == nil {
-                try? AccountOwnershipStore.save(AccountOwnership(userRecordID: current), for: profile)
-            }
-        }
         diagnostics = SyncDiagnosticsBuilder.make(profile: profile, accountStatus: status)
     }
 
     func clearAccountNotice() {
         accountNotice = nil
-    }
-
-    /// 把所有看板导出成一份备份。账号切换可能清空本机库，提示之前先留一份可读副本。
-    private func exportBackup() -> URL? {
-        guard let repository else { return nil }
-        var documents: [BoardExportDocument] = []
-        for space in (try? repository.spaceList()) ?? [] {
-            for board in (try? repository.boards(in: space.id)) ?? [] {
-                guard let data = try? repository.exportBoard(board.id, at: .now),
-                      let document = try? BoardExporter.decode(data) else { continue }
-                documents.append(document)
-            }
-        }
-        return try? SyncBackup.write(documents)
     }
 
     var failureMessage: String? {

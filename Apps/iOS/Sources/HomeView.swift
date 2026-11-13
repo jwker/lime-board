@@ -35,7 +35,10 @@ struct HomeView: View {
     var body: some View {
         NavigationStack(path: $path) {
             Group {
-                if model.repository != nil {
+                if model.isLoading {
+                    ProgressView("正在读取本机数据…")
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if model.repository != nil {
                     content
                 } else {
                     EmptyStateView(title: "无法打开数据", message: "本地数据未能加载，请重启应用后再试。")
@@ -99,6 +102,7 @@ struct HomeView: View {
         } message: {
             Text(model.accountNotice ?? "")
         }
+        .onChange(of: model.dataGeneration) { reload() }
         .task {
             reload()
             if ProcessInfo.processInfo.arguments.contains("-openFirstBoard"),

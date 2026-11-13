@@ -70,3 +70,24 @@ public nonisolated enum SyncBackup {
         )
     }
 }
+
+public extension SyncBackup {
+    /// 收集所有未归档看板的导出结果。账号切换前调用，随后交给 `write(_:at:)`。
+    ///
+    /// 读的是仓储接口，与界面无关；单个看板导出失败会跳过，不中断整份备份。
+    @MainActor
+    static func exportAllBoards(
+        from repository: SwiftDataBoardRepository,
+        at date: Date = .now
+    ) throws -> [BoardExportDocument] {
+        var documents: [BoardExportDocument] = []
+        for space in try repository.spaceList() {
+            for board in try repository.boards(in: space.id) {
+                guard let data = try? repository.exportBoard(board.id, at: date),
+                      let document = try? BoardExporter.decode(data) else { continue }
+                documents.append(document)
+            }
+        }
+        return documents
+    }
+}

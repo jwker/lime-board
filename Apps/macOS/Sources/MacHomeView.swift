@@ -33,7 +33,10 @@ struct MacHomeView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
-                if model.spaces.isEmpty {
+                if model.isLoading {
+                    ProgressView("正在读取本机数据…")
+                        .frame(maxWidth: .infinity, minHeight: 200)
+                } else if model.spaces.isEmpty {
                     EmptyStateView(
                         title: "还没有空间",
                         message: "空间用来给看板分组，先建一个。",
