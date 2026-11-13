@@ -48,6 +48,10 @@ struct BoardScreen: View {
     @State private var searchText = ""
     @State private var searchPresented = false
     @State private var detailRoute: CardRoute?
+    /// 撤销提示：看板页可撤销的是拖拽与归档。
+    @State private var undoPrompt: UndoPrompt?
+    /// 底部胶囊工具栏的高度：提示条要浮在它上面，量一次就知道要抬高多少。
+    @State private var bottomBarHeight: CGFloat = 0
 
     /// 搜索在内存里过滤，不走数据库查询（原因见技术方案 11 节）。
     private var searchHits: [SearchHit] {
@@ -126,7 +130,14 @@ struct BoardScreen: View {
                         content
                     }
                 }
-                .safeAreaInset(edge: .bottom) { bottomBar }
+                .safeAreaInset(edge: .bottom) {
+                    bottomBar
+                        .background {
+                            GeometryReader { proxy in
+                                Color.clear.preference(key: BottomBarHeightKey.self, value: proxy.size.height)
+                            }
+                        }
+                }
             } else {
                 EmptyStateView(title: "看板不存在", message: "它可能已被归档。")
             }
@@ -134,6 +145,10 @@ struct BoardScreen: View {
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(true)
+        .undoToast(undoPrompt, bottomInset: bottomBarHeight) { outcome in
+            if case .restored = outcome { reload() }
+        }
+        .onPreferenceChange(BottomBarHeightKey.self) { bottomBarHeight = $0 }
         // 系统导航栏整个隐藏，顶栏自己画：叉和标题在同一行紧挨着，
         // 这样标题不会被工具栏的宽度限制挤成胶囊或截断。
         .toolbar(.hidden, for: .navigationBar)
@@ -207,7 +222,9 @@ struct BoardScreen: View {
                     guard let repository = model.repository else { return }
                     // 写库放到下一个主线程周期，先让系统的落下动画跑完，避免"卡一下"。
                     Task { @MainActor in
-                        try? request.apply(to: repository)
+                        if let move = try? request.apply(to: repository) {
+                            undoPrompt?.register(.move(move))
+                        }
                         reload()
                     }
                 },
@@ -291,6 +308,7 @@ struct BoardScreen: View {
     private func headerRow(_ board: BoardSummary) -> some View {
         HStack(spacing: 10) {
             Button {
+                undoPrompt?.clear()
                 dismiss()
             } label: {
                 Image(systemName: "xmark")
@@ -320,14 +338,24 @@ struct BoardScreen: View {
     /// 打开详情：先建好模型并留在 `@State` 上，再驱动 cover。
     private func openDetail(_ cardID: UUID) {
         guard let repository = model.repository else { return }
-        detailModel = CardDetailModel(cardID: cardID, repository: repository, images: model.images)
+        detailModel = CardDetailModel(
+            cardID: cardID,
+            repository: repository,
+            images: model.images,
+            undoPrompt: undoPrompt
+        )
         detailRoute = CardRoute(id: cardID)
     }
 
     private func detailView(for cardID: UUID, repository: SwiftDataBoardRepository) -> some View {
         let detailModel = detailModel?.cardID == cardID
             ? self.detailModel!
-            : CardDetailModel(cardID: cardID, repository: repository, images: model.images)
+            : CardDetailModel(
+                cardID: cardID,
+                repository: repository,
+                images: model.images,
+                undoPrompt: undoPrompt
+            )
         return CardDetailView(model: detailModel, refreshToken: model.generation) {
             // 选封面：先记下是哪张卡片，选完再写回。
             coverPickCard = detailModel
@@ -389,6 +417,9 @@ struct BoardScreen: View {
 
     private func reload() {
         guard let repository = model.repository else { return }
+        if undoPrompt == nil {
+            undoPrompt = UndoPrompt(center: UndoCenter(repository: repository))
+        }
         // 打开看板即更新「最近查看」。
         try? repository.openBoard(boardID)
         board = try? repository.board(boardID)
@@ -442,13 +473,33 @@ struct BoardScreen: View {
 
     private func archiveColumn(_ columnID: UUID) {
         guard let repository = model.repository else { return }
-        try? repository.archiveColumn(columnID)
+        let name = columns.first(where: { $0.id == columnID })?.name ?? "列"
+        do {
+            try repository.archiveColumn(columnID)
+        } catch {
+            return
+        }
+        undoPrompt?.register(.archive(ObjectRef(.column, columnID), name: name))
         reload()
     }
 
     private func archiveBoard() {
         guard let repository = model.repository else { return }
-        try? repository.archiveBoard(boardID)
+        do {
+            try repository.archiveBoard(boardID)
+        } catch {
+            return
+        }
+        undoPrompt?.register(.archive(ObjectRef(.board, boardID), name: board?.name ?? "看板"))
+        reload()
+    }
+}
+
+/// 底部工具栏的高度。提示条浮在工具栏上方，靠这个值抬高。
+private struct BottomBarHeightKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
     }
 }
 

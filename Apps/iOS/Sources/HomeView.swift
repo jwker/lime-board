@@ -27,6 +27,8 @@ struct HomeView: View {
     @State private var path: [UUID] = []
     /// 首页只有一个 sheet 目标：同一层挂多个 .sheet 只会最后一个生效。
     @State private var sheet: HomeSheet?
+    /// 撤销提示：首页只归档空间这一类动作。
+    @State private var undoPrompt: UndoPrompt?
 
     private var sections: HomeBoardSections {
         HomeBoardSections(spaces: spaces, boardsBySpace: boards)
@@ -91,6 +93,9 @@ struct HomeView: View {
             }
         }
         .environment(\.locale, Locale(identifier: "zh_Hans_CN"))
+        .undoToast(undoPrompt) { outcome in
+            if case .restored = outcome { reload() }
+        }
         .alert(
             "iCloud 账号已变化",
             isPresented: Binding(
@@ -104,6 +109,10 @@ struct HomeView: View {
         }
         .onChange(of: model.dataGeneration) { openLaunchTargetIfNeeded() }
         .onChange(of: model.generation) { reload() }
+        .onChange(of: path) { _, newPath in
+            // 进了看板页就不再显示首页的撤销入口：换一个页面，语义已经变了。
+            if !newPath.isEmpty { undoPrompt?.clear() }
+        }
         .task {
             openLaunchTargetIfNeeded()
             if ProcessInfo.processInfo.arguments.contains("-openNewSpace") {
@@ -142,7 +151,7 @@ struct HomeView: View {
                             case .rename:
                                 sheet = .renameSpace(group.space)
                             case .archive:
-                                archiveSpace(group.space.id)
+                                archiveSpace(group.space)
                             }
                         }
                     }
@@ -218,6 +227,9 @@ struct HomeView: View {
 
     private func reload() {
         guard let repository = model.repository else { return }
+        if undoPrompt == nil {
+            undoPrompt = UndoPrompt(center: UndoCenter(repository: repository))
+        }
         spaces = (try? repository.spaceList()) ?? []
         var map: [UUID: [BoardSummary]] = [:]
         for space in spaces {
@@ -238,9 +250,14 @@ struct HomeView: View {
         reload()
     }
 
-    private func archiveSpace(_ id: UUID) {
+    private func archiveSpace(_ space: SpaceSummary) {
         guard let repository = model.repository else { return }
-        try? repository.archiveSpace(id)
+        do {
+            try repository.archiveSpace(space.id)
+        } catch {
+            return
+        }
+        undoPrompt?.register(.archive(ObjectRef(.space, space.id), name: space.name))
         reload()
     }
 

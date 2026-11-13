@@ -142,4 +142,23 @@ struct UndoCenterTests {
         #expect(center.pending == nil)
         #expect(center.undo() == .failed(.expired))
     }
+
+    @Test("剩余时间跟着动作走，过期后没有剩余时间")
+    func remaining() throws {
+        let fixture = try Fixture()
+        let clock = MovableClock()
+        let center = UndoCenter(repository: fixture.repository, clock: { clock.now }, lifespan: 5)
+
+        #expect(center.remaining == nil)
+
+        let move = try fixture.repository.moveCard(fixture.cards[0], to: fixture.doneID, at: 0)
+        center.register(.move(move))
+        #expect(center.remaining == 5)
+
+        clock.advance(2)
+        #expect(center.remaining == 3)
+
+        clock.advance(3)
+        #expect(center.remaining == nil)
+    }
 }

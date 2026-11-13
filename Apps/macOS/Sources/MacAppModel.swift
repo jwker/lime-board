@@ -242,11 +242,6 @@ final class MacAppModel {
         reload()
     }
 
-    func archiveSpace(_ id: UUID) {
-        try? repository?.archiveSpace(id)
-        reload()
-    }
-
     func createSpace(named name: String) {
         guard let repository else { return }
         _ = try? repository.createSpace(name: name)

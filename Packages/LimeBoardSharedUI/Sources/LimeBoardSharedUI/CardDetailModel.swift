@@ -7,6 +7,8 @@ import SwiftUI
 public final class CardDetailModel {
     private let repository: SwiftDataBoardRepository
     private let images: MediaImages
+    /// 归档卡片时把可撤销的动作登记到这里，由看板页的提示条显示。
+    private let undoPrompt: UndoPrompt?
 
     public let cardID: UUID
     public private(set) var detail: CardDetail?
@@ -32,10 +34,16 @@ public final class CardDetailModel {
     public var editingCommentID: UUID?
     public var editingCommentBody: String = ""
 
-    public init(cardID: UUID, repository: SwiftDataBoardRepository, images: MediaImages) {
+    public init(
+        cardID: UUID,
+        repository: SwiftDataBoardRepository,
+        images: MediaImages,
+        undoPrompt: UndoPrompt? = nil
+    ) {
         self.cardID = cardID
         self.repository = repository
         self.images = images
+        self.undoPrompt = undoPrompt
         reload()
     }
 
@@ -228,6 +236,11 @@ public final class CardDetailModel {
     }
 
     public func archive() {
-        try? repository.archiveCard(cardID)
+        do {
+            try repository.archiveCard(cardID)
+        } catch {
+            return
+        }
+        undoPrompt?.register(.archive(ObjectRef(.card, cardID), name: detail?.title ?? "卡片"))
     }
 }

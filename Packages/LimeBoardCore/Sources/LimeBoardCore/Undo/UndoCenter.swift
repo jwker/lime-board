@@ -75,6 +75,14 @@ public final class UndoCenter {
         return action
     }
 
+    /// 距离当前动作过期的剩余时间。没有待撤销动作时是 nil。
+    ///
+    /// 界面用它安排「动作过期后收起提示条」的计时，不用自己记一份生存期。
+    public var remaining: TimeInterval? {
+        guard action != nil, !isExpired, let expiresAt else { return nil }
+        return max(0, expiresAt.timeIntervalSince(clock()))
+    }
+
     /// 记住一个可撤销的动作，替换掉之前那个，并从头计时。
     public func register(_ action: UndoAction) {
         self.action = action

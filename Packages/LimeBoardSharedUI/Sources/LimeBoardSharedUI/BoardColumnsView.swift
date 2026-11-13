@@ -262,8 +262,12 @@ public struct BoardColumnsView: View {
 extension CardDragRequest {
     /// 把一次拖拽落到数据层。多选拖动时按顺序逐张移动，
     /// 每张都重新算一次目标位置，保证顺序与界面里看到的一致。
+    ///
+    /// 返回第一张卡片的移动结果：界面用它登记撤销，把卡片放回原列原位置。
+    @discardableResult
     @MainActor
-    public func apply(to repository: SwiftDataBoardRepository) throws {
+    public func apply(to repository: SwiftDataBoardRepository) throws -> CardMove? {
+        var firstMove: CardMove?
         for cardID in cardIDs {
             let destination = try repository.cards(inColumn: destinationColumnID)
             let index = beforeCardID.flatMap { before in
@@ -274,8 +278,10 @@ extension CardDragRequest {
             if let current = destination.firstIndex(where: { $0.id == cardID }), current == index {
                 continue
             }
-            _ = try repository.moveCard(cardID, to: destinationColumnID, at: index)
+            let move = try repository.moveCard(cardID, to: destinationColumnID, at: index)
+            if firstMove == nil { firstMove = move }
         }
+        return firstMove
     }
 }
 

@@ -66,6 +66,8 @@ struct MacBoardScreen: View {
     @State private var sheet: MacBoardSheet?
     @State private var addColumnRequest = 0
     @State private var searchText = ""
+    /// 撤销提示：看板页可撤销的是拖拽与归档。
+    @State private var undoPrompt: UndoPrompt?
 
     /// 打开菜单时才生成导出文件；文件名用当前看板名。
     private var export: BoardExportFile? {
@@ -104,7 +106,9 @@ struct MacBoardScreen: View {
                             onMoveCard: { request in
                                 guard let repository = model.repository else { return }
                                 Task { @MainActor in
-                                    try? request.apply(to: repository)
+                                    if let move = try? request.apply(to: repository) {
+                                        undoPrompt?.register(.move(move))
+                                    }
                                     reload()
                                 }
                             },
@@ -120,6 +124,9 @@ struct MacBoardScreen: View {
                 }
                 .navigationTitle(board.name)
                 .toolbar { toolbar }
+                .undoToast(undoPrompt) { outcome in
+                    if case .restored = outcome { reload() }
+                }
                 .sheet(item: $sheet) { target in
                     switch target {
                     case .search:
@@ -211,7 +218,8 @@ struct MacBoardScreen: View {
                             model: detailModel ?? CardDetailModel(
                                 cardID: cardID,
                                 repository: repository,
-                                images: model.images
+                                images: model.images,
+                                undoPrompt: undoPrompt
                             ),
                             refreshToken: model.generation
                         ) {
@@ -262,9 +270,7 @@ struct MacBoardScreen: View {
                 Button("SYNC诊断…", systemImage: "stethoscope") { sheet = .syncDiagnostics }
                 Divider()
                 Button("归档该看板", systemImage: "archivebox") {
-                    try? model.repository?.archiveBoard(boardID)
-                    model.reload()
-                    model.path.removeAll()
+                    archiveBoard()
                 }
             } label: {
                 Image(systemName: "ellipsis.circle")
@@ -275,12 +281,20 @@ struct MacBoardScreen: View {
     /// 打开详情：先建好模型并留在 `@State` 上，再驱动 sheet。
     private func openDetail(_ cardID: UUID) {
         guard let repository = model.repository else { return }
-        detailModel = CardDetailModel(cardID: cardID, repository: repository, images: model.images)
+        detailModel = CardDetailModel(
+            cardID: cardID,
+            repository: repository,
+            images: model.images,
+            undoPrompt: undoPrompt
+        )
         detailCardID = cardID
     }
 
     private func reload() {
         guard let repository = model.repository else { return }
+        if undoPrompt == nil {
+            undoPrompt = UndoPrompt(center: UndoCenter(repository: repository))
+        }
         try? repository.openBoard(boardID)
         board = try? repository.board(boardID)
         columns = (try? repository.columns(in: boardID)) ?? []
@@ -309,7 +323,26 @@ struct MacBoardScreen: View {
     }
 
     private func archiveColumn(_ columnID: UUID) {
-        try? model.repository?.archiveColumn(columnID)
+        guard let repository = model.repository else { return }
+        let name = columns.first(where: { $0.id == columnID })?.name ?? "列"
+        do {
+            try repository.archiveColumn(columnID)
+        } catch {
+            return
+        }
+        undoPrompt?.register(.archive(ObjectRef(.column, columnID), name: name))
+        reload()
+    }
+
+    /// 归档看板：留在看板页，让提示条把「撤销」递到手边。
+    private func archiveBoard() {
+        guard let repository = model.repository else { return }
+        do {
+            try repository.archiveBoard(boardID)
+        } catch {
+            return
+        }
+        undoPrompt?.register(.archive(ObjectRef(.board, boardID), name: board?.name ?? "看板"))
         reload()
     }
 

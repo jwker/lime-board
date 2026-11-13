@@ -25,6 +25,8 @@ struct MacHomeView: View {
 
     /// 同一层只能挂一个 .sheet，所以首页的面板统一由这个枚举驱动。
     @State private var sheet: MacHomeSheet?
+    /// 撤销提示：首页只归档空间这一类动作。
+    @State private var undoPrompt: UndoPrompt?
 
     private var sections: HomeBoardSections {
         HomeBoardSections(spaces: model.spaces, boardsBySpace: model.boardsBySpace)
@@ -54,7 +56,7 @@ struct MacHomeView: View {
                                 Menu {
                                     Button("重命名") { sheet = .renameSpace(group.space) }
                                     Button("归档", systemImage: "archivebox", role: .destructive) {
-                                        model.archiveSpace(group.space.id)
+                                        archiveSpace(group.space)
                                     }
                                 } label: {
                                     Image(systemName: "ellipsis")
@@ -71,6 +73,14 @@ struct MacHomeView: View {
             .padding(24)
         }
         .navigationTitle("看板")
+        .undoToast(undoPrompt) { outcome in
+            if case .restored = outcome { model.reload() }
+        }
+        .onChange(of: model.path) { _, newPath in
+            // 进了看板页就不再显示首页的撤销入口：换一个页面，语义已经变了。
+            if !newPath.isEmpty { undoPrompt?.clear() }
+        }
+        .task { ensureUndoPrompt() }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button {
@@ -122,6 +132,25 @@ struct MacHomeView: View {
                 }
             }
         }
+    }
+
+    /// 归档空间：写库成功才登记撤销，写失败不给出撤不回来的提示条。
+    private func archiveSpace(_ space: SpaceSummary) {
+        guard let repository = model.repository else { return }
+        do {
+            try repository.archiveSpace(space.id)
+        } catch {
+            return
+        }
+        ensureUndoPrompt()
+        undoPrompt?.register(.archive(ObjectRef(.space, space.id), name: space.name))
+        model.reload()
+    }
+
+    /// 撤销中心要仓储，仓储是启动后才有的，所以用到时才建。
+    private func ensureUndoPrompt() {
+        guard undoPrompt == nil, let repository = model.repository else { return }
+        undoPrompt = UndoPrompt(center: UndoCenter(repository: repository))
     }
 
     private func section(_ title: String, boards: [BoardSummary], spaceID: UUID? = nil) -> some View {
