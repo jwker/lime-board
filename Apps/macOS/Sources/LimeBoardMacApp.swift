@@ -3,6 +3,8 @@ import SwiftUI
 
 @main
 struct LimeBoardMacApp: App {
+    @NSApplicationDelegateAdaptor(PushAppDelegate.self) private var pushDelegate
+
     @State private var model = MacAppModel()
 
     var body: some Scene {

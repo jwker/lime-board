@@ -5,6 +5,8 @@ import SwiftUI
 
 @main
 struct LimeBoardApp: App {
+    @UIApplicationDelegateAdaptor(PushAppDelegate.self) private var pushDelegate
+
     @State private var model = AppModel()
 
     var body: some Scene {
