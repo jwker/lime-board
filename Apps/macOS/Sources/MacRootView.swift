@@ -143,7 +143,7 @@ struct MacBoardScreen: View {
                             .searchable(text: $searchText, prompt: "搜卡片")
                             .toolbar {
                                 ToolbarItem(placement: .cancellationAction) {
-                                    Button("完成") { sheet = nil }
+                                    SheetCloseButton(title: "完成") { sheet = nil }
                                 }
                             }
                         }
@@ -169,6 +169,11 @@ struct MacBoardScreen: View {
                                 diagnostics: model.diagnostics,
                                 onRefresh: { Task { await model.refreshSyncDiagnostics() } }
                             )
+                            .toolbar {
+                                ToolbarItem(placement: .cancellationAction) {
+                                    SheetCloseButton(title: "完成") { sheet = nil }
+                                }
+                            }
                         }
                         .frame(minWidth: 420, minHeight: 200)
                     case .syncDiagnostics:
@@ -189,7 +194,7 @@ struct MacBoardScreen: View {
                             }
                             .toolbar {
                                 ToolbarItem(placement: .cancellationAction) {
-                                    Button("完成") { sheet = nil }
+                                    SheetCloseButton(title: "完成") { sheet = nil }
                                 }
                             }
                         }

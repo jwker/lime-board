@@ -30,11 +30,7 @@ public struct BackgroundPickerView: View {
                 .padding(16)
             }
             .navigationTitle("背景")
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("完成") { dismiss() }
-                }
-            }
+            .sheetCloseButton("完成") { dismiss() }
         }
     }
 

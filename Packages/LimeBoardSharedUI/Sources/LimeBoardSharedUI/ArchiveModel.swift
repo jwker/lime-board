@@ -178,11 +178,7 @@ public struct ArchiveView: View {
                 }
             }
             .navigationTitle("归档")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("完成") { dismiss() }
-                }
-            }
+            .sheetCloseButton("完成") { dismiss() }
         }
     }
 

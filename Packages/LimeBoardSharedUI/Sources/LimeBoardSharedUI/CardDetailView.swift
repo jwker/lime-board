@@ -49,7 +49,7 @@ public struct CardDetailView: View {
                 }
                 #endif
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("完成") {
+                    SheetCloseButton(title: "完成") {
                         model.commitTitle()
                         model.commitNotes()
                         dismiss()
