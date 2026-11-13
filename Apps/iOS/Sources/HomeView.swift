@@ -102,14 +102,10 @@ struct HomeView: View {
         } message: {
             Text(model.accountNotice ?? "")
         }
-        .onChange(of: model.dataGeneration) { reload() }
+        .onChange(of: model.dataGeneration) { openLaunchTargetIfNeeded() }
         .onChange(of: model.generation) { reload() }
         .task {
-            reload()
-            if ProcessInfo.processInfo.arguments.contains("-openFirstBoard"),
-               let first = boards.values.first?.first {
-                path = [first.id]
-            }
+            openLaunchTargetIfNeeded()
             if ProcessInfo.processInfo.arguments.contains("-openNewSpace") {
                 try? await Task.sleep(for: .milliseconds(300))
                 sheet = .newSpace
@@ -208,6 +204,16 @@ struct HomeView: View {
                 }
             }
         }
+    }
+
+    /// 启动参数指定的落地页。数据是异步准备好的，所以要等 `dataGeneration` 变化后再来一次，
+    /// 否则 `.task` 跑的时候列表还是空的。
+    private func openLaunchTargetIfNeeded() {
+        reload()
+        guard path.isEmpty,
+              ProcessInfo.processInfo.arguments.contains("-openFirstBoard"),
+              let first = boards.values.first?.first else { return }
+        path = [first.id]
     }
 
     private func reload() {

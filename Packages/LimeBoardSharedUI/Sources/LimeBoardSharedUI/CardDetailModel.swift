@@ -14,8 +14,16 @@ public final class CardDetailModel {
     public private(set) var columns: [ColumnSummary] = []
 
     /// 编辑中的草稿。提交后由 reload 拉回真实数据。
-    public var titleDraft: String = ""
-    public var notesDraft: String = ""
+    /// `didSet` 里打脏标记，`apply` 写回时用 `isApplying` 跳过。
+    public var titleDraft: String = "" {
+        didSet { if !isApplying, titleDraft != oldValue { titleDirty = true } }
+    }
+    public var notesDraft: String = "" {
+        didSet { if !isApplying, notesDraft != oldValue { notesDirty = true } }
+    }
+    private var titleDirty = false
+    private var notesDirty = false
+    private var isApplying = false
     public var newComment: String = ""
     public var newLabelName: String = ""
     public var newLabelColor: String = "#4E8FD6"
@@ -35,10 +43,6 @@ public final class CardDetailModel {
         detail?.coverImageName.flatMap(images.coverImage(named:))
     }
 
-    /// 上次从仓储读回来的标题与描述。判断「有没有草稿」时和它比，不和最新的比。
-    private var loadedTitle = ""
-    private var loadedNotes = ""
-
     public func reload() {
         apply(preservingDrafts: false)
     }
@@ -51,19 +55,24 @@ public final class CardDetailModel {
     }
 
     private func apply(preservingDrafts: Bool) {
-        let hasTitleDraft = titleDraft != loadedTitle
-        let hasNotesDraft = notesDraft != loadedNotes
+        // 用显式的脏标记判断，不比较字符串：输入更新绑定是异步的，
+        // 刷新如果抢在绑定更新之前跑，比较会读到旧值，把刚输入的字重置回去。
+        let hasTitleDraft = titleDirty
+        let hasNotesDraft = notesDirty
 
         detail = try? repository.cardDetail(cardID)
 
+        isApplying = true
         if !(preservingDrafts && hasTitleDraft) {
-            loadedTitle = detail?.title ?? ""
-            titleDraft = loadedTitle
+            titleDraft = detail?.title ?? ""
+            titleDirty = false
         }
         if !(preservingDrafts && hasNotesDraft) {
-            loadedNotes = detail?.notes ?? ""
-            notesDraft = loadedNotes
+            notesDraft = detail?.notes ?? ""
+            notesDirty = false
         }
+        isApplying = false
+
         if let boardID = detail?.boardID {
             boardLabels = (try? repository.labelList(in: boardID)) ?? []
             columns = (try? repository.columns(in: boardID)) ?? []
@@ -75,7 +84,10 @@ public final class CardDetailModel {
     public func commitTitle() {
         let trimmed = titleDraft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, trimmed != detail?.title else {
+            isApplying = true
             titleDraft = detail?.title ?? titleDraft
+            isApplying = false
+            titleDirty = false
             return
         }
         try? repository.setTitle(trimmed, of: cardID)

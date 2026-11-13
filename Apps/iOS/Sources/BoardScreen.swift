@@ -36,6 +36,9 @@ struct BoardScreen: View {
     @State private var columns: [ColumnSummary] = []
     @State private var cardsByColumn: [UUID: [CardSummary]] = [:]
     @State private var currentColumnID: UUID?
+    /// 详情模型必须常驻：在弹出内容里临时构造时，父视图每次重绘都会新建一个，
+    /// 未提交的标题与描述会被重置（实测输入后立刻退回）。
+    @State private var detailModel: CardDetailModel?
     /// 看板页只挂一个 .sheet：同一层挂多个时只有最后一个生效。
     @State private var sheet: BoardSheet?
     /// 递增即触发看板末尾的内联新建列。
@@ -198,7 +201,7 @@ struct BoardScreen: View {
             BoardColumnsView(
                 columns: columns,
                 cards: { cardsByColumn[$0] ?? [] },
-                onOpenCard: { cardID in detailRoute = CardRoute(id: cardID) },
+                onOpenCard: { cardID in openDetail(cardID) },
                 onAddCard: { columnID, title in addCard(title: title, to: columnID) },
                 onMoveCard: { request in
                     guard let repository = model.repository else { return }
@@ -314,12 +317,17 @@ struct BoardScreen: View {
         .padding(.bottom, 4)
     }
 
+    /// 打开详情：先建好模型并留在 `@State` 上，再驱动 cover。
+    private func openDetail(_ cardID: UUID) {
+        guard let repository = model.repository else { return }
+        detailModel = CardDetailModel(cardID: cardID, repository: repository, images: model.images)
+        detailRoute = CardRoute(id: cardID)
+    }
+
     private func detailView(for cardID: UUID, repository: SwiftDataBoardRepository) -> some View {
-        let detailModel = CardDetailModel(
-            cardID: cardID,
-            repository: repository,
-            images: model.images
-        )
+        let detailModel = detailModel?.cardID == cardID
+            ? self.detailModel!
+            : CardDetailModel(cardID: cardID, repository: repository, images: model.images)
         return CardDetailView(model: detailModel, refreshToken: model.generation) {
             // 选封面：先记下是哪张卡片，选完再写回。
             coverPickCard = detailModel
@@ -409,7 +417,7 @@ struct BoardScreen: View {
             // 首帧还没稳定时直接弹全屏会被丢掉，等一下再弹。
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(300))
-                detailRoute = CardRoute(id: first.id)
+                openDetail(first.id)
             }
         }
     }

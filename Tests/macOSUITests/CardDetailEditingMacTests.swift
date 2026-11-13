@@ -8,7 +8,7 @@ final class CardDetailEditingMacTests: XCTestCase {
 
     func testCardTitleCanBeEdited() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-seedDemo", "-openFirstBoard"]
+        app.launchArguments = ["-syncProfile", "local", "-resetStore", "-seedDemo", "-openFirstBoard"]
         app.launch()
 
         let card = app.buttons["card-把「最近查看」的分区补上"]

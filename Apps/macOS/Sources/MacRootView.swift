@@ -56,6 +56,9 @@ struct MacBoardScreen: View {
     @State private var columns: [ColumnSummary] = []
     @State private var cardsByColumn: [UUID: [CardSummary]] = [:]
     @State private var detailCardID: UUID?
+    /// 详情模型必须常驻：在弹出内容里临时构造时，父视图每次重绘都会新建一个，
+    /// 未提交的标题与描述会被重置。
+    @State private var detailModel: CardDetailModel?
     @State private var coverDetailModel: CardDetailModel?
     @State private var showsCoverImporter = false
     @State private var showsBackgroundImporter = false
@@ -96,7 +99,7 @@ struct MacBoardScreen: View {
                         BoardColumnsView(
                             columns: columns,
                             cards: { cardsByColumn[$0] ?? [] },
-                            onOpenCard: { detailCardID = $0 },
+                            onOpenCard: { openDetail($0) },
                             onAddCard: { columnID, title in addCard(title: title, to: columnID) },
                             onMoveCard: { request in
                                 guard let repository = model.repository else { return }
@@ -125,7 +128,7 @@ struct MacBoardScreen: View {
                                 sheet = nil
                                 Task { @MainActor in
                                     try? await Task.sleep(for: .milliseconds(200))
-                                    detailCardID = cardID
+                                    openDetail(cardID)
                                 }
                             }
                             .searchable(text: $searchText, prompt: "搜卡片")
@@ -204,12 +207,14 @@ struct MacBoardScreen: View {
                     reload()
                 }) {
                     if let cardID = detailCardID, let repository = model.repository {
-                        let detailModel = CardDetailModel(
-                            cardID: cardID,
-                            repository: repository,
-                            images: model.images
-                        )
-                        CardDetailView(model: detailModel, refreshToken: model.generation) {
+                        CardDetailView(
+                            model: detailModel ?? CardDetailModel(
+                                cardID: cardID,
+                                repository: repository,
+                                images: model.images
+                            ),
+                            refreshToken: model.generation
+                        ) {
                             coverDetailModel = detailModel
                             showsCoverImporter = true
                         }
@@ -265,6 +270,13 @@ struct MacBoardScreen: View {
                 Image(systemName: "ellipsis.circle")
             }
         }
+    }
+
+    /// 打开详情：先建好模型并留在 `@State` 上，再驱动 sheet。
+    private func openDetail(_ cardID: UUID) {
+        guard let repository = model.repository else { return }
+        detailModel = CardDetailModel(cardID: cardID, repository: repository, images: model.images)
+        detailCardID = cardID
     }
 
     private func reload() {
