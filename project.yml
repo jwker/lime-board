@@ -66,6 +66,18 @@ targets:
         TEST_TARGET_NAME: LimeBoard
         GENERATE_INFOPLIST_FILE: YES
 
+  LimeBoardMacUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources:
+      - path: Tests/macOSUITests
+    dependencies:
+      - target: LimeBoardMac
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.jiangweiku.limeboard.mac.uitests
+        GENERATE_INFOPLIST_FILE: YES
+
   LimeBoardMac:
     type: application
     platform: macOS
@@ -107,5 +119,10 @@ schemes:
     build:
       targets:
         LimeBoardMac: all
+        LimeBoardMacUITests: [test]
     run:
       config: Debug
+    test:
+      config: Debug
+      targets:
+        - LimeBoardMacUITests

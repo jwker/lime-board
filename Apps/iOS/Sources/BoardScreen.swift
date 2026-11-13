@@ -181,6 +181,7 @@ struct BoardScreen: View {
             Task { await applyBackground(from: item) }
         }
         .task(id: boardID) { reload() }
+        .onChange(of: model.generation) { reload() }
     }
 
     @ViewBuilder
@@ -319,7 +320,7 @@ struct BoardScreen: View {
             repository: repository,
             images: model.images
         )
-        return CardDetailView(model: detailModel) {
+        return CardDetailView(model: detailModel, refreshToken: model.generation) {
             // 选封面：先记下是哪张卡片，选完再写回。
             coverPickCard = detailModel
             coverPickItem = nil
@@ -452,7 +453,11 @@ struct SettingsView: View {
         NavigationStack {
             Group {
                 if let diagnostics = model.diagnostics {
-                    SyncDiagnosticsView(diagnostics: diagnostics) {
+                    SyncDiagnosticsView(
+                        diagnostics: diagnostics,
+                        statusText: model.syncStatusText,
+                        statusSource: model.syncStatusSource
+                    ) {
                         Task { await model.refreshSyncDiagnostics() }
                     }
                 } else {

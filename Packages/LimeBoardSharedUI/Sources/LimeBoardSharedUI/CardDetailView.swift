@@ -8,9 +8,12 @@ public struct CardDetailView: View {
     /// 由调用方提供选图能力（iOS 相册、macOS 文件）。
     /// 调用方负责把图片落盘，回来后用 `onCoverStored` 把文件名交给模型。
     private let pickCover: () -> Void
+    /// 远端变化计数。变化时保留草稿地重读。
+    private let refreshToken: Int
 
-    public init(model: CardDetailModel, pickCover: @escaping () -> Void) {
+    public init(model: CardDetailModel, refreshToken: Int = 0, pickCover: @escaping () -> Void) {
         self.model = model
+        self.refreshToken = refreshToken
         self.pickCover = pickCover
     }
 
@@ -31,7 +34,6 @@ public struct CardDetailView: View {
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
             }
-            .navigationTitle("卡片")
             #if os(iOS)
             .listStyle(.insetGrouped)
             .navigationBarTitleDisplayMode(.inline)
@@ -69,29 +71,55 @@ public struct CardDetailView: View {
                     .accessibilityIdentifier("card-menu")
                 }
             }
-        }
-        // 下拉关闭、侧滑关闭也要把草稿写回。
-        .onDisappear {
-            model.commitTitle()
-            model.commitNotes()
-        }
-        .alert("编辑评论", isPresented: Binding(
-            get: { model.editingCommentID != nil },
-            set: { if !$0 { model.cancelEditingComment() } }
-        )) {
-            TextField("评论", text: $model.editingCommentBody, axis: .vertical)
-            Button("保存") { model.commitEditingComment() }
-            Button("取消", role: .cancel) { model.cancelEditingComment() }
+            .overlay {
+                if model.detail == nil {
+                    EmptyStateView(
+                        title: "卡片已归档",
+                        message: "这张卡片已在其他设备或本机被归档，不能继续编辑。",
+                        actionTitle: "完成"
+                    ) {
+                        dismiss()
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(.regularMaterial)
+                }
+            }
+            .onChange(of: refreshToken) { model.reloadPreservingDrafts() }
+            // 下拉关闭、侧滑关闭也要把草稿写回。
+            .onDisappear {
+                model.commitTitle()
+                model.commitNotes()
+            }
+            .alert("编辑评论", isPresented: Binding(
+                get: { model.editingCommentID != nil },
+                set: { if !$0 { model.cancelEditingComment() } }
+            )) {
+                #if os(macOS)
+                TextField("评论", text: $model.editingCommentBody)
+                #else
+                TextField("评论", text: $model.editingCommentBody, axis: .vertical)
+                #endif
+                Button("保存") { model.commitEditingComment() }
+                Button("取消", role: .cancel) { model.cancelEditingComment() }
+            }
         }
     }
 
     /// 只负责输入框本身，底部容器由平台各自决定。
     private var commentField: some View {
+        #if os(macOS)
+        // 同 titleSection：多行 TextField 在 macOS 的 List 里收不到输入。
+        TextField("写评论", text: $model.newComment)
+            .textFieldStyle(.plain)
+            .onSubmit { model.addComment() }
+            .accessibilityIdentifier("comment-field")
+        #else
         TextField("写评论", text: $model.newComment, axis: .vertical)
             .lineLimit(1...4)
             .textFieldStyle(.plain)
             .onSubmit { model.addComment() }
             .accessibilityIdentifier("comment-field")
+        #endif
     }
 
     /// 底部评论输入条。通栏玻璃，用较高的白色 tint 压住列表内容，
@@ -153,10 +181,19 @@ public struct CardDetailView: View {
 
     private var titleSection: some View {
         Section {
+            // macOS 上 `axis: .vertical` 的 TextField 在 List 里收不到键盘输入（实测），
+            // 单行输入框正常，所以标题按平台分开。
+            #if os(macOS)
+            TextField("标题", text: $model.titleDraft)
+                .font(.headline)
+                .onSubmit { model.commitTitle() }
+                .accessibilityIdentifier("card-title-field")
+            #else
             TextField("标题", text: $model.titleDraft, axis: .vertical)
                 .font(.headline)
                 .onSubmit { model.commitTitle() }
                 .accessibilityIdentifier("card-title-field")
+            #endif
         }
     }
 
@@ -306,10 +343,16 @@ public struct CardDetailView: View {
 
     private var notesSection: some View {
         Section("描述") {
+            #if os(macOS)
+            TextEditor(text: $model.notesDraft)
+                .frame(minHeight: 90)
+                .accessibilityIdentifier("card-notes-field")
+            #else
             TextField("添加描述", text: $model.notesDraft, axis: .vertical)
                 .lineLimit(3...8)
                 .onSubmit { model.commitNotes() }
                 .accessibilityIdentifier("card-notes-field")
+            #endif
         }
     }
 

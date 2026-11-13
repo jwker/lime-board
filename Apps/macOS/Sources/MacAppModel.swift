@@ -21,6 +21,10 @@ final class MacAppModel {
     /// 以 `.none` 打开同一个数据库，不连 CloudKit。降级阶梯的验证入口，仅 Debug 可由启动参数打开。
     let syncDisabled: Bool
     private(set) var diagnostics: SyncDiagnostics?
+    /// 外部变化的信号：其他设备SYNC进来时，计数加一，界面据此重读。
+    private(set) var activity: SyncActivity?
+    /// SYNC状态：事件通知、账号状态与本机写入共同决定。
+    private(set) var statusMonitor: SyncStatusMonitor?
     private(set) var accountNotice: String?
     private(set) var spaces: [SpaceSummary] = []
     private(set) var boardsBySpace: [UUID: [BoardSummary]] = [:]
@@ -46,6 +50,13 @@ final class MacAppModel {
         if case .ready(let repository) = state { return repository }
         return nil
     }
+
+    /// 界面订阅这个值。没有信号源时恒为 0，界面不会因此重读。
+    var generation: Int { activity?.generation ?? 0 }
+
+    /// 设置页与诊断页显示的一句话。
+    var syncStatusText: String { statusMonitor?.status.displayText ?? "—" }
+    var syncStatusSource: String { statusMonitor?.source ?? "—" }
 
     var isLoading: Bool {
         if case .loading = state { return true }
@@ -94,8 +105,18 @@ final class MacAppModel {
             }
         }
 
+        let monitor = SyncStatusMonitor(accountStatus: status, containerIdentifier: profile.containerIdentifier)
+        monitor.start(disabled: disableSync || syncDisabled || profile.containerIdentifier == nil)
+        #if DEBUG
+        if args.contains("-dumpSyncEvents") {
+            monitor.onEvent = { syncLog.notice("SYNC事件 \($0, privacy: .public)") }
+        }
+        #endif
+        statusMonitor = monitor
+
         do {
-            let repository = try ModelContainerFactory.makeRepository(for: profile, disableSync: disableSync)
+            let container = try ModelContainerFactory.persistent(for: profile, disableSync: disableSync)
+            let repository = SwiftDataBoardRepository(container: container, onWrite: { monitor.noteLocalWrite() })
             if args.contains("-seedDemo") {
                 try? DemoSeeder.seed(
                     into: repository,
@@ -104,6 +125,8 @@ final class MacAppModel {
                 )
             }
             state = .ready(repository)
+            activity = SyncActivity(container: container)
+            dumpHistoryAuthorsIfRequested()
         } catch {
             syncLog.error("打开数据库失败 \(error.localizedDescription, privacy: .public)")
             state = .failed(error.localizedDescription)
@@ -117,6 +140,19 @@ final class MacAppModel {
            let first = boardsBySpace.values.first?.first {
             path = [first.id]
         }
+    }
+
+    /// `-dumpHistoryAuthors` 只给 Debug 用：把最近的历史事务作者打出来，确认 CloudKit 导入用哪个标识。
+    private func dumpHistoryAuthorsIfRequested() {
+        #if DEBUG
+        guard ProcessInfo.processInfo.arguments.contains("-dumpHistoryAuthors") else { return }
+        Task {
+            try? await Task.sleep(for: .seconds(12))
+            for author in activity?.recentAuthors() ?? [] {
+                syncLog.notice("历史作者 \(author, privacy: .public)")
+            }
+        }
+        #endif
     }
 
     /// 账号变过时，把旧库以 `.none` 打开并导出全部看板。返回 `nil` 表示备份失败。

@@ -1,3 +1,4 @@
+import CloudKit
 import CoreData
 import Foundation
 import Observation
@@ -49,12 +50,16 @@ public final class SyncStatusMonitor {
     public var onEvent: (@MainActor (String) -> Void)?
 
     private var observer: NSObjectProtocol?
+    private var accountObserver: NSObjectProtocol?
+    private let containerIdentifier: String?
     private var lastSyncedAt: Date?
     private var pendingWrite = false
+    private var pendingSince: Date?
     private var accountStatus: CloudAccountStatus
 
-    public init(accountStatus: CloudAccountStatus) {
+    public init(accountStatus: CloudAccountStatus, containerIdentifier: String? = nil) {
         self.accountStatus = accountStatus
+        self.containerIdentifier = containerIdentifier
         status = Self.status(for: accountStatus)
         source = "账号状态"
     }
@@ -79,6 +84,26 @@ public final class SyncStatusMonitor {
         }
         status = Self.status(for: accountStatus)
         source = "账号状态"
+
+        accountObserver = NotificationCenter.default.addObserver(
+            forName: .CKAccountChanged,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                await self?.refreshAccountStatus()
+            }
+        }
+    }
+
+    /// 账号在运行中变化时重新取状态。完整的切换流程在下次启动处理。
+    private func refreshAccountStatus() async {
+        guard let containerIdentifier else { return }
+        let latest = await CloudAccount.status(containerIdentifier: containerIdentifier)
+        accountStatus = latest
+        status = Self.status(for: latest)
+        source = "账号状态"
+        onEvent?("账号状态变化：\(latest.displayText)")
     }
 
     /// 本机写入后调用。导出事件开始前显示「等待上传」。
@@ -86,6 +111,7 @@ public final class SyncStatusMonitor {
         guard status != .disabled else { return }
         if case .syncing = status { return }
         pendingWrite = true
+        pendingSince = .now
         status = .pending
         source = "本机写入"
     }
@@ -93,12 +119,20 @@ public final class SyncStatusMonitor {
     /// 回到前台时调用，用于事件通知不可用时的兜底。
     public func noteForeground() {
         guard status != .disabled else { return }
-        if pendingWrite {
+        // 事件丢失时不要把「等待上传」永远挂着：距上次修改超过 20 秒就按已SYNC显示，
+        // 并在来源里写明是推断。真正在传的状态由事件通知覆盖。
+        if let since = pendingSince, Date.now.timeIntervalSince(since) > 20 {
+            pendingWrite = false
+            pendingSince = nil
+            status = .idle(lastSyncedAt)
+            source = "回到前台（未收到事件）"
+        } else if pendingWrite {
             status = .pending
+            source = "回到前台"
         } else {
             status = .idle(lastSyncedAt)
+            source = "回到前台"
         }
-        source = "回到前台"
     }
 
     private func handle(_ event: NSPersistentCloudKitContainer.Event) {
@@ -112,6 +146,7 @@ public final class SyncStatusMonitor {
         if event.succeeded {
             lastSyncedAt = event.endDate
             pendingWrite = false
+            pendingSince = nil
             status = .idle(lastSyncedAt)
             source = "SYNC事件"
             onEvent?("完成 \(phase.rawValue)")

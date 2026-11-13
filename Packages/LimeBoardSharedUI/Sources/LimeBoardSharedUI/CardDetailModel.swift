@@ -35,10 +35,35 @@ public final class CardDetailModel {
         detail?.coverImageName.flatMap(images.coverImage(named:))
     }
 
+    /// 上次从仓储读回来的标题与描述。判断「有没有草稿」时和它比，不和最新的比。
+    private var loadedTitle = ""
+    private var loadedNotes = ""
+
     public func reload() {
+        apply(preservingDrafts: false)
+    }
+
+    /// 远端有变化时调用：标题或描述有未提交的输入就不覆盖它们。
+    ///
+    /// 其余字段（标签、清单、评论、到期时间）照常重读——那些没有草稿概念。
+    public func reloadPreservingDrafts() {
+        apply(preservingDrafts: true)
+    }
+
+    private func apply(preservingDrafts: Bool) {
+        let hasTitleDraft = titleDraft != loadedTitle
+        let hasNotesDraft = notesDraft != loadedNotes
+
         detail = try? repository.cardDetail(cardID)
-        titleDraft = detail?.title ?? ""
-        notesDraft = detail?.notes ?? ""
+
+        if !(preservingDrafts && hasTitleDraft) {
+            loadedTitle = detail?.title ?? ""
+            titleDraft = loadedTitle
+        }
+        if !(preservingDrafts && hasNotesDraft) {
+            loadedNotes = detail?.notes ?? ""
+            notesDraft = loadedNotes
+        }
         if let boardID = detail?.boardID {
             boardLabels = (try? repository.labelList(in: boardID)) ?? []
             columns = (try? repository.columns(in: boardID)) ?? []

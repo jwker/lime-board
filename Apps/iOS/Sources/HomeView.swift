@@ -103,6 +103,7 @@ struct HomeView: View {
             Text(model.accountNotice ?? "")
         }
         .onChange(of: model.dataGeneration) { reload() }
+        .onChange(of: model.generation) { reload() }
         .task {
             reload()
             if ProcessInfo.processInfo.arguments.contains("-openFirstBoard"),

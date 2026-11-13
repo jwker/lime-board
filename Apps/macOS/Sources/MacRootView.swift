@@ -32,6 +32,7 @@ struct MacRootView: View {
                 }
         }
         .environment(\.locale, Locale(identifier: "zh_Hans_CN"))
+        .onChange(of: model.generation) { model.reload() }
         .alert(
             "iCloud 账号已变化",
             isPresented: Binding(
@@ -152,7 +153,11 @@ struct MacBoardScreen: View {
                         NavigationStack {
                             Group {
                                 if let diagnostics = model.diagnostics {
-                                    SyncDiagnosticsView(diagnostics: diagnostics) {
+                                    SyncDiagnosticsView(
+                                        diagnostics: diagnostics,
+                                        statusText: model.syncStatusText,
+                                        statusSource: model.syncStatusSource
+                                    ) {
                                         Task { await model.refreshSyncDiagnostics() }
                                     }
                                 } else {
@@ -204,7 +209,7 @@ struct MacBoardScreen: View {
                             repository: repository,
                             images: model.images
                         )
-                        CardDetailView(model: detailModel) {
+                        CardDetailView(model: detailModel, refreshToken: model.generation) {
                             coverDetailModel = detailModel
                             showsCoverImporter = true
                         }
@@ -216,6 +221,7 @@ struct MacBoardScreen: View {
             }
         }
         .task(id: boardID) { reload() }
+        .onChange(of: model.generation) { reload() }
     }
 
     @ToolbarContentBuilder
