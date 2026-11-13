@@ -17,6 +17,8 @@ public nonisolated enum CloudAccountStatus: Equatable, Sendable {
     case failed(String)
     /// `local` 配置，不连 CloudKit。
     case notConfigured
+    /// 当前配置本该SYNC，但以 `.none` 打开（降级或验证用）。
+    case disabled
 
     /// 诊断页显示的中文。
     public var displayText: String {
@@ -28,6 +30,7 @@ public nonisolated enum CloudAccountStatus: Equatable, Sendable {
         case .undetermined: "无法确定账号状态"
         case .failed(let reason): "读取失败：\(reason)"
         case .notConfigured: "仅保存在本机"
+        case .disabled: "SYNC已停用（本机数据）"
         }
     }
 }

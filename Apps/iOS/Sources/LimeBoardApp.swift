@@ -30,6 +30,8 @@ final class AppModel {
 
     private(set) var state: State
     let profile: SyncProfile
+    /// 以 `.none` 打开同一个数据库，不连 CloudKit。降级阶梯的验证入口，仅 Debug 可由启动参数打开。
+    let syncDisabled: Bool
     let imageStore: ImageStore?
     private(set) var diagnostics: SyncDiagnostics?
     private(set) var accountNotice: String?
@@ -37,8 +39,10 @@ final class AppModel {
 
     init() {
         let profile = Self.resolveProfile()
+        let syncDisabled = Self.resolveSyncDisabled()
         self.profile = profile
-        Self.logStartup(profile: profile)
+        self.syncDisabled = syncDisabled
+        Self.logStartup(profile: profile, syncDisabled: syncDisabled)
         let store = (try? ImageStore.root(for: profile)).map(ImageStore.init(root:))
         imageStore = store
         images = MediaImages(store: store)
@@ -47,7 +51,7 @@ final class AppModel {
             if args.contains("-resetStore") {
                 try? ModelContainerFactory.eraseStore(for: profile)
             }
-            let repository = try ModelContainerFactory.makeRepository(for: profile)
+            let repository = try ModelContainerFactory.makeRepository(for: profile, disableSync: syncDisabled)
             if args.contains("-seedDemo") {
                 try? DemoSeeder.seed(
                     into: repository,
@@ -57,6 +61,7 @@ final class AppModel {
             }
             state = .ready(repository)
         } catch {
+            syncLog.error("打开数据库失败 \(error.localizedDescription, privacy: .public)")
             state = .failed(error.localizedDescription)
         }
         Task { await refreshSyncDiagnostics() }
@@ -72,6 +77,10 @@ final class AppModel {
 
     /// 读账号状态、刷新诊断字段，并在账号变过时先导出备份再提示。
     func refreshSyncDiagnostics() async {
+        if syncDisabled {
+            diagnostics = SyncDiagnosticsBuilder.make(profile: profile, accountStatus: .disabled)
+            return
+        }
         guard let identifier = profile.containerIdentifier else {
             diagnostics = SyncDiagnosticsBuilder.make(profile: profile, accountStatus: .notConfigured)
             return
@@ -133,11 +142,20 @@ final class AppModel {
     }
 
     /// 启动时打印一行：当前连的是哪份数据。防误用的第二层，调试时看控制台就能确认。
-    private static func logStartup(profile: SyncProfile) {
+    private static func logStartup(profile: SyncProfile, syncDisabled: Bool) {
         let database = (try? ModelContainerFactory.storeURL(for: profile))?.path ?? "未知"
         let media = (try? ImageStore.root(for: profile))?.path ?? "未知"
-        let container = profile.containerIdentifier ?? "无"
+        let container = syncDisabled ? "已停用" : (profile.containerIdentifier ?? "无")
         syncLog.notice("SYNC配置 \(profile.rawValue, privacy: .public) 容器 \(container, privacy: .public) 数据库 \(database, privacy: .public) 图片 \(media, privacy: .public)")
+    }
+
+    /// `-syncDisabled` 只给 Debug 用：验证「同一个库带与不带 CloudKit 各打开一次」。
+    private static func resolveSyncDisabled() -> Bool {
+        #if DEBUG
+        return ProcessInfo.processInfo.arguments.contains("-syncDisabled")
+        #else
+        return false
+        #endif
     }
 
 }

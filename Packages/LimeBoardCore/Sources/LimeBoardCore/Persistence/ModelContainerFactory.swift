@@ -39,13 +39,17 @@ public nonisolated enum ModelContainerFactory {
     }
 
     /// 按SYNC配置打开库：数据库文件与 CloudKit 数据库都由配置决定。
+    ///
+    /// `disableSync` 用同一个数据库文件、换成 `.none` 打开，是降级阶梯的入口：
+    /// 带 CloudKit 的容器建失败时，用户至少还能看到本机数据。
     public static func persistent(
         for profile: SyncProfile,
+        disableSync: Bool = false,
         fileManager: FileManager = .default
     ) throws -> ModelContainer {
         try persistent(
             at: storeURL(for: profile, fileManager: fileManager),
-            cloudKitDatabase: cloudKitDatabase(for: profile)
+            cloudKitDatabase: disableSync ? .none : cloudKitDatabase(for: profile)
         )
     }
 
@@ -84,9 +88,10 @@ public nonisolated enum ModelContainerFactory {
     @MainActor
     public static func makeRepository(
         for profile: SyncProfile,
+        disableSync: Bool = false,
         fileManager: FileManager = .default
     ) throws -> SwiftDataBoardRepository {
-        SwiftDataBoardRepository(container: try persistent(for: profile, fileManager: fileManager))
+        SwiftDataBoardRepository(container: try persistent(for: profile, disableSync: disableSync, fileManager: fileManager))
     }
 
     /// 预览与测试用的仓储：内存存储，进程退出即丢弃。
