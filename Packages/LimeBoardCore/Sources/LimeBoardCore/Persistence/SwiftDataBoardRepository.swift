@@ -8,12 +8,19 @@ public final class SwiftDataBoardRepository: BoardRepository {
     private let container: ModelContainer
     private let context: ModelContext
     private let clock: @Sendable () -> Date
+    /// 每次成功落盘后调用，用来把「本机有改动」告诉SYNC状态。
+    private let onWrite: (@MainActor () -> Void)?
 
     /// 时间来源可以注入，测试里用固定值获得可断言的顺序与时间戳。
-    public init(container: ModelContainer, clock: @escaping @Sendable () -> Date = { .now }) {
+    public init(
+        container: ModelContainer,
+        clock: @escaping @Sendable () -> Date = { .now },
+        onWrite: (@MainActor () -> Void)? = nil
+    ) {
         self.container = container
         context = container.mainContext
         self.clock = clock
+        self.onWrite = onWrite
     }
 
     private var now: Date { clock() }
@@ -21,7 +28,10 @@ public final class SwiftDataBoardRepository: BoardRepository {
     // MARK: - 存取基础
 
     private func save() throws {
-        if context.hasChanges { try context.save() }
+        if context.hasChanges {
+            try context.save()
+            onWrite?()
+        }
     }
 
     private func validatedName(_ name: String) throws -> String {

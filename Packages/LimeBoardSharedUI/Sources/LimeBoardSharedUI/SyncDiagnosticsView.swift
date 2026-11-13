@@ -7,14 +7,28 @@ import SwiftUI
 public struct SyncDiagnosticsView: View {
     public let diagnostics: SyncDiagnostics
     public let onRefresh: (@MainActor () -> Void)?
+    public let statusText: String
+    public let statusSource: String
 
-    public init(diagnostics: SyncDiagnostics, onRefresh: (@MainActor () -> Void)? = nil) {
+    public init(
+        diagnostics: SyncDiagnostics,
+        statusText: String = "",
+        statusSource: String = "",
+        onRefresh: (@MainActor () -> Void)? = nil
+    ) {
         self.diagnostics = diagnostics
         self.onRefresh = onRefresh
+        self.statusText = statusText
+        self.statusSource = statusSource
     }
 
     public var body: some View {
         List {
+            Section("SYNC状态") {
+                row("当前", statusText.isEmpty ? "—" : statusText)
+                row("来源", statusSource.isEmpty ? "—" : statusSource)
+            }
+
             Section("SYNC配置") {
                 row("配置", diagnostics.profile.rawValue)
                 row("容器", diagnostics.containerIdentifier ?? "无")
