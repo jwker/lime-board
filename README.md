@@ -124,7 +124,9 @@ xcrun simctl launch booted com.limeboard.app -seedDemo -openFirstBoard
 
 ## 当前进度
 
-已完成业务核心与工程骨架：数据层（八个实体、排序键、仓储、图片存储、JSON 导出）有 84 个单元测试；两端应用能启动、读写数据并渲染看板页。界面目前是最小可用版本，拖拽、卡片详情、背景选择器等按技术方案第 17 节的三项验证逐个推进。
+已完成业务核心与工程骨架：数据层（八个实体、排序键、仓储、图片存储、JSON 导出）与 CloudKit SYNC的 P0/P1（配置与隔离、单设备往返）有 106 个单元测试；两端应用能启动、读写数据并渲染看板页，Debug 构建连开发容器、Release 构建连生产容器。界面目前是最小可用版本。
+
+SYNC的后续阶段（状态机与界面刷新、图片SYNC、生产发布）见 `docs/cloudkit-sync-design.md` 第 15 节。运行 `scripts/check-sync.sh` 可以随时确认当前构建连的是哪个容器。
 
 ## 文档
 
