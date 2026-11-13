@@ -8,10 +8,30 @@ public final class ArchiveModel {
     public struct Group: Identifiable {
         public var id: UUID
         public var spaceName: String
+        /// 这个空间本身已归档。分组标题要标出来，免得和「空间」组里的同名项混淆。
+        public var isArchived: Bool
         public var boards: [BoardSummary]
         public var columns: [ColumnSummary]
         public var cards: [CardSummary]
         public var labels: [LabelSummary]
+
+        init(
+            id: UUID,
+            spaceName: String,
+            isArchived: Bool = false,
+            boards: [BoardSummary] = [],
+            columns: [ColumnSummary] = [],
+            cards: [CardSummary] = [],
+            labels: [LabelSummary] = []
+        ) {
+            self.id = id
+            self.spaceName = spaceName
+            self.isArchived = isArchived
+            self.boards = boards
+            self.columns = columns
+            self.cards = cards
+            self.labels = labels
+        }
 
         public var isEmpty: Bool {
             boards.isEmpty && columns.isEmpty && cards.isEmpty && labels.isEmpty
@@ -24,6 +44,8 @@ public final class ArchiveModel {
 
     private let repository: SwiftDataBoardRepository
     public private(set) var groups: [Group] = []
+    /// 已归档的空间本身。它们不在首页上，只在这里恢复。
+    public private(set) var archivedSpaces: [SpaceSummary] = []
 
     public init(repository: SwiftDataBoardRepository) {
         self.repository = repository
@@ -34,24 +56,21 @@ public final class ArchiveModel {
 
     public func reload() {
         var result: [Group] = []
-        for space in (try? repository.spaceList()) ?? [] {
+        let spaces = (try? repository.spaceList()) ?? []
+        let archived = (try? repository.archivedSpaces()) ?? []
+        archivedSpaces = archived
+
+        for space in spaces + archived {
             var group = Group(
                 id: space.id,
                 spaceName: space.name,
-                boards: (try? repository.archivedBoards(in: space.id)) ?? [],
-                columns: [],
-                cards: [],
-                labels: []
+                isArchived: space.archivedAt != nil
             )
             // 列、卡片、标签挂在看板下，所以要把归档与未归档的看板都走一遍。
             let boards = ((try? repository.boards(in: space.id)) ?? [])
                 + ((try? repository.archivedBoards(in: space.id)) ?? [])
-            for board in group.boards {
-                group.columns += (try? repository.archivedColumns(in: board.id)) ?? []
-                group.cards += (try? repository.archivedCards(in: board.id)) ?? []
-                group.labels += (try? repository.archivedLabels(in: board.id)) ?? []
-            }
-            for board in boards where !group.boards.contains(where: { $0.id == board.id }) {
+            group.boards = boards.filter { $0.archivedAt != nil }
+            for board in boards {
                 group.columns += (try? repository.archivedColumns(in: board.id)) ?? []
                 group.cards += (try? repository.archivedCards(in: board.id)) ?? []
                 group.labels += (try? repository.archivedLabels(in: board.id)) ?? []
@@ -61,19 +80,42 @@ public final class ArchiveModel {
         groups = result
     }
 
+    public func restore(space id: UUID) { restore(.init(.space, id)) }
     public func restore(board id: UUID) { restore(.init(.board, id)) }
     public func restore(column id: UUID) { restore(.init(.column, id)) }
     public func restore(card id: UUID) { restore(.init(.card, id)) }
     public func restore(label id: UUID) { restore(.init(.label, id)) }
 
+    /// 恢复一个对象。只恢复这一个：空间归档不连带恢复它下面归档的看板、列、卡片。
     private func restore(_ ref: ObjectRef) {
         try? repository.restore(ref)
         reload()
     }
 }
 
+/// 归档时间的文案。刚刚归档的说「刚刚」，再往前用相对时间。
+enum ArchiveTimeFormat {
+    static let locale = Locale(identifier: "zh_Hans_CN")
+
+    static func text(_ date: Date, now: Date = .now) -> String {
+        if now.timeIntervalSince(date) < 60 { return "刚刚" }
+        let formatter = RelativeDateTimeFormatter()
+        formatter.locale = locale
+        formatter.unitsStyle = .short
+        return formatter.localizedString(for: date, relativeTo: now)
+    }
+}
+
 /// 归档列表界面。入口在首页菜单里，恢复后自动刷新。
 public struct ArchiveView: View {
+    /// 归档列表里的一条记录。所在位置由分组标题承担，行里只放名称、细节与归档时间。
+    private struct Item: Identifiable {
+        var id: UUID
+        var name: String
+        var detail: String
+        var archivedAt: Date?
+    }
+
     @Bindable private var model: ArchiveModel
     @Environment(\.dismiss) private var dismiss
     private let onRestored: () -> Void
@@ -86,27 +128,48 @@ public struct ArchiveView: View {
     public var body: some View {
         NavigationStack {
             Group {
-                if model.groups.isEmpty {
-                    EmptyStateView(title: "没有归档", message: "归档的看板、列、卡片和标签会出现在这里。")
+                if model.groups.isEmpty && model.archivedSpaces.isEmpty {
+                    EmptyStateView(title: "没有归档", message: "归档的空间、看板、列、卡片和标签会出现在这里。")
                 } else {
                     List {
+                        if !model.archivedSpaces.isEmpty {
+                            Section("空间") {
+                                ForEach(model.archivedSpaces) { space in
+                                    row(
+                                        Item(
+                                            id: space.id,
+                                            name: space.name,
+                                            detail: "",
+                                            archivedAt: space.archivedAt
+                                        )
+                                    ) {
+                                        model.restore(space: space.id)
+                                        onRestored()
+                                    }
+                                }
+                            }
+                        }
                         ForEach(model.groups) { group in
-                            Section(group.spaceName) {
+                            Section(group.isArchived ? "\(group.spaceName)（已归档）" : group.spaceName) {
                                 if !group.boards.isEmpty {
-                                    rows(title: "看板", items: group.boards.map { ($0.id, $0.name, "\($0.cardCount) 张卡片") },
-                                         restore: model.restore(board:))
+                                    rows(title: "看板", items: group.boards.map {
+                                        Item(id: $0.id, name: $0.name, detail: "\($0.cardCount) 张卡片", archivedAt: $0.archivedAt)
+                                    }, restore: model.restore(board:))
                                 }
                                 if !group.columns.isEmpty {
-                                    rows(title: "列", items: group.columns.map { ($0.id, $0.name, "\($0.cardCount) 张卡片") },
-                                         restore: model.restore(column:))
+                                    rows(title: "列", items: group.columns.map {
+                                        Item(id: $0.id, name: $0.name, detail: "\($0.cardCount) 张卡片", archivedAt: $0.archivedAt)
+                                    }, restore: model.restore(column:))
                                 }
                                 if !group.cards.isEmpty {
-                                    rows(title: "卡片", items: group.cards.map { ($0.id, $0.title, "") },
-                                         restore: model.restore(card:))
+                                    rows(title: "卡片", items: group.cards.map {
+                                        Item(id: $0.id, name: $0.title, detail: "", archivedAt: $0.archivedAt)
+                                    }, restore: model.restore(card:))
                                 }
                                 if !group.labels.isEmpty {
-                                    rows(title: "标签", items: group.labels.map { ($0.id, $0.name.isEmpty ? "未命名标签" : $0.name, "") },
-                                         restore: model.restore(label:))
+                                    rows(title: "标签", items: group.labels.map {
+                                        Item(id: $0.id, name: $0.name.isEmpty ? "未命名标签" : $0.name, detail: "", archivedAt: $0.archivedAt)
+                                    }, restore: model.restore(label:))
                                 }
                             }
                         }
@@ -126,28 +189,45 @@ public struct ArchiveView: View {
     @ViewBuilder
     private func rows(
         title: String,
-        items: [(UUID, String, String)],
+        items: [Item],
         restore: @escaping (UUID) -> Void
     ) -> some View {
         Text(title)
             .font(.caption)
             .foregroundStyle(.secondary)
-        ForEach(items, id: \.0) { id, name, detail in
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(name)
-                    if !detail.isEmpty {
-                        Text(detail).font(.caption2).foregroundStyle(.secondary)
-                    }
-                }
-                Spacer()
-                Button("恢复") {
-                    restore(id)
-                    onRestored()
-                }
-                .font(.footnote)
-                .accessibilityIdentifier("restore-\(name)")
+        ForEach(items) { item in
+            row(item) {
+                restore(item.id)
+                onRestored()
             }
+        }
+    }
+
+    @ViewBuilder
+    private func row(_ item: Item, restore: @escaping () -> Void) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.name)
+                if !item.detail.isEmpty || item.archivedAt != nil {
+                    HStack(spacing: 4) {
+                        if !item.detail.isEmpty {
+                            Text(item.detail)
+                        }
+                        if item.archivedAt != nil {
+                            if !item.detail.isEmpty {
+                                Text("·")
+                            }
+                            Text(ArchiveTimeFormat.text(item.archivedAt!))
+                        }
+                    }
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                }
+            }
+            Spacer()
+            Button("恢复", action: restore)
+                .font(.footnote)
+                .accessibilityIdentifier("restore-\(item.name)")
         }
     }
 }
