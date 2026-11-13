@@ -161,4 +161,17 @@ struct UndoCenterTests {
         clock.advance(3)
         #expect(center.remaining == nil)
     }
+
+    @Test("仓储里的改动不会自己变成待撤销动作")
+    func remoteChangeDoesNotRegister() throws {
+        let fixture = try Fixture()
+        let clock = MovableClock()
+        let center = UndoCenter(repository: fixture.repository, clock: { clock.now })
+
+        // 相当于另一端归档了这张卡：数据变了，但撤销中心不该多出一条记录。
+        try fixture.repository.archiveCard(fixture.cards[0])
+
+        #expect(center.pending == nil)
+        #expect(center.undo() == .failed(.expired))
+    }
 }

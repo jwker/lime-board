@@ -7,6 +7,7 @@ enum MacBoardSheet: Identifiable {
     case search
     case background
     case archive
+    case settings
     case syncDiagnostics
 
     var id: String {
@@ -14,6 +15,7 @@ enum MacBoardSheet: Identifiable {
         case .search: "search"
         case .background: "background"
         case .archive: "archive"
+        case .settings: "settings"
         case .syncDiagnostics: "syncDiagnostics"
         }
     }
@@ -159,6 +161,16 @@ struct MacBoardScreen: View {
                             }
                         )
                         .frame(minWidth: 460, minHeight: 560)
+                    case .settings:
+                        NavigationStack {
+                            SyncSettingsView(
+                                statusText: model.syncStatusText,
+                                statusSource: model.syncStatusSource,
+                                diagnostics: model.diagnostics,
+                                onRefresh: { Task { await model.refreshSyncDiagnostics() } }
+                            )
+                        }
+                        .frame(minWidth: 420, minHeight: 200)
                     case .syncDiagnostics:
                         NavigationStack {
                             Group {
@@ -267,6 +279,7 @@ struct MacBoardScreen: View {
                     }
                 }
                 Button("归档…", systemImage: "archivebox") { sheet = .archive }
+                Button("设置…", systemImage: "gearshape") { sheet = .settings }
                 Button("SYNC诊断…", systemImage: "stethoscope") { sheet = .syncDiagnostics }
                 Divider()
                 Button("归档该看板", systemImage: "archivebox") {

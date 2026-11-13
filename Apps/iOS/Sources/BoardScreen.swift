@@ -503,26 +503,19 @@ private struct BottomBarHeightKey: PreferenceKey {
     }
 }
 
-/// 设置页。目前只有SYNC诊断，其余设置项定稿后再加。
+/// 设置页。SYNC状态只给一行摘要，细节在SYNC诊断页。
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
-            Group {
-                if let diagnostics = model.diagnostics {
-                    SyncDiagnosticsView(
-                        diagnostics: diagnostics,
-                        statusText: model.syncStatusText,
-                        statusSource: model.syncStatusSource
-                    ) {
-                        Task { await model.refreshSyncDiagnostics() }
-                    }
-                } else {
-                    EmptyStateView(title: "SYNC诊断", message: "正在读取当前配置…")
-                }
-            }
+            SyncSettingsView(
+                statusText: model.syncStatusText,
+                statusSource: model.syncStatusSource,
+                diagnostics: model.diagnostics,
+                onRefresh: { Task { await model.refreshSyncDiagnostics() } }
+            )
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("完成") { dismiss() }

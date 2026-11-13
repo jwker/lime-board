@@ -72,7 +72,8 @@ public struct CardDetailView: View {
                 }
             }
             .overlay {
-                if model.detail == nil {
+                // 另一端把这张卡归档了，本机读到的是已归档的记录，也一样盖上提示。
+                if model.detail == nil || model.isArchived {
                     EmptyStateView(
                         title: "卡片已归档",
                         message: "这张卡片已在其他设备或本机被归档，不能继续编辑。",

@@ -51,6 +51,13 @@ public final class CardDetailModel {
         detail?.coverImageName.flatMap(images.coverImage(named:))
     }
 
+    /// 卡片已被归档。本机归档与另一端归档都算。
+    ///
+    /// 归档后这张卡不该再能编辑：详情页据此盖上「卡片已归档」并停掉草稿写回。
+    public var isArchived: Bool {
+        detail?.archivedAt != nil
+    }
+
     public func reload() {
         apply(preservingDrafts: false)
     }
@@ -90,6 +97,8 @@ public final class CardDetailModel {
     // MARK: - 基本字段
 
     public func commitTitle() {
+        // 归档的卡片不再写回草稿：它已经被收起来了，写了也看不见。
+        guard !isArchived else { return }
         let trimmed = titleDraft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, trimmed != detail?.title else {
             isApplying = true
@@ -103,6 +112,7 @@ public final class CardDetailModel {
     }
 
     public func commitNotes() {
+        guard !isArchived else { return }
         guard notesDraft != detail?.notes else { return }
         try? repository.setNotes(notesDraft, of: cardID)
         reload()
@@ -236,6 +246,9 @@ public final class CardDetailModel {
     }
 
     public func archive() {
+        // 先把草稿写回去：归档之后这张卡就收起来了，没提交的输入会跟着一起收进去。
+        commitTitle()
+        commitNotes()
         do {
             try repository.archiveCard(cardID)
         } catch {

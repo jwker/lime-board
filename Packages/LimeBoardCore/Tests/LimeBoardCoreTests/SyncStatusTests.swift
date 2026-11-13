@@ -53,4 +53,12 @@ struct SyncStatusTests {
         #expect(SyncStatus.pending.displayText == "等待上传")
         #expect(SyncStatus.error("网络不可用", .now).displayText == "SYNC失败：网络不可用")
     }
+
+    @Test("一分钟内SYNC过显示「刚刚」，不显示「0 秒钟后」")
+    func justSynced() {
+        #expect(SyncStatus.idle(.now).displayText == "上次SYNC：刚刚")
+        // 事件结束时间略微超前也按刚刚算。
+        #expect(SyncStatus.idle(.now.addingTimeInterval(30)).displayText == "上次SYNC：刚刚")
+        #expect(SyncStatus.idle(.now.addingTimeInterval(-300)).displayText.contains("分钟前"))
+    }
 }

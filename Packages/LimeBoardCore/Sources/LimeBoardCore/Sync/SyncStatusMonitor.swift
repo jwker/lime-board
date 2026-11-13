@@ -191,9 +191,13 @@ public extension SyncStatus {
             return "未连接 iCloud：\(reason)"
         case .idle(let date):
             guard let date else { return "已SYNC" }
+            // SYNC事件的结束时间可能略微超前于当前时间，按当前时间算。
+            let reference = min(date, .now)
+            // 一分钟内的都说「刚刚」：相对时间格式器会把它写成「0 秒钟后」，读着别扭。
+            if reference.timeIntervalSinceNow > -60 { return "上次SYNC：刚刚" }
             let formatter = RelativeDateTimeFormatter()
             formatter.locale = Locale(identifier: "zh_Hans_CN")
-            return "上次SYNC：\(formatter.localizedString(for: date, relativeTo: .now))"
+            return "上次SYNC：\(formatter.localizedString(for: reference, relativeTo: .now))"
         case .syncing(let phase):
             return "正在SYNC（\(phase.displayText)）"
         case .pending:
