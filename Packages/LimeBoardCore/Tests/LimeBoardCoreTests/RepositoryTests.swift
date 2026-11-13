@@ -114,6 +114,19 @@ struct CardTests {
         #expect(try fixture.titles(in: fixture.todoID) == ["A", "B", "C"])
     }
 
+    @Test("移进已归档的列不被仓储拦截")
+    func moveIntoArchivedColumn() throws {
+        let fixture = try Fixture()
+        let repository = fixture.repository
+        try repository.archiveColumn(fixture.doneID)
+
+        // 仓储不检查目标列的归档状态：卡片会被静默移进已归档的列。
+        // 撤销拖拽时要把卡片放回原列，所以这一条由撤销中心自己挡。
+        _ = try repository.moveCard(fixture.cards[0], to: fixture.doneID, at: 0)
+        #expect(try fixture.titles(in: fixture.doneID) == ["A"])
+        #expect(try fixture.titles(in: fixture.todoID) == ["B", "C"])
+    }
+
     @Test("同列内改顺序")
     func moveWithinColumn() throws {
         let fixture = try Fixture()

@@ -11,6 +11,7 @@ Sources/LimeBoardCore/
 ├── Persistence/   模型容器、仓储协议与 SwiftData 实现
 ├── Media/         图片降采样、模糊与文件存储
 ├── Export/        JSON 导出结构
+├── Undo/          撤销中心：记住一个待撤销动作并负责恢复
 └── Support/       文字对比度计算
 Tests/LimeBoardCoreTests/
 ```
@@ -55,3 +56,21 @@ _ = try repository.moveCard(move.cardID, to: move.sourceColumnID!, at: move.sour
 - 图片文件放 Application Support/media，库里只存文件名；文件名是内容哈希，重复选中同一张图不会占两份空间。
 - 时间来源可注入（`clock:`），生产代码用当前时间，测试用固定时间。
 - `Package.swift` 里开启了 `defaultIsolation(MainActor.self)`，默认运行在主线程；需要后台的工作显式标注。
+
+## 撤销中心
+
+`UndoCenter` 只保留一个待撤销动作，负责它的生存期与恢复：
+
+```swift
+let center = UndoCenter(repository: repository)
+center.register(.archive(ObjectRef(.board, boardID), name: "产品看板"))
+
+switch center.undo() {
+case .restored:
+    break
+case .failed(let failure):
+    print(failure.message)   // 例如「无法撤销：原列已归档」
+}
+```
+
+动作只有两类：跨列拖拽（`.move(CardMove)`）与归档（`.archive(ObjectRef, name:)`）。注册新动作会替换旧动作并重置计时，撤销之后立即清空。生存期默认 5 秒，时间来源与生存期都可以注入，测试不靠真实等待。

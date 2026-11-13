@@ -226,6 +226,8 @@ public protocol BoardRepository: AnyObject {
     func board(_ id: UUID) throws -> BoardSummary?
     func columns(in boardID: UUID) throws -> [ColumnSummary]
     func archivedColumns(in boardID: UUID) throws -> [ColumnSummary]
+    /// 按 id 读一列，含已归档的列。撤销拖拽前要确认原列还在、没被归档。
+    func column(_ id: UUID) throws -> ColumnSummary?
     func cards(inColumn columnID: UUID) throws -> [CardSummary]
     func archivedCards(in boardID: UUID) throws -> [CardSummary]
     func cardDetail(_ cardID: UUID) throws -> CardDetail?

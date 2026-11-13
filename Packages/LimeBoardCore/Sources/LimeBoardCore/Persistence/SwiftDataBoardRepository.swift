@@ -341,15 +341,7 @@ public final class SwiftDataBoardRepository: BoardRepository {
         return (board.columns ?? [])
             .filter { $0.archivedAt == nil }
             .sorted { $0.sortIdentity < $1.sortIdentity }
-            .map { column in
-                ColumnSummary(
-                    id: column.id,
-                    boardID: column.board?.id,
-                    name: column.name,
-                    cardCount: (column.cards ?? []).filter { $0.archivedAt == nil }.count,
-                    archivedAt: column.archivedAt
-                )
-            }
+            .map(summary(of:))
     }
 
     public func archivedColumns(in boardID: UUID) throws -> [ColumnSummary] {
@@ -357,15 +349,24 @@ public final class SwiftDataBoardRepository: BoardRepository {
         return (board.columns ?? [])
             .filter { $0.archivedAt != nil }
             .sorted { ($0.archivedAt ?? .distantPast) > ($1.archivedAt ?? .distantPast) }
-            .map { column in
-                ColumnSummary(
-                    id: column.id,
-                    boardID: column.board?.id,
-                    name: column.name,
-                    cardCount: (column.cards ?? []).filter { $0.archivedAt == nil }.count,
-                    archivedAt: column.archivedAt
-                )
-            }
+            .map(summary(of:))
+    }
+
+    public func column(_ id: UUID) throws -> ColumnSummary? {
+        var descriptor = FetchDescriptor<BoardColumn>(predicate: #Predicate { $0.id == id })
+        descriptor.fetchLimit = 1
+        guard let column = try context.fetch(descriptor).first else { return nil }
+        return summary(of: column)
+    }
+
+    private func summary(of column: BoardColumn) -> ColumnSummary {
+        ColumnSummary(
+            id: column.id,
+            boardID: column.board?.id,
+            name: column.name,
+            cardCount: (column.cards ?? []).filter { $0.archivedAt == nil }.count,
+            archivedAt: column.archivedAt
+        )
     }
 
     // MARK: - 卡片
