@@ -48,7 +48,9 @@ final class MacAppModel {
     let images: MediaImages
 
     /// 导航路径：空表示停在首页，放入看板 id 表示进入了看板页。
-    var path: [UUID] = []
+    var path: [UUID] = [] {
+        didSet { persistLastBoard() }
+    }
 
     init() {
         let profile = Self.resolveProfile()
@@ -141,6 +143,7 @@ final class MacAppModel {
                 )
             }
             state = .ready(repository)
+            restoreLastBoard(repository: repository)
             setupMediaSync(repository: repository)
             activity = SyncActivity(container: container)
             dumpHistoryAuthorsIfRequested()
@@ -325,6 +328,24 @@ final class MacAppModel {
             await queue.uploadNow(name: name, folder: folder)
             self.mediaNotice = queue.lastFailure
         }
+    }
+
+    /// 记住上次打开的看板：重启后回到那里（需求 17 的第 15 条）。
+    ///
+    /// 按配置分开记：开发容器与生产容器的看板 id 不是一回事。
+    private var lastBoardKey: String { "lastOpenedBoard-\(profile.rawValue)" }
+
+    private func persistLastBoard() {
+        let id = path.last
+        UserDefaults.standard.set(id?.uuidString, forKey: lastBoardKey)
+    }
+
+    /// 回到上次打开的看板。板子已经不存在就留在首页。
+    private func restoreLastBoard(repository: any BoardRepository) {
+        guard let raw = UserDefaults.standard.string(forKey: lastBoardKey),
+              let id = UUID(uuidString: raw),
+              (try? repository.board(id)) != nil else { return }
+        path = [id]
     }
 
     /// 图片同步的装配。`local` 配置不连 CloudKit，不建这些东西。
