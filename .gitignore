@@ -1,6 +1,13 @@
 # 临时产物目录：草稿、截图、报告等不进版本库的东西
 .ai/
 
+# 内部协作文件：技能定义、过程记录、协作约定，只在本机用
+.agents/
+.scratch/
+AGENTS.md
+docs/agents/
+design/limeboard/tmp/
+
 # 本机签名配置：Team ID 放这里，不进版本库
 configs/Signing.local.xcconfig
 
