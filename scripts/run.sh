@@ -63,7 +63,12 @@ cmd_mac() {
     -destination "platform=macOS" -derivedDataPath "$DERIVED" -allowProvisioningUpdates -quiet build
   osascript -e 'tell application "LimeBoard" to quit' >/dev/null 2>&1 || true
   sleep 0.3
-  open "$DERIVED/Build/Products/Debug/LimeBoard.app" --args "$@"
+  # 没有参数时不要传 --args：open 会把空字符串当成一个参数传进应用。
+  if [[ $# -gt 0 ]]; then
+    open "$DERIVED/Build/Products/Debug/LimeBoard.app" --args "$@"
+  else
+    open "$DERIVED/Build/Products/Debug/LimeBoard.app"
+  fi
   echo "已启动 macOS 版"
 }
 
@@ -110,7 +115,19 @@ cmd_sim() {
 }
 
 cmd_device() {
-  local filter="${1:-}"
+  # 第一个非选项参数是设备名片段，之后的参数原样传给应用（例如 -resetStore）。
+  local filter="" args=() seen_flag=0
+  for arg in "$@"; do
+    if [[ "$arg" == -* ]]; then
+      seen_flag=1
+      args+=("$arg")
+    elif [[ $seen_flag -eq 0 ]]; then
+      filter="$arg"
+    else
+      args+=("$arg")
+    fi
+  done
+
   local udid; udid=$(pick_device "$filter")
   if [[ -z "$udid" ]]; then
     echo "没有匹配的真机。当前连接："
@@ -123,7 +140,11 @@ cmd_device() {
     -destination "id=$udid" -derivedDataPath "$DERIVED" -allowProvisioningUpdates -quiet build
   xcrun devicectl device install app --device "$udid" \
     "$DERIVED/Build/Products/Debug-iphoneos/LimeBoard.app"
-  xcrun devicectl device process launch --device "$udid" "$(bundle_ios)"
+  # 启动参数要跟在 `--` 后面：devicectl 会把自己的选项先吃掉，
+  # 没有 `--` 时 `-resetStore` 会被当成 devicectl 的选项。
+  # --terminate-existing 保证应用是重新起的，否则已在运行的实例收不到参数。
+  xcrun devicectl device process launch --device "$udid" --terminate-existing \
+    "$(bundle_ios)" -- ${args+"${args[@]}"}
   echo "已装到真机 $udid"
 }
 
