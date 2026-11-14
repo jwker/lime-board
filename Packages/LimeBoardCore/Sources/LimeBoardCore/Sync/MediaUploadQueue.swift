@@ -1,4 +1,5 @@
 import Foundation
+import OSLog
 
 /// 待传图片的上传队列。
 ///
@@ -22,6 +23,7 @@ public final class MediaUploadQueue {
     private var uploaded: Set<String>
     private var zoneReady = false
     private var attempt = 0
+    private let log = Logger(subsystem: "com.jwker.limeboard", category: "media")
 
     public init(
         assetSync: MediaAssetSync?,
@@ -64,7 +66,19 @@ public final class MediaUploadQueue {
             lastFailure = nil
             pendingCount = max(0, pendingCount - 1)
         } catch {
-            lastFailure = SyncErrorText.message(for: error)
+            // 瞬时错误（断网、限流）不当成失败提示：下一次扫描会补上。
+            switch MediaUploadPolicy.decision(for: error, attempt: attempt) {
+            case .retry:
+                attempt += 1
+            case .splitBatch:
+                attempt += 1
+            case .stop(let reason):
+                lastFailure = reason
+                log.error("图片上传停了：\(reason, privacy: .public)")
+            case .giveUp:
+                lastFailure = SyncErrorText.message(for: error)
+                log.error("图片上传失败：\(error.localizedDescription, privacy: .public)")
+            }
         }
     }
 
@@ -109,6 +123,7 @@ public final class MediaUploadQueue {
                     attempt += 1
                 case .stop(let reason):
                     lastFailure = reason
+                    log.error("图片上传停了：\(reason, privacy: .public)")
                     return
                 case .giveUp:
                     lastFailure = SyncErrorText.message(for: error)

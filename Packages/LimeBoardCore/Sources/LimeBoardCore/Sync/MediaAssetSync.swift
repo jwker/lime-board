@@ -1,5 +1,6 @@
 import CloudKit
 import Foundation
+import OSLog
 
 /// 自定义 zone 里的图片记录。
 ///
@@ -20,6 +21,7 @@ public final class MediaAssetSync {
     private var negativeCache: [String: Date] = [:]
     /// 负缓存的时长。
     private static let negativeCacheTTL: TimeInterval = 60
+    private let log = Logger(subsystem: "com.jwker.limeboard", category: "media")
 
     public init(containerIdentifier: String, store: ImageStore) {
         self.database = CKContainer(identifier: containerIdentifier).privateCloudDatabase
@@ -42,12 +44,15 @@ public final class MediaAssetSync {
             let got = try await download(name: name, to: folder)
             if got {
                 negativeCache.removeValue(forKey: name)
+                log.debug("图片已取回：\(name, privacy: .public)")
             } else {
                 negativeCache[name] = .now
+                log.debug("云端没有这张图：\(name, privacy: .public)")
             }
             return got
         } catch {
             negativeCache[name] = .now
+            log.error("取图失败 \(name, privacy: .public)：\(error.localizedDescription, privacy: .public)")
             return false
         }
     }
@@ -84,6 +89,7 @@ public final class MediaAssetSync {
         for (_, result) in results.saveResults {
             _ = try result.get()
         }
+        log.debug("图片已上传：\(name, privacy: .public)")
     }
 
     /// 取一张原图并写进本机目录，顺带重新生成派生图。
