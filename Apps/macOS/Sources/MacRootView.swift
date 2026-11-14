@@ -78,6 +78,8 @@ struct MacBoardScreen: View {
     /// 看板页只挂一个 .sheet：同一层挂多个时只有最后一个生效。
     @State private var sheet: MacBoardSheet?
     @State private var addColumnRequest = 0
+    /// 空看板点「新建列」时先把列视图挂上来，内联输入才有地方出现。
+    @State private var isAddingFirstColumn = false
     @State private var searchText = ""
     /// 撤销提示：看板页可撤销的是拖拽与归档。
     @State private var undoPrompt: UndoPrompt?
@@ -102,13 +104,13 @@ struct MacBoardScreen: View {
                     background: board.background,
                     backgroundImage: board.background.imageName.flatMap(model.images.backgroundImage(named:))
                 ) {
-                    if columns.isEmpty {
+                    if columns.isEmpty && !isAddingFirstColumn {
                         EmptyStateView(
                             title: "还没有列",
-                            message: "用右上角菜单里的「新建列」开始。",
+                            message: "建一列，往里面放卡片。",
                             actionTitle: "新建列"
                         ) {
-                            addColumnRequest += 1
+                            requestAddColumn()
                         }
                     } else {
                         BoardColumnsView(
@@ -128,6 +130,7 @@ struct MacBoardScreen: View {
                             onAddColumn: { name in createColumn(name: name) },
                             onRenameColumn: { columnID, name in renameColumn(columnID, to: name) },
                             onArchiveColumn: { columnID in archiveColumn(columnID) },
+                            onAddColumnCancelled: { isAddingFirstColumn = false },
                             coverImage: { card in
                                 card.coverImageName.flatMap(model.images.coverImage(named:))
                             },
@@ -294,7 +297,7 @@ struct MacBoardScreen: View {
         }
         ToolbarItem(placement: .primaryAction) {
             Menu {
-                Button("新建列", systemImage: "plus") { addColumnRequest += 1 }
+                Button("新建列", systemImage: "plus") { requestAddColumn() }
                 Button("背景…", systemImage: "paintpalette") { sheet = .background }
                 if let export {
                     ShareLink(item: export, preview: SharePreview(board?.name ?? "看板")) {
@@ -339,6 +342,12 @@ struct MacBoardScreen: View {
             map[column.id] = (try? repository.cards(inColumn: column.id)) ?? []
         }
         cardsByColumn = map
+    }
+
+    /// 请求新建列。空看板时列视图还没挂载，先把它挂上，内联输入才有地方出现。
+    private func requestAddColumn() {
+        isAddingFirstColumn = true
+        addColumnRequest += 1
     }
 
     private func createColumn(name: String) {

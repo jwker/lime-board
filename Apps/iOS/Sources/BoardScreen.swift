@@ -43,6 +43,8 @@ struct BoardScreen: View {
     @State private var sheet: BoardSheet?
     /// 递增即触发看板末尾的内联新建列。
     @State private var addColumnRequest = 0
+    /// 空看板点「新建列」时先把列视图挂上来，内联输入才有地方出现。
+    @State private var isAddingFirstColumn = false
     @State private var showsCoverPicker = false
     @State private var showsBackgroundImagePicker = false
     @State private var searchText = ""
@@ -204,13 +206,13 @@ struct BoardScreen: View {
 
     @ViewBuilder
     private var content: some View {
-        if columns.isEmpty {
+        if columns.isEmpty && !isAddingFirstColumn {
             EmptyStateView(
                 title: "还没有列",
                 message: "建一列，往里面放卡片。",
                 actionTitle: "新建列"
             ) {
-                addColumnRequest += 1
+                requestAddColumn()
             }
         } else {
             BoardColumnsView(
@@ -231,6 +233,7 @@ struct BoardScreen: View {
                 onAddColumn: { name in createColumn(name: name) },
                 onRenameColumn: { columnID, name in renameColumn(columnID, to: name) },
                 onArchiveColumn: { columnID in archiveColumn(columnID) },
+                onAddColumnCancelled: { isAddingFirstColumn = false },
                 coverImage: { card in
                     card.coverImageName.flatMap(model.images.coverImage(named:))
                 },
@@ -252,7 +255,7 @@ struct BoardScreen: View {
             HStack(spacing: 18) {
                 // 只有一个菜单入口：新建列、背景、导出、设置、归档都在里面。
                 Menu {
-                    Button("新建列", systemImage: "plus") { addColumnRequest += 1 }
+                    Button("新建列", systemImage: "plus") { requestAddColumn() }
                     Button("背景…", systemImage: "paintpalette") { sheet = .background }
                     if let export {
                         ShareLink(item: export, preview: SharePreview(board?.name ?? "看板")) {
@@ -454,6 +457,12 @@ struct BoardScreen: View {
                 openDetail(first.id)
             }
         }
+    }
+
+    /// 请求新建列。空看板时列视图还没挂载，先把它挂上，内联输入才有地方出现。
+    private func requestAddColumn() {
+        isAddingFirstColumn = true
+        addColumnRequest += 1
     }
 
     private func createColumn(name: String) {

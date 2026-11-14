@@ -36,6 +36,8 @@ public struct BoardColumnsView: View {
     public var onMoveCard: ((CardDragRequest) -> Void)?
     /// 列菜单里「归档该列」的动作，参数是列的 id。为空时菜单不显示这一项。
     public var onArchiveColumn: ((UUID) -> Void)?
+    /// 内联输入被取消时回调。空看板用它把「还没有列」的空状态放回来。
+    public var onAddColumnCancelled: (() -> Void)?
     public var coverImage: (CardSummary) -> Image?
     public var mode: BoardColumnsMode
     /// 当前停留的列，用于切换视图时保持位置，以及给页码点提供状态。
@@ -44,6 +46,8 @@ public struct BoardColumnsView: View {
     public var addColumnRequest: Int
     @State private var isAddingColumn = false
     @State private var columnDraft = ""
+    /// 已经处理过的请求数。挂载时也可能带着待处理的请求，所以要记住上次处理到哪。
+    @State private var handledAddRequest = 0
 
     @Environment(\.horizontalSizeClass) private var sizeClass
 
@@ -56,6 +60,7 @@ public struct BoardColumnsView: View {
         onAddColumn: ((String) -> Void)? = nil,
         onRenameColumn: ((UUID, String) -> Void)? = nil,
         onArchiveColumn: ((UUID) -> Void)? = nil,
+        onAddColumnCancelled: (() -> Void)? = nil,
         coverImage: @escaping (CardSummary) -> Image? = { _ in nil },
         mode: BoardColumnsMode = .automatic,
         currentColumnID: Binding<UUID?> = .constant(nil),
@@ -69,6 +74,7 @@ public struct BoardColumnsView: View {
         self.onRenameColumn = onRenameColumn
         self.onMoveCard = onMoveCard
         self.onArchiveColumn = onArchiveColumn
+        self.onAddColumnCancelled = onAddColumnCancelled
         self.coverImage = coverImage
         self.mode = mode
         self._currentColumnID = currentColumnID
@@ -78,20 +84,28 @@ public struct BoardColumnsView: View {
     public var body: some View {
         ScrollViewReader { proxy in
             content
-                .onChange(of: addColumnRequest) { _, _ in
-                    // 菜单里的「新建列」：打开末尾的内联输入，并滚到可见位置。
-                    columnDraft = ""
-                    isAddingColumn = true
-                    withAnimation(.snappy(duration: 0.25)) {
-                        proxy.scrollTo(Self.addColumnAnchor, anchor: .trailing)
-                    }
-                }
+                .onAppear { openAddColumn(proxy: proxy) }
+                .onChange(of: addColumnRequest) { _, _ in openAddColumn(proxy: proxy) }
                 .onChange(of: isAddingColumn) { _, adding in
                     guard adding else { return }
                     withAnimation(.snappy(duration: 0.25)) {
                         proxy.scrollTo(Self.addColumnAnchor, anchor: .trailing)
                     }
                 }
+        }
+    }
+
+    /// 打开末尾的内联输入并滚到可见位置。
+    ///
+    /// 刚挂载时也可能带着待处理的请求：空看板点「新建列」时，看板页会先把这一列
+    /// 视图挂上来，内联输入才有地方出现。所以除了请求变化，挂载时也要看一眼。
+    private func openAddColumn(proxy: ScrollViewProxy) {
+        guard addColumnRequest > handledAddRequest else { return }
+        handledAddRequest = addColumnRequest
+        columnDraft = ""
+        isAddingColumn = true
+        withAnimation(.snappy(duration: 0.25)) {
+            proxy.scrollTo(Self.addColumnAnchor, anchor: .trailing)
         }
     }
 
@@ -225,6 +239,7 @@ public struct BoardColumnsView: View {
                 onCancel: {
                     columnDraft = ""
                     isAddingColumn = false
+                    onAddColumnCancelled?()
                 }
             )
             .padding(.vertical, Metrics.cardSpacing)
