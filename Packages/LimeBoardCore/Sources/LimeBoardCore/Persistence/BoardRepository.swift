@@ -237,4 +237,20 @@ public protocol BoardRepository: AnyObject {
 
     // 导出
     func exportBoard(_ boardID: UUID, at date: Date) throws -> Data
+
+    // 图片
+    /// 数据库里被引用的图片：卡片封面与看板背景的原图。待传集合按这个算。
+    func referencedMedia() throws -> [ReferencedMedia]
+}
+
+/// 数据库里被引用的一张图片。文件名是内容哈希，同一张图重复引用不占两份空间。
+public nonisolated struct ReferencedMedia: Hashable, Sendable {
+    public var name: String
+    /// 文件在哪个目录。同一张图既是封面又是背景时两个目录都有，这里给一个读得到的。
+    public var folder: ImageStore.Folder
+
+    public init(name: String, folder: ImageStore.Folder) {
+        self.name = name
+        self.folder = folder
+    }
 }

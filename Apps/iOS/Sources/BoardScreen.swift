@@ -371,6 +371,8 @@ struct BoardScreen: View {
         if let original = try? store.saveOriginal(data, in: .covers) {
             try? store.saveThumbnail(data, name: original.name)
             detailModel.setCover(name: original.name, aspect: .wide)
+            // 存好就传，传不传得上去不影响本机使用。
+            await model.mediaQueue?.uploadNow(name: original.name, folder: .covers)
         }
         coverPickItem = nil
         reload()
@@ -385,6 +387,7 @@ struct BoardScreen: View {
             let original = try store.saveOriginal(data, in: .backgrounds)
             try store.saveBlurredBackground(data, name: original.name)
             try repository.setBackground(.image(original.name), for: boardID)
+            await model.mediaQueue?.uploadNow(name: original.name, folder: .backgrounds)
         } catch {
             return
         }

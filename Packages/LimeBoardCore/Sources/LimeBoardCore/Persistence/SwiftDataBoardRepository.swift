@@ -777,6 +777,20 @@ public final class SwiftDataBoardRepository: BoardRepository {
         try save()
     }
 
+    public func referencedMedia() throws -> [ReferencedMedia] {
+        var result: [ReferencedMedia] = []
+        var seen = Set<String>()
+        for card in try context.fetch(FetchDescriptor<Card>()) {
+            guard let name = card.coverImageName, seen.insert(name).inserted else { continue }
+            result.append(ReferencedMedia(name: name, folder: .covers))
+        }
+        for board in try context.fetch(FetchDescriptor<Board>()) {
+            guard let name = board.backgroundImageName, seen.insert(name).inserted else { continue }
+            result.append(ReferencedMedia(name: name, folder: .backgrounds))
+        }
+        return result
+    }
+
     // MARK: - 搜索
 
     public func search(_ term: String, in boardID: UUID) throws -> [SearchHit] {

@@ -15,6 +15,11 @@ public final class MediaImages {
     /// 每解码完一张图递增，用来触发依赖它的视图刷新。
     public private(set) var revision = 0
 
+    /// 本机缺图时回调一次：上层可以据此去云端取那张图。
+    ///
+    /// 只在原图（封面与背景）缺失时回调，派生图缺失是原图还没下来的结果。
+    public var onMissingImage: ((String, ImageStore.Folder) -> Void)?
+
     private let store: ImageStore
     private let log = Logger(subsystem: "com.jwker.limeboard", category: "images")
     private var cache: [String: PlatformImage] = [:]
@@ -65,9 +70,18 @@ public final class MediaImages {
                     self.revision += 1
                 } else {
                     self.log.debug("图片缺失或无法解码：\(key, privacy: .public)")
+                    // 原图缺失才需要去云端取；派生图缺失是原图还没下来。
+                    if folder != .thumbnails {
+                        self.onMissingImage?(name, folder)
+                    }
                 }
             }
         }
+    }
+
+    /// 让依赖图片的视图重新求值。图片补齐后调一次。
+    public func invalidate() {
+        revision += 1
     }
 }
 

@@ -46,6 +46,17 @@ struct MacRootView: View {
         } message: {
             Text(model.accountNotice ?? "")
         }
+        .alert(
+            "图片没有传上去",
+            isPresented: Binding(
+                get: { model.mediaNotice != nil },
+                set: { if !$0 { model.clearMediaNotice() } }
+            )
+        ) {
+            Button("知道了") { model.clearMediaNotice() }
+        } message: {
+            Text(model.mediaNotice ?? "")
+        }
     }
 }
 

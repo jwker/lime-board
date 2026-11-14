@@ -44,6 +44,10 @@ final class AppModel {
     /// SYNC状态：事件通知、账号状态与本机写入共同决定。
     private(set) var statusMonitor: SyncStatusMonitor?
     private(set) var accountNotice: String?
+    /// 图片同步：原图传到云端，本机缺图时取回来。
+    private(set) var mediaQueue: MediaUploadQueue?
+    /// 图片同步的失败提示（配额不足等）。界面弹一次就清掉。
+    private(set) var mediaNotice: String?
     let images: MediaImages
 
     init() {
@@ -138,6 +142,7 @@ final class AppModel {
             }
             state = .ready(repository)
             activity = SyncActivity(container: container)
+            setupMediaSync(repository: repository)
             dumpHistoryAuthorsIfRequested()
         } catch {
             syncLog.error("打开数据库失败 \(error.localizedDescription, privacy: .public)")
@@ -146,7 +151,36 @@ final class AppModel {
 
         diagnostics = SyncDiagnosticsBuilder.make(profile: profile, accountStatus: status)
         accountNotice = notice
+        if notice != nil {
+            // 账号变了，云端那份图片记录属于旧账号，本机名单也要清掉。
+            mediaQueue?.resetAfterAccountChange()
+        }
         dataGeneration += 1
+    }
+
+    /// 图片同步的装配。`local` 配置不连 CloudKit，不建这些东西。
+    private func setupMediaSync(repository: any BoardRepository) {
+        guard let containerIdentifier = profile.containerIdentifier, let store = imageStore else { return }
+        let sync = MediaAssetSync(containerIdentifier: containerIdentifier, store: store)
+        let queue = MediaUploadQueue(
+            assetSync: sync,
+            store: store,
+            ledger: MediaUploadLedger(url: MediaUploadLedger.url(for: store)),
+            repository: repository
+        )
+        mediaQueue = queue
+        images.onMissingImage = { [weak self] name, folder in
+            Task { @MainActor in
+                guard let self else { return }
+                if await sync.fetchIfMissing(name: name, to: folder) {
+                    self.images.invalidate()
+                }
+            }
+        }
+        Task { @MainActor in
+            await queue.scanAndUpload()
+            self.mediaNotice = queue.lastFailure
+        }
     }
 
     /// `-dumpHistoryAuthors` 只给 Debug 用：把最近的历史事务作者打出来，确认 CloudKit 导入用哪个标识。
@@ -187,6 +221,11 @@ final class AppModel {
 
     func clearAccountNotice() {
         accountNotice = nil
+    }
+
+    /// 图片同步的提示弹过一次就清掉，不反复打扰。
+    func clearMediaNotice() {
+        mediaNotice = nil
     }
 
     /// 编译条件决定取值，Debug 构建允许 `-syncProfile` 覆盖。

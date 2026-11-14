@@ -26,6 +26,10 @@ final class MacAppModel {
     /// SYNC状态：事件通知、账号状态与本机写入共同决定。
     private(set) var statusMonitor: SyncStatusMonitor?
     private(set) var accountNotice: String?
+    /// 图片同步：原图传到云端，本机缺图时取回来。
+    private(set) var mediaQueue: MediaUploadQueue?
+    /// 图片同步的失败提示（配额不足等）。界面弹一次就清掉。
+    private(set) var mediaNotice: String?
     private(set) var spaces: [SpaceSummary] = []
     private(set) var boardsBySpace: [UUID: [BoardSummary]] = [:]
     let imageStore: ImageStore?
@@ -125,6 +129,7 @@ final class MacAppModel {
                 )
             }
             state = .ready(repository)
+            setupMediaSync(repository: repository)
             activity = SyncActivity(container: container)
             dumpHistoryAuthorsIfRequested()
         } catch {
@@ -134,6 +139,10 @@ final class MacAppModel {
 
         diagnostics = SyncDiagnosticsBuilder.make(profile: profile, accountStatus: status)
         accountNotice = notice
+        if notice != nil {
+            // 账号变了，云端那份图片记录属于旧账号，本机名单也要清掉。
+            mediaQueue?.resetAfterAccountChange()
+        }
         reload()
         dataGeneration += 1
         if args.contains("-openFirstBoard"),
@@ -220,6 +229,11 @@ final class MacAppModel {
         accountNotice = nil
     }
 
+    /// 图片同步的提示弹过一次就清掉，不反复打扰。
+    func clearMediaNotice() {
+        mediaNotice = nil
+    }
+
     var failureMessage: String? {
         if case .failed(let message) = state { return message }
         return nil
@@ -273,6 +287,7 @@ final class MacAppModel {
               let original = try? store.saveOriginal(data, in: .backgrounds) else { return }
         try? store.saveBlurredBackground(data, name: original.name)
         try? repository.setBackground(.image(original.name), for: boardID)
+        uploadMedia(name: original.name, folder: .backgrounds)
     }
 
     func clearBackground(for boardID: UUID) {
@@ -288,6 +303,41 @@ final class MacAppModel {
               let original = try? store.saveOriginal(data, in: .covers) else { return }
         try? store.saveThumbnail(data, name: original.name)
         detail.setCover(name: original.name, aspect: .wide)
+        uploadMedia(name: original.name, folder: .covers)
+    }
+
+    /// 存好就传，传不传得上去不影响本机使用。
+    private func uploadMedia(name: String, folder: ImageStore.Folder) {
+        guard let queue = mediaQueue else { return }
+        Task { @MainActor in
+            await queue.uploadNow(name: name, folder: folder)
+            self.mediaNotice = queue.lastFailure
+        }
+    }
+
+    /// 图片同步的装配。`local` 配置不连 CloudKit，不建这些东西。
+    private func setupMediaSync(repository: any BoardRepository) {
+        guard let containerIdentifier = profile.containerIdentifier, let store = imageStore else { return }
+        let sync = MediaAssetSync(containerIdentifier: containerIdentifier, store: store)
+        let queue = MediaUploadQueue(
+            assetSync: sync,
+            store: store,
+            ledger: MediaUploadLedger(url: MediaUploadLedger.url(for: store)),
+            repository: repository
+        )
+        mediaQueue = queue
+        images.onMissingImage = { [weak self] name, folder in
+            Task { @MainActor in
+                guard let self else { return }
+                if await sync.fetchIfMissing(name: name, to: folder) {
+                    self.images.invalidate()
+                }
+            }
+        }
+        Task { @MainActor in
+            await queue.scanAndUpload()
+            self.mediaNotice = queue.lastFailure
+        }
     }
 }
 
