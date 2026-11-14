@@ -1,7 +1,13 @@
-// 签名设置。模拟器与 macOS 本地运行不需要填这里。
+// 签名设置。模拟器与 macOS 本地运行不需要填 Team。
 //
-// 真机：Team 已填好，用自动签名（Xcode 会按需生成描述文件）。
+// 真机：把 Team ID 填进同目录的 Signing.local.xcconfig（那个文件不进版本库），
+// 用自动签名（Xcode 会按需生成描述文件）。
 // 手动签名（Manual）在没有写死描述文件时会报 "requires a provisioning profile"，
-// 所以这里保持 Automatic。换账号时只改 DEVELOPMENT_TEAM 即可。
-DEVELOPMENT_TEAM = YOURTEAMID
+// 所以这里保持 Automatic。换账号时只改 Signing.local.xcconfig。
+//
+// 免费的个人账号不提供 iCloud capability：填了免费账号的 Team 也能编译，
+// 但接不了 CloudKit，见 docs/tech-design.md 6.2。
 CODE_SIGN_STYLE = Automatic
+
+// 本机的 Team ID 放在这里，不进版本库。
+#include? "Signing.local.xcconfig"

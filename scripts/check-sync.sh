@@ -31,7 +31,7 @@ for f in Apps/iOS/*.entitlements Apps/macOS/*.entitlements; do
   echo "   $f"
   print_array "$f"
 done
-[ "$found" -eq 1 ] || echo "   尚未配置：Apps/ 下没有 entitlements 文件（03 号XX的产物）"
+[ "$found" -eq 1 ] || echo "   尚未配置：Apps/ 下没有 entitlements 文件"
 
 section "2. 每个构建配置用的 entitlements 与团队"
 for target in LimeBoard LimeBoardMac; do

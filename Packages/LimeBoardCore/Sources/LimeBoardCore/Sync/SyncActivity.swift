@@ -12,7 +12,7 @@ import SwiftData
 /// （在 iOS 27 上，把导入作者传进去之后本机写入仍然计数），所以不用它。
 ///
 /// 导入事务的作者标识实测是 `NSCloudKitMirroringDelegate.import`，留在这里备查。
-/// 重读的副作用（例如正在输入时被冲掉）由各界面自己的草稿规则兜住，见 P3 第 3 张XX。
+/// 重读的副作用（例如正在输入时被冲掉）由各界面自己的草稿规则兜住，见 8.4。
 @MainActor
 @Observable
 public final class SyncActivity {
