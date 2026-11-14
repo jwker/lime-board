@@ -18,92 +18,125 @@ public struct CardDetailView: View {
     }
 
     public var body: some View {
+        #if os(macOS)
+        VStack(spacing: 0) {
+            SheetTopBar(title: model.detail?.title ?? "卡片") {
+                SheetCircleButton(systemImage: "xmark", title: "关闭") { close() }
+                moreMenu
+            }
+            Divider()
+            content
+        }
+        #else
         NavigationStack {
-            List {
-                coverSection
-                titleSection
-                locationSection
-                labelsSection
-                checklistsSection
-                dueDateSection
-                notesSection
-                commentsSection
-                // 给悬浮的评论输入条留出可滚动的空白。
-                Color.clear
-                    .frame(height: 56)
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-            }
-            #if os(iOS)
-            .listStyle(.insetGrouped)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
-            // 评论输入条：试过系统的 .bottomBar，在全屏弹窗里不预留空间、
-            // 输入框被压成小胶囊，观感比自绘差，所以两端都用 safeAreaInset，
-            // 但输入框用官方的 roundedBorder 样式，不自己画边框。
-            .overlay(alignment: .bottom) { commentBar }
-            .toolbar {
-                #if os(iOS)
-                ToolbarItem(placement: .primaryAction) {
-                    EditButton()
-                }
-                #endif
-                ToolbarItem(placement: .cancellationAction) {
-                    SheetCloseButton(title: "完成") {
-                        model.commitTitle()
-                        model.commitNotes()
-                        dismiss()
+            content
+                .toolbar {
+                    ToolbarItem(placement: .primaryAction) {
+                        EditButton()
+                    }
+                    ToolbarItem(placement: .cancellationAction) {
+                        SheetCloseButton(title: "完成") { close() }
+                    }
+                    ToolbarItem(placement: .primaryAction) {
+                        moreMenu
                     }
                 }
-                ToolbarItem(placement: .primaryAction) {
-                    Menu {
-                        Button(model.detail?.isCompleted == true ? "标记未完成" : "标记完成",
-                               systemImage: "checkmark.circle") {
-                            model.toggleCompleted()
-                        }
-                        Button("归档卡片", systemImage: "archivebox", role: .destructive) {
-                            model.archive()
-                            dismiss()
-                        }
-                    } label: {
-                        Image(systemName: "ellipsis.circle")
-                    }
-                    .accessibilityIdentifier("card-menu")
+        }
+        #endif
+    }
+
+    /// 列表与浮层。两端一致。
+    private var content: some View {
+        List {
+            coverSection
+            titleSection
+            locationSection
+            labelsSection
+            checklistsSection
+            dueDateSection
+            notesSection
+            commentsSection
+            // 给悬浮的评论输入条留出可滚动的空白。
+            Color.clear
+                .frame(height: 56)
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+        }
+        #if os(iOS)
+        .listStyle(.insetGrouped)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+        // 评论输入条：试过系统的 .bottomBar，在全屏弹窗里不预留空间、
+        // 输入框被压成小胶囊，观感比自绘差，所以两端都用 safeAreaInset，
+        // 但输入框用官方的 roundedBorder 样式，不自己画边框。
+        .overlay(alignment: .bottom) { commentBar }
+        .overlay {
+            // 另一端把这张卡归档了，本机读到的是已归档的记录，也一样盖上提示。
+            if model.detail == nil || model.isArchived {
+                EmptyStateView(
+                    title: "卡片已归档",
+                    message: "这张卡片已在其他设备或本机被归档，不能继续编辑。",
+                    actionTitle: "完成"
+                ) {
+                    dismiss()
                 }
-            }
-            .overlay {
-                // 另一端把这张卡归档了，本机读到的是已归档的记录，也一样盖上提示。
-                if model.detail == nil || model.isArchived {
-                    EmptyStateView(
-                        title: "卡片已归档",
-                        message: "这张卡片已在其他设备或本机被归档，不能继续编辑。",
-                        actionTitle: "完成"
-                    ) {
-                        dismiss()
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(.regularMaterial)
-                }
-            }
-            .onChange(of: refreshToken) { model.reloadPreservingDrafts() }
-            // 下拉关闭、侧滑关闭也要把草稿写回。
-            .onDisappear {
-                model.commitTitle()
-                model.commitNotes()
-            }
-            .alert("编辑评论", isPresented: Binding(
-                get: { model.editingCommentID != nil },
-                set: { if !$0 { model.cancelEditingComment() } }
-            )) {
-                #if os(macOS)
-                TextField("评论", text: $model.editingCommentBody)
-                #else
-                TextField("评论", text: $model.editingCommentBody, axis: .vertical)
-                #endif
-                Button("保存") { model.commitEditingComment() }
-                Button("取消", role: .cancel) { model.cancelEditingComment() }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(.regularMaterial)
             }
         }
+        .onChange(of: refreshToken) { model.reloadPreservingDrafts() }
+        // 下拉关闭、侧滑关闭也要把草稿写回。
+        .onDisappear {
+            model.commitTitle()
+            model.commitNotes()
+        }
+        .alert("编辑评论", isPresented: Binding(
+            get: { model.editingCommentID != nil },
+            set: { if !$0 { model.cancelEditingComment() } }
+        )) {
+            #if os(macOS)
+            TextField("评论", text: $model.editingCommentBody)
+            #else
+            TextField("评论", text: $model.editingCommentBody, axis: .vertical)
+            #endif
+            Button("保存") { model.commitEditingComment() }
+            Button("取消", role: .cancel) { model.cancelEditingComment() }
+        }
+    }
+
+    /// 更多操作的菜单。macOS 上是顶栏里的圆形按钮，iOS 上是导航栏的菜单。
+    private var moreMenu: some View {
+        Menu {
+            Button(model.detail?.isCompleted == true ? "标记未完成" : "标记完成",
+                   systemImage: "checkmark.circle") {
+                model.toggleCompleted()
+            }
+            Button("归档卡片", systemImage: "archivebox", role: .destructive) {
+                model.archive()
+                dismiss()
+            }
+        } label: {
+            #if os(macOS)
+            Image(systemName: "ellipsis")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .frame(width: 22, height: 22)
+                .background(Circle().fill(.quaternary))
+            #else
+            Image(systemName: "ellipsis.circle")
+            #endif
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .help("更多")
+        .accessibilityIdentifier("card-menu")
+    }
+
+    /// 关闭详情：先把草稿写回去。
+    private func close() {
+        model.commitTitle()
+        model.commitNotes()
+        dismiss()
     }
 
     /// 只负责输入框本身，底部容器由平台各自决定。

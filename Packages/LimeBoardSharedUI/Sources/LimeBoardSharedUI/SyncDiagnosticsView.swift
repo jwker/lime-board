@@ -66,11 +66,14 @@ public struct SyncDiagnosticsView: View {
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .toolbar {
+            #if os(iOS)
+            // macOS 的弹窗用自绘顶栏，刷新按钮在那里。
             if let onRefresh {
                 ToolbarItem(placement: .primaryAction) {
                     Button("刷新", systemImage: "arrow.clockwise") { onRefresh() }
                 }
             }
+            #endif
         }
     }
 

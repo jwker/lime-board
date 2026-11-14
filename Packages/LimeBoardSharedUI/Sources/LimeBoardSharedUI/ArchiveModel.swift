@@ -126,59 +126,72 @@ public struct ArchiveView: View {
     }
 
     public var body: some View {
+        #if os(macOS)
+        VStack(spacing: 0) {
+            SheetTopBar(title: "归档") {
+                SheetCircleButton(systemImage: "xmark", title: "关闭") { dismiss() }
+            }
+            Divider()
+            content
+        }
+        #else
         NavigationStack {
-            Group {
-                if model.groups.isEmpty && model.archivedSpaces.isEmpty {
-                    EmptyStateView(title: "没有归档", message: "归档的空间、看板、列、卡片和标签会出现在这里。")
-                } else {
-                    List {
-                        if !model.archivedSpaces.isEmpty {
-                            Section("空间") {
-                                ForEach(model.archivedSpaces) { space in
-                                    row(
-                                        Item(
-                                            id: space.id,
-                                            name: space.name,
-                                            detail: "",
-                                            archivedAt: space.archivedAt
-                                        )
-                                    ) {
-                                        model.restore(space: space.id)
-                                        onRestored()
-                                    }
-                                }
-                            }
-                        }
-                        ForEach(model.groups) { group in
-                            Section(group.isArchived ? "\(group.spaceName)（已归档）" : group.spaceName) {
-                                if !group.boards.isEmpty {
-                                    rows(title: "看板", items: group.boards.map {
-                                        Item(id: $0.id, name: $0.name, detail: "\($0.cardCount) 张卡片", archivedAt: $0.archivedAt)
-                                    }, restore: model.restore(board:))
-                                }
-                                if !group.columns.isEmpty {
-                                    rows(title: "列", items: group.columns.map {
-                                        Item(id: $0.id, name: $0.name, detail: "\($0.cardCount) 张卡片", archivedAt: $0.archivedAt)
-                                    }, restore: model.restore(column:))
-                                }
-                                if !group.cards.isEmpty {
-                                    rows(title: "卡片", items: group.cards.map {
-                                        Item(id: $0.id, name: $0.title, detail: "", archivedAt: $0.archivedAt)
-                                    }, restore: model.restore(card:))
-                                }
-                                if !group.labels.isEmpty {
-                                    rows(title: "标签", items: group.labels.map {
-                                        Item(id: $0.id, name: $0.name.isEmpty ? "未命名标签" : $0.name, detail: "", archivedAt: $0.archivedAt)
-                                    }, restore: model.restore(label:))
-                                }
+            content
+                .navigationTitle("归档")
+                .sheetCloseButton("完成") { dismiss() }
+        }
+        #endif
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if model.groups.isEmpty && model.archivedSpaces.isEmpty {
+            EmptyStateView(title: "没有归档", message: "归档的空间、看板、列、卡片和标签会出现在这里。")
+        } else {
+            List {
+                if !model.archivedSpaces.isEmpty {
+                    Section("空间") {
+                        ForEach(model.archivedSpaces) { space in
+                            row(
+                                Item(
+                                    id: space.id,
+                                    name: space.name,
+                                    detail: "",
+                                    archivedAt: space.archivedAt
+                                )
+                            ) {
+                                model.restore(space: space.id)
+                                onRestored()
                             }
                         }
                     }
-                    .accessibilityIdentifier("archive-list")
+                }
+                ForEach(model.groups) { group in
+                    Section(group.isArchived ? "\(group.spaceName)（已归档）" : group.spaceName) {
+                        if !group.boards.isEmpty {
+                            rows(title: "看板", items: group.boards.map {
+                                Item(id: $0.id, name: $0.name, detail: "\($0.cardCount) 张卡片", archivedAt: $0.archivedAt)
+                            }, restore: model.restore(board:))
+                        }
+                        if !group.columns.isEmpty {
+                            rows(title: "列", items: group.columns.map {
+                                Item(id: $0.id, name: $0.name, detail: "\($0.cardCount) 张卡片", archivedAt: $0.archivedAt)
+                            }, restore: model.restore(column:))
+                        }
+                        if !group.cards.isEmpty {
+                            rows(title: "卡片", items: group.cards.map {
+                                Item(id: $0.id, name: $0.title, detail: "", archivedAt: $0.archivedAt)
+                            }, restore: model.restore(card:))
+                        }
+                        if !group.labels.isEmpty {
+                            rows(title: "标签", items: group.labels.map {
+                                Item(id: $0.id, name: $0.name.isEmpty ? "未命名标签" : $0.name, detail: "", archivedAt: $0.archivedAt)
+                            }, restore: model.restore(label:))
+                        }
+                    }
                 }
             }
-            .navigationTitle("归档")
-            .sheetCloseButton("完成") { dismiss() }
+            .accessibilityIdentifier("archive-list")
         }
     }
 

@@ -95,7 +95,7 @@ public struct TextPromptSheet: View {
                 .font(.headline)
             Spacer(minLength: 0)
             #if os(macOS)
-            SheetCloseButton(title: "取消") { dismiss() }
+            SheetCircleButton(systemImage: "xmark", title: "取消") { dismiss() }
             #endif
         }
     }
@@ -195,7 +195,7 @@ public struct BoardCreateSheet: View {
                 .font(.headline)
             Spacer(minLength: 0)
             #if os(macOS)
-            SheetCloseButton(title: "取消") { dismiss() }
+            SheetCircleButton(systemImage: "xmark", title: "取消") { dismiss() }
             #endif
         }
     }

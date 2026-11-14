@@ -5,6 +5,9 @@ import SwiftUI
 ///
 /// 摘要就是 `SyncStatus.displayText` 那一句。用户想知道「SYNC在不在动」时看它就够；
 /// 数据来源、容器、账号这些细节归SYNC诊断页，设置页不重复。
+///
+/// macOS 上不列「SYNC诊断」入口：那个入口在看板页的菜单里，弹窗顶部有自己画的顶栏，
+/// 塞不进导航栈。
 public struct SyncSettingsView: View {
     public let statusText: String
     /// 状态的来源，SYNC诊断页要显示它。
@@ -30,6 +33,7 @@ public struct SyncSettingsView: View {
                 LabeledContent("状态") {
                     Text(statusText.isEmpty ? "—" : statusText)
                 }
+                #if !os(macOS)
                 if let diagnostics {
                     NavigationLink("SYNC诊断") {
                         SyncDiagnosticsView(
@@ -40,10 +44,11 @@ public struct SyncSettingsView: View {
                         )
                     }
                 }
+                #endif
             }
         }
+        #if !os(macOS)
         .navigationTitle("设置")
-        #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
     }

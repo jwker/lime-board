@@ -20,17 +20,31 @@ public struct BackgroundPickerView: View {
     }
 
     public var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    gradients
-                    solids
-                    imageEntry
-                }
-                .padding(16)
+        #if os(macOS)
+        VStack(spacing: 0) {
+            SheetTopBar(title: "背景") {
+                SheetCircleButton(systemImage: "xmark", title: "关闭") { dismiss() }
             }
-            .navigationTitle("背景")
-            .sheetCloseButton("完成") { dismiss() }
+            Divider()
+            picker
+        }
+        #else
+        NavigationStack {
+            picker
+                .navigationTitle("背景")
+                .sheetCloseButton("完成") { dismiss() }
+        }
+        #endif
+    }
+
+    private var picker: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                gradients
+                solids
+                imageEntry
+            }
+            .padding(16)
         }
     }
 

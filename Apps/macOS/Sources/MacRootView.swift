@@ -132,18 +132,21 @@ struct MacBoardScreen: View {
                 .sheet(item: $sheet) { target in
                     switch target {
                     case .search:
-                        NavigationStack {
+                        VStack(spacing: 0) {
+                            // 搜索弹窗的顶栏左侧就是搜索框：系统的 .searchable 要导航栈，
+                            // 而 macOS 的弹窗用自绘顶栏，两者凑不到一行。
+                            SheetTopBar {
+                                TextField("搜卡片", text: $searchText)
+                                    .textFieldStyle(.roundedBorder)
+                            } actions: {
+                                SheetCircleButton(systemImage: "xmark", title: "关闭") { sheet = nil }
+                            }
+                            Divider()
                             SearchResultsView(query: searchText, hits: searchHits) { cardID in
                                 sheet = nil
                                 Task { @MainActor in
                                     try? await Task.sleep(for: .milliseconds(200))
                                     openDetail(cardID)
-                                }
-                            }
-                            .searchable(text: $searchText, prompt: "搜卡片")
-                            .toolbar {
-                                ToolbarItem(placement: .cancellationAction) {
-                                    SheetCloseButton(title: "完成") { sheet = nil }
                                 }
                             }
                         }
@@ -162,22 +165,28 @@ struct MacBoardScreen: View {
                         )
                         .frame(minWidth: 460, minHeight: 560)
                     case .settings:
-                        NavigationStack {
+                        VStack(spacing: 0) {
+                            SheetTopBar(title: "设置") {
+                                SheetCircleButton(systemImage: "xmark", title: "关闭") { sheet = nil }
+                            }
+                            Divider()
                             SyncSettingsView(
                                 statusText: model.syncStatusText,
                                 statusSource: model.syncStatusSource,
                                 diagnostics: model.diagnostics,
                                 onRefresh: { Task { await model.refreshSyncDiagnostics() } }
                             )
-                            .toolbar {
-                                ToolbarItem(placement: .cancellationAction) {
-                                    SheetCloseButton(title: "完成") { sheet = nil }
-                                }
-                            }
                         }
                         .frame(minWidth: 420, minHeight: 200)
                     case .syncDiagnostics:
-                        NavigationStack {
+                        VStack(spacing: 0) {
+                            SheetTopBar(title: "SYNC诊断") {
+                                SheetCircleButton(systemImage: "arrow.clockwise", title: "刷新") {
+                                    Task { await model.refreshSyncDiagnostics() }
+                                }
+                                SheetCircleButton(systemImage: "xmark", title: "关闭") { sheet = nil }
+                            }
+                            Divider()
                             Group {
                                 if let diagnostics = model.diagnostics {
                                     SyncDiagnosticsView(
@@ -190,11 +199,6 @@ struct MacBoardScreen: View {
                                 } else {
                                     ProgressView("正在读取当前配置…")
                                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                }
-                            }
-                            .toolbar {
-                                ToolbarItem(placement: .cancellationAction) {
-                                    SheetCloseButton(title: "完成") { sheet = nil }
                                 }
                             }
                         }
