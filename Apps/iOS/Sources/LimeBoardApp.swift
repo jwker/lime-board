@@ -46,6 +46,18 @@ final class AppModel {
     private(set) var accountNotice: String?
     /// 图片同步：原图传到云端，本机缺图时取回来。
     private(set) var mediaQueue: MediaUploadQueue?
+    /// 图片同步的状态：还有多少张没传上去、上次为什么失败。诊断页显示它。
+    var mediaStatusText: String {
+        guard let queue = mediaQueue else { return "" }
+        var parts: [String] = []
+        if queue.pendingCount > 0 {
+            parts.append("\(queue.pendingCount) 张待上传")
+        }
+        if let failure = queue.lastFailure {
+            parts.append(failure)
+        }
+        return parts.joined(separator: " · ")
+    }
     /// 图片同步的失败提示（配额不足等）。界面弹一次就清掉。
     private(set) var mediaNotice: String?
     let images: MediaImages

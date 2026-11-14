@@ -9,17 +9,21 @@ public struct SyncDiagnosticsView: View {
     public let onRefresh: (@MainActor () -> Void)?
     public let statusText: String
     public let statusSource: String
+    /// 图片同步的状态：还有多少张没传上去、上次为什么失败。
+    public let mediaStatus: String?
 
     public init(
         diagnostics: SyncDiagnostics,
         statusText: String = "",
         statusSource: String = "",
+        mediaStatus: String? = nil,
         onRefresh: (@MainActor () -> Void)? = nil
     ) {
         self.diagnostics = diagnostics
         self.onRefresh = onRefresh
         self.statusText = statusText
         self.statusSource = statusSource
+        self.mediaStatus = mediaStatus
     }
 
     public var body: some View {
@@ -27,6 +31,9 @@ public struct SyncDiagnosticsView: View {
             Section("SYNC状态") {
                 row("当前", statusText.isEmpty ? "—" : statusText)
                 row("来源", statusSource.isEmpty ? "—" : statusSource)
+                if let mediaStatus, !mediaStatus.isEmpty {
+                    row("图片", mediaStatus)
+                }
             }
 
             Section("SYNC配置") {

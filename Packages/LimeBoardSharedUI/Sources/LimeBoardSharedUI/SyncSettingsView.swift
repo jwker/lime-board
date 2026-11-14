@@ -13,17 +13,21 @@ public struct SyncSettingsView: View {
     /// 状态的来源，SYNC诊断页要显示它。
     public let statusSource: String
     public let diagnostics: SyncDiagnostics?
+    /// 图片同步的状态，诊断页里显示。
+    public let mediaStatus: String?
     public let onRefresh: (@MainActor () -> Void)?
 
     public init(
         statusText: String,
         statusSource: String = "",
         diagnostics: SyncDiagnostics? = nil,
+        mediaStatus: String? = nil,
         onRefresh: (@MainActor () -> Void)? = nil
     ) {
         self.statusText = statusText
         self.statusSource = statusSource
         self.diagnostics = diagnostics
+        self.mediaStatus = mediaStatus
         self.onRefresh = onRefresh
     }
 
@@ -40,6 +44,7 @@ public struct SyncSettingsView: View {
                             diagnostics: diagnostics,
                             statusText: statusText,
                             statusSource: statusSource,
+                            mediaStatus: mediaStatus,
                             onRefresh: onRefresh
                         )
                     }

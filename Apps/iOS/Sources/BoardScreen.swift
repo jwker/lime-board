@@ -517,6 +517,7 @@ struct SettingsView: View {
                 statusText: model.syncStatusText,
                 statusSource: model.syncStatusSource,
                 diagnostics: model.diagnostics,
+                mediaStatus: model.mediaStatusText,
                 onRefresh: { Task { await model.refreshSyncDiagnostics() } }
             )
             .toolbar {

@@ -185,6 +185,7 @@ struct MacBoardScreen: View {
                                 statusText: model.syncStatusText,
                                 statusSource: model.syncStatusSource,
                                 diagnostics: model.diagnostics,
+                                mediaStatus: model.mediaStatusText,
                                 onRefresh: { Task { await model.refreshSyncDiagnostics() } }
                             )
                         }
@@ -200,10 +201,12 @@ struct MacBoardScreen: View {
                             Divider()
                             Group {
                                 if let diagnostics = model.diagnostics {
+                                    let mediaStatus = model.mediaStatusText
                                     SyncDiagnosticsView(
                                         diagnostics: diagnostics,
                                         statusText: model.syncStatusText,
-                                        statusSource: model.syncStatusSource
+                                        statusSource: model.syncStatusSource,
+                                        mediaStatus: mediaStatus
                                     ) {
                                         Task { await model.refreshSyncDiagnostics() }
                                     }
