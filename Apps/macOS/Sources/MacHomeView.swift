@@ -144,7 +144,7 @@ struct MacHomeView: View {
                     Divider()
                     SyncSettingsView(statusText: model.syncStatusText)
                 }
-                .frame(minWidth: 420, minHeight: 200)
+                .frame(minWidth: 420)
             case .syncDiagnostics:
                 VStack(spacing: 0) {
                     SheetTopBar(title: "同步诊断") {
