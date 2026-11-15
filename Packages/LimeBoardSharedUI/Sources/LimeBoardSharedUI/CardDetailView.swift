@@ -142,8 +142,11 @@ public struct CardDetailView: View {
     private var coverArea: some View {
         if let image = model.coverImage {
             ZStack(alignment: .topTrailing) {
+                // 与列表页的卡片正面同一套做法：等比缩放填满封面框，再裁掉多出来的部分。
+                // 直接用 aspectRatio 的 fill 会把图拉变形，圆会变成椭圆。
                 image.resizable()
-                    .aspectRatio(coverAspect, contentMode: .fill)
+                    .scaledToFill()
+                    .aspectRatio(coverRatio, contentMode: .fit)
                     .frame(maxWidth: .infinity)
                     .clipped()
                 coverMenu
@@ -185,7 +188,8 @@ public struct CardDetailView: View {
         .accessibilityIdentifier("cover-menu")
     }
 
-    private var coverAspect: CGFloat {
+    /// 封面框的比例：宽版 16:9，方形 1:1。与列表页一致。
+    private var coverRatio: CGFloat {
         model.detail?.coverAspect == .square ? 1 : 16.0 / 9.0
     }
 
