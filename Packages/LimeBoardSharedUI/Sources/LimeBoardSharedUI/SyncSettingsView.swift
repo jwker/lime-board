@@ -9,19 +9,16 @@ import SwiftUI
 /// iOS 保持列表形态。
 public struct SyncSettingsView: View {
     public let statusText: String
-    /// 空间列表与导入导出能力。传 nil 就不显示这一节。
-    public var spaces: [SpaceSummary] = []
+    /// 导入能力。传 nil 就不显示这一节。
     public var transfer: SpaceTransfer?
     public var onImported: (UUID) -> Void = { _ in }
 
     public init(
         statusText: String,
-        spaces: [SpaceSummary] = [],
         transfer: SpaceTransfer? = nil,
         onImported: @escaping (UUID) -> Void = { _ in }
     ) {
         self.statusText = statusText
-        self.spaces = spaces
         self.transfer = transfer
         self.onImported = onImported
     }
@@ -54,11 +51,11 @@ public struct SyncSettingsView: View {
 
                 if let transfer {
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("导入导出")
+                        Text("导入")
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(.secondary)
                             .padding(.horizontal, 4)
-                        SpaceTransferSection(spaces: spaces, transfer: transfer, onImported: onImported)
+                        SpaceImportSection(transfer: transfer, onImported: onImported)
                             .padding(14)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(Palette.cardSurface, in: RoundedRectangle(cornerRadius: 12))
@@ -78,8 +75,8 @@ public struct SyncSettingsView: View {
                 }
             }
             if let transfer {
-                Section("导入导出") {
-                    SpaceTransferSection(spaces: spaces, transfer: transfer, onImported: onImported)
+                Section("导入") {
+                    SpaceImportSection(transfer: transfer, onImported: onImported)
                 }
             }
         }

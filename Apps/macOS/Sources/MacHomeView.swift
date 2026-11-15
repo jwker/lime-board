@@ -29,11 +29,25 @@ struct MacHomeView: View {
 
     /// 同一层只能挂一个 .sheet，所以首页的面板统一由这个枚举驱动。
     @State private var sheet: MacHomeSheet?
+    /// 导出完成后告诉用户写到哪儿了。
+    @State private var exportedTo: String?
+    @State private var exportError: String?
 
     /// 导入导出用的服务。仓储与图片存储都现成。
     private var spaceTransfer: SpaceTransfer? {
         guard let repository = model.repository else { return nil }
         return SpaceTransfer(repository: repository, imageStore: model.imageStore)
+    }
+
+    /// 导出一个空间。macOS 上让用户选个位置写进去。
+    private func exportSpace(_ space: SpaceSummary) {
+        guard let transfer = spaceTransfer else { return }
+        do {
+            guard let folder = try SpaceExportAction.export(space: space, transfer: transfer) else { return }
+            exportedTo = folder.path
+        } catch {
+            exportError = error.localizedDescription
+        }
     }
     /// 撤销提示：首页只归档空间这一类动作。
     @State private var undoPrompt: UndoPrompt?
@@ -65,6 +79,7 @@ struct MacHomeView: View {
                             .overlay(alignment: .topTrailing) {
                                 Menu {
                                     Button("重命名") { sheet = .renameSpace(group.space) }
+                                    Button("导出…") { exportSpace(group.space) }
                                     Button("归档", systemImage: "archivebox", role: .destructive) {
                                         archiveSpace(group.space)
                                     }
@@ -113,6 +128,22 @@ struct MacHomeView: View {
                 .accessibilityIdentifier("home-menu")
             }
         }
+        .alert("已导出", isPresented: Binding(
+            get: { exportedTo != nil },
+            set: { if !$0 { exportedTo = nil } }
+        )) {
+            Button("好") { exportedTo = nil }
+        } message: {
+            Text(exportedTo ?? "")
+        }
+        .alert("导出失败", isPresented: Binding(
+            get: { exportError != nil },
+            set: { if !$0 { exportError = nil } }
+        )) {
+            Button("好") { exportError = nil }
+        } message: {
+            Text(exportError ?? "")
+        }
         .sheet(item: $sheet) { target in
             switch target {
             case .newSpace:
@@ -150,7 +181,6 @@ struct MacHomeView: View {
                     Divider()
                     SyncSettingsView(
                         statusText: model.syncStatusText,
-                        spaces: model.spaces,
                         transfer: spaceTransfer,
                         onImported: { _ in model.reload() }
                     )

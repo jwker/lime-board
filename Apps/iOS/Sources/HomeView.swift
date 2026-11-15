@@ -10,6 +10,8 @@ enum HomeSheet: Identifiable {
     case archive
     case settings
     case syncDiagnostics
+    /// 导出的文件夹，交给分享面板。
+    case shareExport(URL)
 
     var id: String {
         switch self {
@@ -19,6 +21,7 @@ enum HomeSheet: Identifiable {
         case .archive: "archive"
         case .settings: "settings"
         case .syncDiagnostics: "syncDiagnostics"
+        case .shareExport(let url): "shareExport-\(url.path)"
         }
     }
 }
@@ -38,7 +41,6 @@ struct SettingsView: View {
         NavigationStack {
             SyncSettingsView(
                 statusText: model.syncStatusText,
-                spaces: (try? model.repository?.spaceList()) ?? [],
                 transfer: spaceTransfer
             )
                 .navigationTitle("设置")
@@ -87,7 +89,25 @@ struct SyncDiagnosticsSheet: View {
 struct HomeView: View {
     @Environment(AppModel.self) private var model
     @State private var spaces: [SpaceSummary] = []
+    @State private var exportError: String?
     @State private var boards: [UUID: [BoardSummary]] = [:]
+
+    /// 导出用的服务。仓储与图片存储都现成。
+    private var spaceTransfer: SpaceTransfer? {
+        guard let repository = model.repository else { return nil }
+        return SpaceTransfer(repository: repository, imageStore: model.imageStore)
+    }
+
+    /// 导出一个空间。写好后交给分享面板。
+    private func exportSpace(_ space: SpaceSummary) {
+        guard let transfer = spaceTransfer else { return }
+        do {
+            guard let folder = try SpaceExportAction.export(space: space, transfer: transfer) else { return }
+            sheet = .shareExport(folder)
+        } catch {
+            exportError = error.localizedDescription
+        }
+    }
     @State private var path = NavigationPath()
     /// 首页只有一个 sheet 目标：同一层挂多个 .sheet 只会最后一个生效。
     @State private var sheet: HomeSheet?
@@ -161,8 +181,18 @@ struct HomeView: View {
                     SettingsView()
                 case .syncDiagnostics:
                     SyncDiagnosticsSheet()
+                case .shareExport(let folder):
+                    SpaceExportShareSheet(folder: folder)
                 }
             }
+        }
+        .alert("导出失败", isPresented: Binding(
+            get: { exportError != nil },
+            set: { if !$0 { exportError = nil } }
+        )) {
+            Button("好") { exportError = nil }
+        } message: {
+            Text(exportError ?? "")
         }
         .environment(\.locale, Locale(identifier: "zh_Hans_CN"))
         .undoToast(undoPrompt) { outcome in
@@ -233,6 +263,8 @@ struct HomeView: View {
                             switch action {
                             case .rename:
                                 sheet = .renameSpace(group.space)
+                            case .export:
+                                exportSpace(group.space)
                             case .archive:
                                 archiveSpace(group.space)
                             }
@@ -245,7 +277,7 @@ struct HomeView: View {
         }
     }
 
-    enum SpaceMenuAction { case rename, archive }
+    enum SpaceMenuAction { case rename, export, archive }
 
     private func section(
         _ title: String,
@@ -261,6 +293,7 @@ struct HomeView: View {
                 if let onMenu {
                     Menu {
                         Button("重命名") { onMenu(.rename) }
+                        Button("导出…") { onMenu(.export) }
                         Button("归档", systemImage: "archivebox", role: .destructive) { onMenu(.archive) }
                     } label: {
                         Image(systemName: "ellipsis")
