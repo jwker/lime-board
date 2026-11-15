@@ -256,6 +256,13 @@ public final class SwiftDataBoardRepository: BoardRepository {
         try save()
     }
 
+    public func setLastOpened(_ date: Date?, for boardID: UUID) throws {
+        let board = try boardModel(boardID)
+        board.lastOpenedAt = date
+        board.updatedAt = now
+        try save()
+    }
+
     public func archiveBoard(_ id: UUID) throws {
         let board = try boardModel(id)
         archived(board)
@@ -842,6 +849,76 @@ public final class SwiftDataBoardRepository: BoardRepository {
     }
 
     // MARK: - 导出
+
+    /// 导出整个空间。只含未归档的内容，规则与看板导出一致。
+    public func exportSpace(_ spaceID: UUID, at date: Date) throws -> SpaceExportDocument {
+        let space = try spaceModel(spaceID)
+        let boards = (space.boards ?? [])
+            .filter { $0.archivedAt == nil }
+            .sorted { $0.sortIdentity < $1.sortIdentity }
+            .map { exportBoardModel($0) }
+        return SpaceExportDocument(
+            exportedAt: date,
+            space: ExportSpace(name: space.name, boards: boards)
+        )
+    }
+
+    /// 把一个看板模型转成导出的结构。看板导出与空间导出共用这一份。
+    private func exportBoardModel(_ board: Board) -> ExportBoard {
+        let labels = (board.labels ?? [])
+            .sorted { $0.sortIdentity < $1.sortIdentity }
+            .map { ExportLabel(id: $0.id, name: $0.name, colorHex: $0.colorHex) }
+
+        let columns = (board.columns ?? [])
+            .filter { $0.archivedAt == nil }
+            .sorted { $0.sortIdentity < $1.sortIdentity }
+            .map { column in
+                ExportColumn(
+                    name: column.name,
+                    cards: (column.cards ?? [])
+                        .filter { $0.archivedAt == nil }
+                        .sorted { $0.sortIdentity < $1.sortIdentity }
+                        .map { card in
+                            ExportCard(
+                                title: card.title,
+                                notes: card.notes,
+                                dueDate: card.dueDate,
+                                isCompleted: card.isCompleted,
+                                coverImageName: card.coverImageName,
+                                coverAspect: card.coverAspect?.rawValue,
+                                labelIDs: visibleLabels(of: card).map(\.id),
+                                checklists: (card.checklists ?? [])
+                                    .sorted { $0.sortIdentity < $1.sortIdentity }
+                                    .map { checklist in
+                                        ExportChecklist(
+                                            title: checklist.title,
+                                            items: (checklist.items ?? [])
+                                                .sorted { $0.sortIdentity < $1.sortIdentity }
+                                                .map { ExportItem(text: $0.text, isCompleted: $0.isCompleted) }
+                                        )
+                                    },
+                                comments: (card.comments ?? [])
+                                    .sorted { $0.createdAt < $1.createdAt }
+                                    .map { ExportComment(body: $0.body, isEdited: $0.isEdited, createdAt: $0.createdAt, updatedAt: $0.updatedAt) }
+                            )
+                        }
+                )
+            }
+
+        return ExportBoard(
+            name: board.name,
+            background: ExportBackground(
+                kind: board.background.kind.rawValue,
+                colorHex: board.background.colorHex,
+                gradientID: board.background.gradientID,
+                imageName: board.background.imageName
+            ),
+            isStarred: board.isStarred,
+            lastOpenedAt: board.lastOpenedAt,
+            labels: labels,
+            columns: columns
+        )
+    }
 
     public func exportBoard(_ boardID: UUID, at date: Date) throws -> Data {
         let board = try boardModel(boardID)

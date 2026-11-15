@@ -29,6 +29,12 @@ struct MacHomeView: View {
 
     /// 同一层只能挂一个 .sheet，所以首页的面板统一由这个枚举驱动。
     @State private var sheet: MacHomeSheet?
+
+    /// 导入导出用的服务。仓储与图片存储都现成。
+    private var spaceTransfer: SpaceTransfer? {
+        guard let repository = model.repository else { return nil }
+        return SpaceTransfer(repository: repository, imageStore: model.imageStore)
+    }
     /// 撤销提示：首页只归档空间这一类动作。
     @State private var undoPrompt: UndoPrompt?
 
@@ -142,7 +148,12 @@ struct MacHomeView: View {
                         SheetCircleButton(systemImage: "xmark", title: "关闭") { sheet = nil }
                     }
                     Divider()
-                    SyncSettingsView(statusText: model.syncStatusText)
+                    SyncSettingsView(
+                        statusText: model.syncStatusText,
+                        spaces: model.spaces,
+                        transfer: spaceTransfer,
+                        onImported: { _ in model.reload() }
+                    )
                 }
                 .frame(minWidth: 420)
             case .syncDiagnostics:

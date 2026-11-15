@@ -28,9 +28,19 @@ struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
 
+    /// 导入导出用的服务。仓储与图片存储都现成。
+    private var spaceTransfer: SpaceTransfer? {
+        guard let repository = model.repository else { return nil }
+        return SpaceTransfer(repository: repository, imageStore: model.imageStore)
+    }
+
     var body: some View {
         NavigationStack {
-            SyncSettingsView(statusText: model.syncStatusText)
+            SyncSettingsView(
+                statusText: model.syncStatusText,
+                spaces: (try? model.repository?.spaceList()) ?? [],
+                transfer: spaceTransfer
+            )
                 .navigationTitle("设置")
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {

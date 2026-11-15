@@ -174,6 +174,8 @@ public protocol BoardRepository: AnyObject {
     func setBackground(_ background: BoardBackground, for boardID: UUID) throws
     func toggleStar(_ boardID: UUID) throws
     func openBoard(_ boardID: UUID) throws
+    /// 直接写「最近打开」时间。导入时用它还原被导入看板的位置。
+    func setLastOpened(_ date: Date?, for boardID: UUID) throws
     func archiveBoard(_ id: UUID) throws
 
     // 列
