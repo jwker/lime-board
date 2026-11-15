@@ -14,6 +14,13 @@ public struct CardDetailView: View {
     private let pickCover: () -> Void
     /// 远端变化计数。变化时保留草稿地重读。
     private let refreshToken: Int
+    /// 封面放大预览是否打开。
+    @State private var isPreviewingCover = false
+    /// 预览里的缩放倍数与位移。
+    @State private var previewScale: CGFloat = 1
+    @State private var previewOffset: CGSize = .zero
+    /// 详情页里封面的最大高度。图片按原始比例缩放，超出这个高度就留白。
+    private let coverMaxHeight: CGFloat = 360
 
     public init(model: CardDetailModel, refreshToken: Int = 0, pickCover: @escaping () -> Void) {
         self.model = model
@@ -31,6 +38,7 @@ public struct CardDetailView: View {
             Divider()
             page
         }
+        .overlay { coverPreview }
         #else
         page
             .navigationBarTitleDisplayMode(.inline)
@@ -40,6 +48,7 @@ public struct CardDetailView: View {
                     moreMenu
                 }
             }
+            .overlay { coverPreview }
         #endif
     }
 
@@ -142,13 +151,16 @@ public struct CardDetailView: View {
     private var coverArea: some View {
         if let image = model.coverImage {
             ZStack(alignment: .topTrailing) {
-                // 与列表页的卡片正面同一套做法：等比缩放填满封面框，再裁掉多出来的部分。
-                // 直接用 aspectRatio 的 fill 会把图拉变形，圆会变成椭圆。
+                // 详情页显示完整图片：等比缩放放进有限高的框里，四周留白。
+                // 宽版与方形只作用在列表里的卡片正面，这里不裁剪。
                 image.resizable()
-                    .scaledToFill()
-                    .aspectRatio(coverRatio, contentMode: .fit)
-                    .frame(maxWidth: .infinity)
-                    .clipped()
+                    .scaledToFit()
+                    .frame(maxWidth: .infinity, maxHeight: coverMaxHeight)
+                    .contentShape(Rectangle())
+                    .onTapGesture { isPreviewingCover = true }
+                    .accessibilityLabel("封面图片")
+                    .accessibilityHint("点按放大预览")
+                    .accessibilityIdentifier("cover-image")
                 coverMenu
                     .padding(8)
             }
@@ -186,11 +198,6 @@ public struct CardDetailView: View {
         .menuIndicator(.hidden)
         .help("封面选项")
         .accessibilityIdentifier("cover-menu")
-    }
-
-    /// 封面框的比例：宽版 16:9，方形 1:1。与列表页一致。
-    private var coverRatio: CGFloat {
-        model.detail?.coverAspect == .square ? 1 : 16.0 / 9.0
     }
 
     private var labelColors: [String] {
@@ -467,6 +474,74 @@ public struct CardDetailView: View {
                 }
             }
         }
+    }
+
+    /// 封面预览：整页盖住，图片按原始比例放到最大，点任意处关闭。
+    ///
+    /// 用原图而不是缩略图：缩略图最长边 600，放大看是糊的。
+    @ViewBuilder
+    private var coverPreview: some View {
+        if isPreviewingCover, let image = model.coverOriginalImage ?? model.coverImage {
+            ZStack {
+                Color.black.opacity(0.92)
+                    .ignoresSafeArea()
+                image.resizable()
+                    .scaledToFit()
+                    .padding(28)
+                    .scaleEffect(previewScale)
+                    .offset(previewOffset)
+                    .gesture(previewGesture)
+                VStack {
+                    HStack {
+                        Spacer()
+                        Button {
+                            closePreview()
+                        } label: {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .frame(width: 28, height: 28)
+                                .background(Circle().fill(.white.opacity(0.18)))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("关闭预览")
+                        .accessibilityIdentifier("cover-preview-close")
+                    }
+                    Spacer()
+                }
+                .padding(16)
+            }
+            .contentShape(Rectangle())
+            .onTapGesture { closePreview() }
+            .accessibilityIdentifier("cover-preview")
+        }
+    }
+
+    /// 预览的手势：双指缩放，放大后可以拖动。
+    private var previewGesture: some Gesture {
+        SimultaneousGesture(
+            MagnifyGesture()
+                .onChanged { value in
+                    previewScale = min(max(value.magnification, 1), 4)
+                }
+                .onEnded { _ in
+                    if previewScale <= 1 { previewOffset = .zero }
+                },
+            DragGesture()
+                .onChanged { value in
+                    guard previewScale > 1 else { return }
+                    previewOffset = value.translation
+                }
+                .onEnded { _ in
+                    if previewScale <= 1 { previewOffset = .zero }
+                }
+        )
+    }
+
+    private func closePreview() {
+        isPreviewingCover = false
+        previewScale = 1
+        previewOffset = .zero
     }
 
     // MARK: - 菜单与输入

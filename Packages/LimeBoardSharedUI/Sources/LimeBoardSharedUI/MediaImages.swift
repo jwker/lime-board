@@ -47,6 +47,11 @@ public final class MediaImages {
         return image(named: derived, in: .thumbnails) ?? image(named: name, in: .covers)
     }
 
+    /// 封面原图。放大预览用它：缩略图最长边只有 600，放大看是糊的。
+    public func coverOriginalImage(named name: String) -> Image? {
+        image(named: name, in: .covers)
+    }
+
     private func image(named name: String, in folder: ImageStore.Folder) -> Image? {
         // 读一下 revision，让调用方的 body 建立依赖。
         _ = revision

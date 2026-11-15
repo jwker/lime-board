@@ -51,6 +51,11 @@ public final class CardDetailModel {
         detail?.coverImageName.flatMap(images.coverImage(named:))
     }
 
+    /// 封面原图。放大预览用，缩略图放大是糊的。
+    public var coverOriginalImage: Image? {
+        detail?.coverImageName.flatMap(images.coverOriginalImage(named:))
+    }
+
     /// 卡片已被归档。本机归档与另一端归档都算。
     ///
     /// 归档后这张卡不该再能编辑：详情页据此盖上「卡片已归档」并停掉草稿写回。
