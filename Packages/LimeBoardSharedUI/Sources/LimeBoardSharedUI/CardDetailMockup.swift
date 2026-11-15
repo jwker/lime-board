@@ -58,10 +58,20 @@ public struct CardDetailMockup: View {
         }
     }
 
+    /// 页面底板：两端都用系统的窗口底色，不跟看板背景走。
+    private var pageBackground: Color {
+        #if os(macOS)
+        Color(nsColor: .windowBackgroundColor)
+        #else
+        Color(.systemBackground)
+        #endif
+    }
+
     // MARK: - 页面本体
 
     private var page: some View {
-        BoardBackgroundView(background: .gradient("meadow")) {
+        pageBackground
+            .overlay {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     cardFace
@@ -102,7 +112,7 @@ public struct CardDetailMockup: View {
                 }
                 .padding(20)
             }
-        }
+            }
     }
 
     // MARK: - 元素
@@ -151,15 +161,14 @@ public struct CardDetailMockup: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title)
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.secondary)
                 .padding(.horizontal, 4)
             VStack(alignment: .leading, spacing: 10) {
                 content()
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(14)
-            .background(Palette.cardSurfaceElevated, in: RoundedRectangle(cornerRadius: Metrics.corner))
-            .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
+            .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: Metrics.corner))
             .foregroundStyle(Color.primary)
         }
     }
