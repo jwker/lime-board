@@ -6,17 +6,11 @@ import SwiftUI
 enum MacBoardSheet: Identifiable {
     case search
     case background
-    case archive
-    case settings
-    case syncDiagnostics
 
     var id: String {
         switch self {
         case .search: "search"
         case .background: "background"
-        case .archive: "archive"
-        case .settings: "settings"
-        case .syncDiagnostics: "syncDiagnostics"
         }
     }
 }
@@ -178,53 +172,6 @@ struct MacBoardScreen: View {
                             }
                         )
                         .frame(minWidth: 460, minHeight: 560)
-                    case .settings:
-                        VStack(spacing: 0) {
-                            SheetTopBar(title: "设置") {
-                                SheetCircleButton(systemImage: "xmark", title: "关闭") { sheet = nil }
-                            }
-                            Divider()
-                            SyncSettingsView(
-                                statusText: model.syncStatusText,
-                                statusSource: model.syncStatusSource,
-                                diagnostics: model.diagnostics,
-                                mediaStatus: model.mediaStatusText,
-                                onRefresh: { Task { await model.refreshSyncDiagnostics() } }
-                            )
-                        }
-                        .frame(minWidth: 420, minHeight: 200)
-                    case .syncDiagnostics:
-                        VStack(spacing: 0) {
-                            SheetTopBar(title: "SYNC诊断") {
-                                SheetCircleButton(systemImage: "arrow.clockwise", title: "刷新") {
-                                    Task { await model.refreshSyncDiagnostics() }
-                                }
-                                SheetCircleButton(systemImage: "xmark", title: "关闭") { sheet = nil }
-                            }
-                            Divider()
-                            Group {
-                                if let diagnostics = model.diagnostics {
-                                    let mediaStatus = model.mediaStatusText
-                                    SyncDiagnosticsView(
-                                        diagnostics: diagnostics,
-                                        statusText: model.syncStatusText,
-                                        statusSource: model.syncStatusSource,
-                                        mediaStatus: mediaStatus
-                                    ) {
-                                        Task { await model.refreshSyncDiagnostics() }
-                                    }
-                                } else {
-                                    ProgressView("正在读取当前配置…")
-                                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                }
-                            }
-                        }
-                        .frame(minWidth: 460, minHeight: 520)
-                    case .archive:
-                        if let repository = model.repository {
-                            ArchiveView(model: ArchiveModel(repository: repository)) { reload() }
-                                .frame(minWidth: 480, minHeight: 520)
-                        }
                     }
                 }
                 .fileImporter(
@@ -304,9 +251,6 @@ struct MacBoardScreen: View {
                         Label("导出看板", systemImage: "square.and.arrow.up")
                     }
                 }
-                Button("归档…", systemImage: "archivebox") { sheet = .archive }
-                Button("设置…", systemImage: "gearshape") { sheet = .settings }
-                Button("SYNC诊断…", systemImage: "stethoscope") { sheet = .syncDiagnostics }
                 Divider()
                 Button("归档该看板", systemImage: "archivebox") {
                     archiveBoard()

@@ -8,6 +8,8 @@ enum HomeSheet: Identifiable {
     case newBoard(UUID)
     case renameSpace(SpaceSummary)
     case archive
+    case settings
+    case syncDiagnostics
 
     var id: String {
         switch self {
@@ -15,6 +17,58 @@ enum HomeSheet: Identifiable {
         case .newBoard(let id): "newBoard-\(id)"
         case .renameSpace(let space): "renameSpace-\(space.id)"
         case .archive: "archive"
+        case .settings: "settings"
+        case .syncDiagnostics: "syncDiagnostics"
+        }
+    }
+}
+
+/// 设置页。同步状态只给一行摘要，细节在同步诊断页。
+struct SettingsView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            SyncSettingsView(statusText: model.syncStatusText)
+                .navigationTitle("设置")
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("完成") { dismiss() }
+                    }
+                }
+        }
+    }
+}
+
+/// 同步诊断页：只读页面，显示配置、容器、账号与本机数据。
+struct SyncDiagnosticsSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let diagnostics = model.diagnostics {
+                    SyncDiagnosticsView(
+                        diagnostics: diagnostics,
+                        statusText: model.syncStatusText,
+                        statusSource: model.syncStatusSource,
+                        mediaStatus: model.mediaStatusText
+                    ) {
+                        Task { await model.refreshSyncDiagnostics() }
+                    }
+                } else {
+                    ProgressView("正在读取当前配置…")
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
+            .navigationTitle("同步诊断")
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("完成") { dismiss() }
+                }
+            }
         }
     }
 }
@@ -57,7 +111,9 @@ struct HomeView: View {
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
-                        Button("归档", systemImage: "archivebox") { sheet = .archive }
+                        Button("归档列表…", systemImage: "archivebox") { sheet = .archive }
+                        Button("设置…", systemImage: "gearshape") { sheet = .settings }
+                        Button("同步诊断…", systemImage: "stethoscope") { sheet = .syncDiagnostics }
                     } label: {
                         Image(systemName: "ellipsis.circle")
                     }
@@ -89,6 +145,10 @@ struct HomeView: View {
                             reload()
                         }
                     }
+                case .settings:
+                    SettingsView()
+                case .syncDiagnostics:
+                    SyncDiagnosticsSheet()
                 }
             }
         }

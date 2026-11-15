@@ -8,6 +8,8 @@ enum MacHomeSheet: Identifiable {
     case newBoard(UUID)
     case renameSpace(SpaceSummary)
     case archive
+    case settings
+    case syncDiagnostics
 
     var id: String {
         switch self {
@@ -15,6 +17,8 @@ enum MacHomeSheet: Identifiable {
         case .newBoard(let id): "newBoard-\(id)"
         case .renameSpace(let space): "renameSpace-\(space.id)"
         case .archive: "archive"
+        case .settings: "settings"
+        case .syncDiagnostics: "syncDiagnostics"
         }
     }
 }
@@ -86,19 +90,21 @@ struct MacHomeView: View {
                 Button {
                     sheet = .newSpace
                 } label: {
-                    Label("新建空间", systemImage: "plus")
+                    Image(systemName: "plus")
                 }
                 .help("新建空间")
                 .accessibilityIdentifier("new-space")
             }
             ToolbarItem(placement: .primaryAction) {
-                Button {
-                    sheet = .archive
+                Menu {
+                    Button("归档列表…", systemImage: "archivebox") { sheet = .archive }
+                    Button("设置…", systemImage: "gearshape") { sheet = .settings }
+                    Button("同步诊断…", systemImage: "stethoscope") { sheet = .syncDiagnostics }
                 } label: {
-                    Image(systemName: "archivebox")
+                    Image(systemName: "ellipsis.circle")
                 }
-                .help("归档")
-                .accessibilityIdentifier("open-archive")
+                .help("更多")
+                .accessibilityIdentifier("home-menu")
             }
         }
         .sheet(item: $sheet) { target in
@@ -130,6 +136,42 @@ struct MacHomeView: View {
                     }
                     .frame(minWidth: 480, minHeight: 520)
                 }
+            case .settings:
+                VStack(spacing: 0) {
+                    SheetTopBar(title: "设置") {
+                        SheetCircleButton(systemImage: "xmark", title: "关闭") { sheet = nil }
+                    }
+                    Divider()
+                    SyncSettingsView(statusText: model.syncStatusText)
+                }
+                .frame(minWidth: 420, minHeight: 200)
+            case .syncDiagnostics:
+                VStack(spacing: 0) {
+                    SheetTopBar(title: "同步诊断") {
+                        SheetCircleButton(systemImage: "arrow.clockwise", title: "刷新") {
+                            Task { await model.refreshSyncDiagnostics() }
+                        }
+                        SheetCircleButton(systemImage: "xmark", title: "关闭") { sheet = nil }
+                    }
+                    Divider()
+                    Group {
+                        if let diagnostics = model.diagnostics {
+                            let mediaStatus = model.mediaStatusText
+                            SyncDiagnosticsView(
+                                diagnostics: diagnostics,
+                                statusText: model.syncStatusText,
+                                statusSource: model.syncStatusSource,
+                                mediaStatus: mediaStatus
+                            ) {
+                                Task { await model.refreshSyncDiagnostics() }
+                            }
+                        } else {
+                            ProgressView("正在读取当前配置…")
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        }
+                    }
+                }
+                .frame(minWidth: 460, minHeight: 520)
             }
         }
     }

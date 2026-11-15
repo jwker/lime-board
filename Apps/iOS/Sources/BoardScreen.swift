@@ -6,16 +6,12 @@ import SwiftUI
 /// 看板页要弹出的面板。同一层只能挂一个 .sheet，所以用这个枚举统一驱动。
 enum BoardSheet: Identifiable {
     case search
-    case settings
     case background
-    case archive
 
     var id: String {
         switch self {
         case .search: "search"
-        case .settings: "settings"
         case .background: "background"
-        case .archive: "archive"
         }
     }
 }
@@ -158,8 +154,6 @@ struct BoardScreen: View {
             switch target {
             case .search:
                 searchSheet
-            case .settings:
-                SettingsView()
             case .background:
                 if let board {
                     BackgroundPickerView(
@@ -175,10 +169,6 @@ struct BoardScreen: View {
                             showsBackgroundImagePicker = true
                         }
                     )
-                }
-            case .archive:
-                if let repository = model.repository {
-                    ArchiveView(model: ArchiveModel(repository: repository)) { reload() }
                 }
             }
         }
@@ -263,8 +253,6 @@ struct BoardScreen: View {
                         }
                     }
                     Divider()
-                    Button("设置", systemImage: "gearshape") { sheet = .settings }
-                    Button("归档…", systemImage: "archivebox") { sheet = .archive }
                     Button("归档该看板", systemImage: "archivebox", role: .destructive) { archiveBoard() }
                 } label: {
                     Image(systemName: "line.3.horizontal")
@@ -514,30 +502,6 @@ private struct BottomBarHeightKey: PreferenceKey {
         value = max(value, nextValue())
     }
 }
-
-/// 设置页。SYNC状态只给一行摘要，细节在SYNC诊断页。
-struct SettingsView: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        NavigationStack {
-            SyncSettingsView(
-                statusText: model.syncStatusText,
-                statusSource: model.syncStatusSource,
-                diagnostics: model.diagnostics,
-                mediaStatus: model.mediaStatusText,
-                onRefresh: { Task { await model.refreshSyncDiagnostics() } }
-            )
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("完成") { dismiss() }
-                }
-            }
-        }
-    }
-}
-
 
 /// 搜索结果宿主：先把搜索框收起（键盘还在时会挡住全屏弹窗），再交给上层打开详情。
 struct SearchResultsHost: View {
