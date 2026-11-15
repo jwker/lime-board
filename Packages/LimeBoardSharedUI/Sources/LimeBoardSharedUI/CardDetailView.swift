@@ -483,7 +483,8 @@ public struct CardDetailView: View {
     private var coverPreview: some View {
         if isPreviewingCover, let image = model.coverOriginalImage ?? model.coverImage {
             ZStack {
-                Color.black.opacity(0.92)
+                // 白底看图，跟详情页的底板一致。
+                pageBackground
                     .ignoresSafeArea()
                 image.resizable()
                     .scaledToFit()
@@ -494,17 +495,9 @@ public struct CardDetailView: View {
                 VStack {
                     HStack {
                         Spacer()
-                        Button {
+                        SheetCircleButton(systemImage: "xmark", title: "关闭") {
                             closePreview()
-                        } label: {
-                            Image(systemName: "xmark")
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(.white)
-                                .frame(width: 28, height: 28)
-                                .background(Circle().fill(.white.opacity(0.18)))
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("关闭预览")
                         .accessibilityIdentifier("cover-preview-close")
                     }
                     Spacer()
