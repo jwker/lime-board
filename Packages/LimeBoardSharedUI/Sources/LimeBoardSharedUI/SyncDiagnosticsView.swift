@@ -135,7 +135,6 @@ public struct SyncDiagnosticsView: View {
                     row("文件", file.path)
                 }
             }
-
             Section {
                 Text("CloudKit 环境由签名描述文件决定，运行时代码读不到，所以这里只说明来源，不显示猜测值。")
                     .font(.footnote)
