@@ -298,7 +298,7 @@ struct HomeView: View {
                     } label: {
                         Image(systemName: "ellipsis")
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.primary)
                             .frame(width: 22, height: 22)
                             .contentShape(Rectangle())
                     }

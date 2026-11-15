@@ -89,6 +89,7 @@ struct MacHomeView: View {
                                         .foregroundStyle(.secondary)
                                 }
                                 .menuStyle(.borderlessButton)
+                                .menuIndicator(.hidden)
                                 .fixedSize()
                                 .accessibilityIdentifier("space-menu-\(group.space.name)")
                             }

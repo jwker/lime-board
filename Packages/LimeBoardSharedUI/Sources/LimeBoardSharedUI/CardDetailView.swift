@@ -55,11 +55,7 @@ public struct CardDetailView: View {
     /// 页面本体。用 `List` 但把它当滚动容器：行背景透明、行分隔线隐藏，
     /// 每一行自己画出分区卡片的样式。这样清单条目的拖动排序仍然可用。
     private var page: some View {
-        VStack(spacing: 0) {
-            content
-            // 评论输入条固定在底部。
-            commentBar
-        }
+        content
     }
 
     /// 可滚动的部分。
@@ -473,7 +469,22 @@ public struct CardDetailView: View {
                     }
                 }
             }
+            // 输入框跟在评论后面，不固定在页面底部。
+            commentInput
         }
+    }
+
+    /// 评论输入行：输入框加发送按钮。
+    private var commentInput: some View {
+        HStack(spacing: 8) {
+            commentField
+                .textFieldStyle(.roundedBorder)
+            Button("发送") { model.addComment() }
+                .font(.footnote.weight(.medium))
+                .disabled(model.newComment.trimmingCharacters(in: .whitespaces).isEmpty)
+                .accessibilityLabel("发送评论")
+        }
+        .padding(.top, 4)
     }
 
     /// 封面预览：整页盖住，图片按原始比例放到最大，点任意处关闭。
@@ -574,36 +585,20 @@ public struct CardDetailView: View {
         dismiss()
     }
 
-    /// 只负责输入框本身，底部容器由平台各自决定。
+    /// 只负责输入框本身。
     private var commentField: some View {
         #if os(macOS)
         TextField("写评论", text: $model.newComment)
-            .textFieldStyle(.plain)
             .onSubmit { model.addComment() }
             .accessibilityIdentifier("comment-field")
         #else
         TextField("写评论", text: $model.newComment, axis: .vertical)
             .lineLimit(1...4)
-            .textFieldStyle(.plain)
             .onSubmit { model.addComment() }
             .accessibilityIdentifier("comment-field")
         #endif
     }
 
-    /// 底部评论输入条。通栏玻璃，只保留折光和边缘。
-    private var commentBar: some View {
-        HStack(spacing: 8) {
-            commentField
-                .textFieldStyle(.plain)
-            Button("发送") { model.addComment() }
-                .font(.footnote.weight(.medium))
-                .disabled(model.newComment.trimmingCharacters(in: .whitespaces).isEmpty)
-                .accessibilityLabel("发送评论")
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .glassEffect(.regular.tint(Color.white.opacity(0.6)), in: Rectangle())
-    }
 }
 
 /// 简单的流式布局，用于标签色块换行。

@@ -178,6 +178,9 @@ public struct ColumnView: View {
                     .frame(width: 24, height: 24)
                     .contentShape(Rectangle())
             }
+            // 只留「⋯」本身：按钮样式不带背景，指示器也藏掉。
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
             .accessibilityIdentifier("menu-\(column.name)")
         }
         .padding(.horizontal, Metrics.cardPadding)

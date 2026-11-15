@@ -24,8 +24,7 @@ public struct PageDots: View {
             }
         }
         .padding(.horizontal, 10)
-        .padding(.vertical, 6)
-        .glassEffect(.regular, in: Capsule())
+        .padding(.vertical, 4)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("第 \(currentIndex + 1) 列，共 \(count) 列")
         .accessibilityIdentifier("page-dots")
