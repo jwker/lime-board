@@ -95,12 +95,6 @@ struct BoardScreen: View {
         return index
     }
 
-    private var export: BoardExportFile? {
-        guard let repository = model.repository,
-              let data = try? repository.exportBoard(boardID, at: .now) else { return nil }
-        return BoardExportFile(filename: "\(board?.name ?? "看板").json", data: data)
-    }
-
     private var mode: BoardColumnsMode {
         BoardColumnsMode(rawValue: modeRaw) ?? .automatic
     }
@@ -239,11 +233,6 @@ struct BoardScreen: View {
                 Menu {
                     Button("新建列", systemImage: "plus") { requestAddColumn() }
                     Button("背景…", systemImage: "paintpalette") { sheet = .background }
-                    if let export {
-                        ShareLink(item: export, preview: SharePreview(board?.name ?? "看板")) {
-                            Label("导出看板", systemImage: "square.and.arrow.up")
-                        }
-                    }
                     Divider()
                     Button("归档该看板", systemImage: "archivebox", role: .destructive) { archiveBoard() }
                 } label: {
