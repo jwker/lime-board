@@ -18,7 +18,6 @@
 		57A9B10A80A8809BD8D714EA /* LimeBoardCore in Frameworks */ = {isa = PBXBuildFile; productRef = 6299A22C778DB1B070158F8C /* LimeBoardCore */; };
 		635B2C047EAD88CC93E4CD2A /* BoardDragTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6E9CC3A0D77A2FD7931BC67 /* BoardDragTests.swift */; };
 		66547707538C7D1ABBE2F7A5 /* MacRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7381EDBD50BAFA01609E4B4 /* MacRootView.swift */; };
-		7503CC72EDB6053992584D5E /* PopupMockup.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5AAA3909F83D4D096FD5D1D /* PopupMockup.swift */; };
 		7900AAA7827F53DB0F5BD71F /* PushRegistration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8ECAE59A5C1F86446151B91D /* PushRegistration.swift */; };
 		8A2BA6F2A3C59F4CC41DD90D /* BoardScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CB664AD2BECB079AC9B5BC2 /* BoardScreen.swift */; };
 		9743B66328270E0244C7C0A3 /* CardDetailEditingMacTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87338049B6267BA29BB477B0 /* CardDetailEditingMacTests.swift */; };
@@ -61,7 +60,6 @@
 		AE979C1E6E00ECD266A5E8C0 /* LimeBoard.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = LimeBoard.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		C1DF8FA7099D0A502610BE2E /* PushRegistration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushRegistration.swift; sourceTree = "<group>"; };
 		C44A3B32E669B1AC5AF6BADD /* LimeBoardCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = LimeBoardCore; path = Packages/LimeBoardCore; sourceTree = SOURCE_ROOT; };
-		C5AAA3909F83D4D096FD5D1D /* PopupMockup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PopupMockup.swift; sourceTree = "<group>"; };
 		CE713CCDAB349B17F101B670 /* LimeBoardUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = LimeBoardUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		CE78BF0E0943946EB11E0557 /* MacHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacHomeView.swift; sourceTree = "<group>"; };
 		E7381EDBD50BAFA01609E4B4 /* MacRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacRootView.swift; sourceTree = "<group>"; };
@@ -199,7 +197,6 @@
 				8709A4A2BF8C8CC559F030CE /* MacAppModel.swift */,
 				CE78BF0E0943946EB11E0557 /* MacHomeView.swift */,
 				E7381EDBD50BAFA01609E4B4 /* MacRootView.swift */,
-				C5AAA3909F83D4D096FD5D1D /* PopupMockup.swift */,
 				C1DF8FA7099D0A502610BE2E /* PushRegistration.swift */,
 			);
 			path = Sources;
@@ -377,7 +374,6 @@
 				9C285E2BA9BEAE61873808A0 /* MacAppModel.swift in Sources */,
 				C7C0DB94F688467357C6CF53 /* MacHomeView.swift in Sources */,
 				66547707538C7D1ABBE2F7A5 /* MacRootView.swift in Sources */,
-				7503CC72EDB6053992584D5E /* PopupMockup.swift in Sources */,
 				040825EDCBACF740D72F5E4A /* PushRegistration.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

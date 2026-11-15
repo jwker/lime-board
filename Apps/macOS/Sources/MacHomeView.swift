@@ -171,7 +171,7 @@ struct MacHomeView: View {
                         }
                     }
                 }
-                .frame(minWidth: 460, minHeight: 520)
+                .frame(minWidth: 460, minHeight: 430)
             }
         }
     }

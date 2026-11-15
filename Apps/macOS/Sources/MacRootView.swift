@@ -21,10 +21,6 @@ struct MacRootView: View {
 
     var body: some View {
         @Bindable var model = model
-        if let raw = ProcessInfo.processInfo.arguments.first(where: { $0.hasPrefix("-uiMockup=") }),
-           let variant = PopupMockup.Variant(rawValue: String(raw.dropFirst("-uiMockup=".count))) {
-            PopupMockup(variant: variant)
-        } else {
         NavigationStack(path: $model.path) {
             MacHomeView()
                 .navigationDestination(for: UUID.self) { boardID in
@@ -54,7 +50,6 @@ struct MacRootView: View {
             Button("知道了") { model.clearMediaNotice() }
         } message: {
             Text(model.mediaNotice ?? "")
-        }
         }
     }
 }
