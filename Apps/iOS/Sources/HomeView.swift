@@ -78,7 +78,7 @@ struct HomeView: View {
     @Environment(AppModel.self) private var model
     @State private var spaces: [SpaceSummary] = []
     @State private var boards: [UUID: [BoardSummary]] = [:]
-    @State private var path: [UUID] = []
+    @State private var path = NavigationPath()
     /// 首页只有一个 sheet 目标：同一层挂多个 .sheet 只会最后一个生效。
     @State private var sheet: HomeSheet?
     /// 撤销提示：首页只归档空间这一类动作。
@@ -102,7 +102,9 @@ struct HomeView: View {
             }
             .navigationTitle("看板")
             .navigationDestination(for: UUID.self) { boardID in
-                BoardScreen(boardID: boardID)
+                BoardScreen(boardID: boardID) { cardID in
+                    path.append(CardRoute(id: cardID))
+                }
             }
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
@@ -180,9 +182,9 @@ struct HomeView: View {
         }
         .onChange(of: model.dataGeneration) { openLaunchTargetIfNeeded() }
         .onChange(of: model.generation) { reload() }
-        .onChange(of: path) { _, newPath in
+        .onChange(of: path.count) { _, newCount in
             // 进了看板页就不再显示首页的撤销入口：换一个页面，语义已经变了。
-            if !newPath.isEmpty { undoPrompt?.clear() }
+            if newCount > 0 { undoPrompt?.clear() }
         }
         .task {
             openLaunchTargetIfNeeded()
@@ -293,7 +295,7 @@ struct HomeView: View {
         guard path.isEmpty,
               ProcessInfo.processInfo.arguments.contains("-openFirstBoard"),
               let first = boards.values.first?.first else { return }
-        path = [first.id]
+        path.append(first.id)
     }
 
     private func reload() {

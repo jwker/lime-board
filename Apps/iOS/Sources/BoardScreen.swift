@@ -16,7 +16,7 @@ enum BoardSheet: Identifiable {
     }
 }
 
-/// 卡片详情的路由：用可选的 Identifiable 值驱动 fullScreenCover。
+/// 卡片详情的路由。导航栈里的一页，用它驱动 destination。
 struct CardRoute: Identifiable, Hashable {
     let id: UUID
 }
@@ -25,6 +25,8 @@ struct CardRoute: Identifiable, Hashable {
 /// iPhone 上可以在紧凑态（一列翻页）与展开态（并排两列）之间切换。
 struct BoardScreen: View {
     let boardID: UUID
+    /// 打开卡片详情：往导航栈里推一页，而不是弹面板。
+    let onOpenCard: (UUID) -> Void
 
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -32,20 +34,15 @@ struct BoardScreen: View {
     @State private var columns: [ColumnSummary] = []
     @State private var cardsByColumn: [UUID: [CardSummary]] = [:]
     @State private var currentColumnID: UUID?
-    /// 详情模型必须常驻：在弹出内容里临时构造时，父视图每次重绘都会新建一个，
-    /// 未提交的标题与描述会被重置（实测输入后立刻退回）。
-    @State private var detailModel: CardDetailModel?
     /// 看板页只挂一个 .sheet：同一层挂多个时只有最后一个生效。
     @State private var sheet: BoardSheet?
     /// 递增即触发看板末尾的内联新建列。
     @State private var addColumnRequest = 0
     /// 空看板点「新建列」时先把列视图挂上来，内联输入才有地方出现。
     @State private var isAddingFirstColumn = false
-    @State private var showsCoverPicker = false
     @State private var showsBackgroundImagePicker = false
     @State private var searchText = ""
     @State private var searchPresented = false
-    @State private var detailRoute: CardRoute?
     /// 撤销提示：看板页可撤销的是拖拽与归档。
     @State private var undoPrompt: UndoPrompt?
     /// 底部胶囊工具栏的高度：提示条要浮在它上面，量一次就知道要抬高多少。
@@ -58,22 +55,22 @@ struct BoardScreen: View {
         return (try? repository.search(searchText, in: boardID)) ?? []
     }
     @State private var backgroundPick: PhotosPickerItem?
-    @State private var coverPickCard: CardDetailModel?
-    @State private var coverPickItem: PhotosPickerItem?
     /// 视图模式跨看板记住。默认 automatic：iPhone 解析成紧凑态，iPad 用固定列宽。
     @AppStorage("boardColumnsMode") private var modeRaw = BoardColumnsMode.automatic.rawValue
     @Environment(\.horizontalSizeClass) private var sizeClass
 
+    /// 启动参数 `-openFirstCard` 只推一次详情页。
+    @State private var didOpenFirstCard = false
     /// 打开菜单时才生成导出文件，避免每次渲染都跑一遍导出。
     /// 搜索面板：顶部搜索框只在面板里出现，点结果进卡片详情。
     private var searchSheet: some View {
         NavigationStack {
             SearchResultsView(query: searchText, hits: searchHits) { cardID in
                 sheet = nil
-                // 等面板收起来、键盘退下去再弹详情。
+                // 等面板收起来、键盘退下去再推详情页。
                 Task { @MainActor in
                     try? await Task.sleep(for: .milliseconds(250))
-                    detailRoute = CardRoute(id: cardID)
+                    onOpenCard(cardID)
                 }
             }
             .searchable(
@@ -174,17 +171,12 @@ struct BoardScreen: View {
         }
         .photosPicker(isPresented: $showsBackgroundImagePicker, selection: $backgroundPick, matching: .images)
         .onDisappear { searchText = "" }
-        .fullScreenCover(item: $detailRoute, onDismiss: {
-            searchText = ""
-            reload()
-        }) { route in
-            if let repository = model.repository {
-                detailView(for: route.id, repository: repository)
+        // 卡片详情是导航栈里的一页。目的地声明在这里，页面才能拿到看板页的
+        // 撤销提示与图片存储。
+        .navigationDestination(for: CardRoute.self) { route in
+            CardDetailPage(cardID: route.id, undoPrompt: undoPrompt) {
+                reload()
             }
-        }
-        .onChange(of: coverPickItem) { _, item in
-            guard let item, let model = coverPickCard else { return }
-            Task { await applyCover(from: item, to: model) }
         }
         .onChange(of: backgroundPick) { _, item in
             guard let item else { return }
@@ -208,7 +200,7 @@ struct BoardScreen: View {
             BoardColumnsView(
                 columns: columns,
                 cards: { cardsByColumn[$0] ?? [] },
-                onOpenCard: { cardID in openDetail(cardID) },
+                onOpenCard: { cardID in onOpenCard(cardID) },
                 onAddCard: { columnID, title in addCard(title: title, to: columnID) },
                 onMoveCard: { request in
                     guard let repository = model.repository else { return }
@@ -327,48 +319,6 @@ struct BoardScreen: View {
     }
 
     /// 打开详情：先建好模型并留在 `@State` 上，再驱动 cover。
-    private func openDetail(_ cardID: UUID) {
-        guard let repository = model.repository else { return }
-        detailModel = CardDetailModel(
-            cardID: cardID,
-            repository: repository,
-            images: model.images,
-            undoPrompt: undoPrompt
-        )
-        detailRoute = CardRoute(id: cardID)
-    }
-
-    private func detailView(for cardID: UUID, repository: SwiftDataBoardRepository) -> some View {
-        let detailModel = detailModel?.cardID == cardID
-            ? self.detailModel!
-            : CardDetailModel(
-                cardID: cardID,
-                repository: repository,
-                images: model.images,
-                undoPrompt: undoPrompt
-            )
-        return CardDetailView(model: detailModel, refreshToken: model.generation) {
-            // 选封面：先记下是哪张卡片，选完再写回。
-            coverPickCard = detailModel
-            coverPickItem = nil
-            showsCoverPicker = true
-        }
-        .photosPicker(isPresented: $showsCoverPicker, selection: $coverPickItem, matching: .images)
-    }
-
-    private func applyCover(from item: PhotosPickerItem, to detailModel: CardDetailModel) async {
-        guard let store = model.imageStore,
-              let data = try? await item.loadTransferable(type: Data.self) else { return }
-        if let original = try? store.saveOriginal(data, in: .covers) {
-            try? store.saveThumbnail(data, name: original.name)
-            detailModel.setCover(name: original.name, aspect: .wide)
-            // 存好就传，传不传得上去不影响本机使用。
-            await model.mediaQueue?.uploadNow(name: original.name, folder: .covers)
-        }
-        coverPickItem = nil
-        reload()
-    }
-
     /// 选中的图片复制进应用目录，同时生成模糊底图；数据库里只记文件名。
     private func applyBackground(from item: PhotosPickerItem) async {
         guard let repository = model.repository,
@@ -438,11 +388,14 @@ struct BoardScreen: View {
             }
         }
         if ProcessInfo.processInfo.arguments.contains("-openFirstCard"),
+           !didOpenFirstCard,
            let first = columns.first.flatMap({ map[$0.id]?.first }) {
-            // 首帧还没稳定时直接弹全屏会被丢掉，等一下再弹。
+            // 只推一次：看板页每次刷新都会走到这里，推第二页会叠出两个详情。
+            didOpenFirstCard = true
+            // 首帧还没稳定时直接推页会被丢掉，等一下再推。
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(300))
-                openDetail(first.id)
+                onOpenCard(first.id)
             }
         }
     }

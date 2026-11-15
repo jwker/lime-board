@@ -164,7 +164,8 @@ final class CardDetailTests: XCTestCase {
         // 不依赖光标位置：在标题任意位置插入一个字，断言新标题包含它。
         titleField.tap()
         titleField.typeText("改")
-        app.buttons["完成"].firstMatch.tap()
+        // 详情页现在是导航栈里的一页，用返回按钮退回看板。
+        app.navigationBars.buttons.element(boundBy: 0).tap()
 
         let renamed = app.buttons.matching(
             NSPredicate(format: "identifier CONTAINS %@", "改")

@@ -21,9 +21,6 @@ struct MacRootView: View {
 
     var body: some View {
         @Bindable var model = model
-        if ProcessInfo.processInfo.arguments.contains("-cardDetailMockup") {
-            CardDetailMockup(platform: .mac)
-        } else {
         NavigationStack(path: $model.path) {
             MacHomeView()
                 .navigationDestination(for: UUID.self) { boardID in
@@ -54,7 +51,6 @@ struct MacRootView: View {
         } message: {
             Text(model.mediaNotice ?? "")
         }
-        }
     }
 }
 
@@ -67,6 +63,8 @@ struct MacBoardScreen: View {
     @State private var columns: [ColumnSummary] = []
     @State private var cardsByColumn: [UUID: [CardSummary]] = [:]
     @State private var detailCardID: UUID?
+    /// 启动参数 `-openFirstCard` 只开一次面板。
+    @State private var didOpenFirstCard = false
     /// 详情模型必须常驻：在弹出内容里临时构造时，父视图每次重绘都会新建一个，
     /// 未提交的标题与描述会被重置。
     @State private var detailModel: CardDetailModel?
@@ -215,7 +213,7 @@ struct MacBoardScreen: View {
                             coverDetailModel = detailModel
                             showsCoverImporter = true
                         }
-                        .frame(minWidth: 520, minHeight: 620)
+                        .frame(minWidth: 700, idealWidth: 820, minHeight: 620, idealHeight: 780)
                     }
                 }
             } else {
@@ -290,6 +288,17 @@ struct MacBoardScreen: View {
             map[column.id] = (try? repository.cards(inColumn: column.id)) ?? []
         }
         cardsByColumn = map
+        openFirstCardIfRequested()
+    }
+
+    /// 启动参数 `-openFirstCard`：打开这个看板的第一张卡。macOS 的界面自动化
+    /// 驱动不了点击，靠这个参数进详情页。
+    private func openFirstCardIfRequested() {
+        guard ProcessInfo.processInfo.arguments.contains("-openFirstCard"),
+              !didOpenFirstCard,
+              let card = cardsByColumn.values.first?.first else { return }
+        didOpenFirstCard = true
+        openDetail(card.id)
     }
 
     /// 请求新建列。空看板时列视图还没挂载，先把它挂上，内联输入才有地方出现。

@@ -13,8 +13,6 @@ struct LimeBoardApp: App {
         WindowGroup {
             if ProcessInfo.processInfo.arguments.contains("-dragHarness") {
                 DragHarnessView()
-            } else if ProcessInfo.processInfo.arguments.contains("-cardDetailMockup") {
-                CardDetailMockup(platform: .phone)
             } else {
                 HomeView()
                     .environment(model)

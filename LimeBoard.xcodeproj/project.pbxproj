@@ -25,6 +25,7 @@
 		AFAB73C64003207573FB3B1B /* LimeBoardSharedUI in Frameworks */ = {isa = PBXBuildFile; productRef = CE9E102C2F255C2C6F9BEC2B /* LimeBoardSharedUI */; };
 		C7C0DB94F688467357C6CF53 /* MacHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE78BF0E0943946EB11E0557 /* MacHomeView.swift */; };
 		CAE6EE32FE79CCC7270CC00A /* LimeBoardMacApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFE4022BCA43665BEBFBDBB0 /* LimeBoardMacApp.swift */; };
+		D95FDFCDEE1738DEE7396DAF /* CardDetailPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0CEB7B5EF2DC6F7572542DB /* CardDetailPage.swift */; };
 		F5C130AB2E8633D5801D0459 /* AppIcon.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F305019189308EA0B6B8E4B9 /* AppIcon.xcassets */; };
 /* End PBXBuildFile section */
 
@@ -63,6 +64,7 @@
 		CE713CCDAB349B17F101B670 /* LimeBoardUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = LimeBoardUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		CE78BF0E0943946EB11E0557 /* MacHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacHomeView.swift; sourceTree = "<group>"; };
 		E7381EDBD50BAFA01609E4B4 /* MacRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacRootView.swift; sourceTree = "<group>"; };
+		F0CEB7B5EF2DC6F7572542DB /* CardDetailPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardDetailPage.swift; sourceTree = "<group>"; };
 		F305019189308EA0B6B8E4B9 /* AppIcon.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = AppIcon.xcassets; sourceTree = "<group>"; };
 		F6E9CC3A0D77A2FD7931BC67 /* BoardDragTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardDragTests.swift; sourceTree = "<group>"; };
 		FA7CDF18EB03DF04562FD206 /* LimeBoardApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LimeBoardApp.swift; sourceTree = "<group>"; };
@@ -206,6 +208,7 @@
 			isa = PBXGroup;
 			children = (
 				2CB664AD2BECB079AC9B5BC2 /* BoardScreen.swift */,
+				F0CEB7B5EF2DC6F7572542DB /* CardDetailPage.swift */,
 				7EFF5C964233C89032E652AF /* DragHarnessView.swift */,
 				858EC04FC17E1FF0714FF2F6 /* HomeView.swift */,
 				FA7CDF18EB03DF04562FD206 /* LimeBoardApp.swift */,
@@ -400,6 +403,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				8A2BA6F2A3C59F4CC41DD90D /* BoardScreen.swift in Sources */,
+				D95FDFCDEE1738DEE7396DAF /* CardDetailPage.swift in Sources */,
 				0635E8833A38228D51F16D1D /* DragHarnessView.swift in Sources */,
 				446BAE70A0BF802964C2B798 /* HomeView.swift in Sources */,
 				256807BD19A96A48D26EE2FA /* LimeBoardApp.swift in Sources */,
