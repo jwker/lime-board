@@ -8,9 +8,15 @@ PROJECT=LimeBoard.xcodeproj
 DERIVED=build/DerivedData
 # bundle id 从构建产物里读，避免和工程设置漂移后启动到旧版本
 bundle_ios() {
-  /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" \
-    "$DERIVED/Build/Products/Debug-iphonesimulator/LimeBoard.app/Info.plist" 2>/dev/null \
-    || echo "com.jiangweiku.limeboard"
+  local config="${1:-Debug}"
+  local product value
+  for product in "$config-iphonesimulator" "$config-iphoneos"; do
+    value=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" \
+      "$DERIVED/Build/Products/$product/LimeBoard.app/Info.plist" 2>/dev/null) || continue
+    echo "$value"
+    return
+  done
+  echo "com.jiangweiku.limeboard"
 }
 
 usage() {
@@ -19,8 +25,11 @@ usage() {
 
 命令：
   mac                 构建并启动 macOS 版（增量 3~5 秒，调界面最快）
+  mac-release         同上，但用 Release 配置：连生产容器的开发环境
   sim [设备名] [参数]  构建并装到模拟器启动。参数会传给应用，例如 -seedDemo
   device [名字片段]    构建并装到真机启动，例如 device iPad
+  device-release [名字片段] [参数]
+                      同上，但用 Release 配置：连生产容器的开发环境
   sim-open            打开模拟器窗口（sim 默认只无界面启动）
   test                跑核心单元测试与界面测试
   build               只构建，不运行
@@ -28,8 +37,10 @@ usage() {
 
 示例：
   scripts/run.sh mac
+  scripts/run.sh mac-release
   scripts/run.sh sim "iPad Pro 13-inch (M5)" -seedDemo -openFirstBoard
   scripts/run.sh device
+  scripts/run.sh device-release iPhone -resetStore
 USAGE
 }
 
@@ -59,17 +70,18 @@ pick_device() {
 }
 
 cmd_mac() {
-  xcodebuild -project "$PROJECT" -scheme LimeBoardMac -configuration Debug \
+  local config="$1"; shift
+  xcodebuild -project "$PROJECT" -scheme LimeBoardMac -configuration "$config" \
     -destination "platform=macOS" -derivedDataPath "$DERIVED" -allowProvisioningUpdates -quiet build
   osascript -e 'tell application "LimeBoard" to quit' >/dev/null 2>&1 || true
   sleep 0.3
   # 没有参数时不要传 --args：open 会把空字符串当成一个参数传进应用。
   if [[ $# -gt 0 ]]; then
-    open "$DERIVED/Build/Products/Debug/LimeBoard.app" --args "$@"
+    open "$DERIVED/Build/Products/$config/LimeBoard.app" --args "$@"
   else
-    open "$DERIVED/Build/Products/Debug/LimeBoard.app"
+    open "$DERIVED/Build/Products/$config/LimeBoard.app"
   fi
-  echo "已启动 macOS 版"
+  echo "已启动 macOS 版（${config}）"
 }
 
 cmd_sim() {
@@ -115,6 +127,7 @@ cmd_sim() {
 }
 
 cmd_device() {
+  local config="$1"; shift
   # 第一个非选项参数是设备名片段，之后的参数原样传给应用（例如 -resetStore）。
   local filter="" args=() seen_flag=0
   for arg in "$@"; do
@@ -136,16 +149,16 @@ cmd_device() {
   fi
   echo "目标设备：$(list_devices | awk -F'\t' -v id="$udid" '$1 == id { print $2 }')"
 
-  xcodebuild -project "$PROJECT" -scheme LimeBoard -configuration Debug \
+  xcodebuild -project "$PROJECT" -scheme LimeBoard -configuration "$config" \
     -destination "id=$udid" -derivedDataPath "$DERIVED" -allowProvisioningUpdates -quiet build
   xcrun devicectl device install app --device "$udid" \
-    "$DERIVED/Build/Products/Debug-iphoneos/LimeBoard.app"
+    "$DERIVED/Build/Products/$config-iphoneos/LimeBoard.app"
   # 启动参数要跟在 `--` 后面：devicectl 会把自己的选项先吃掉，
   # 没有 `--` 时 `-resetStore` 会被当成 devicectl 的选项。
   # --terminate-existing 保证应用是重新起的，否则已在运行的实例收不到参数。
   xcrun devicectl device process launch --device "$udid" --terminate-existing \
-    "$(bundle_ios)" -- ${args+"${args[@]}"}
-  echo "已装到真机 $udid"
+    "$(bundle_ios "$config")" -- ${args+"${args[@]}"}
+  echo "已装到真机 ${udid}（${config}）"
 }
 
 cmd_test() {
@@ -178,9 +191,11 @@ cmd_list() {
 }
 
 case "${1:-}" in
-  mac) shift; cmd_mac "$@" ;;
+  mac) shift; cmd_mac Debug "$@" ;;
+  mac-release) shift; cmd_mac Release "$@" ;;
   sim) shift; cmd_sim "$@" ;;
-  device) shift; cmd_device "$@" ;;
+  device) shift; cmd_device Debug "$@" ;;
+  device-release) shift; cmd_device Release "$@" ;;
   sim-open) open -a Simulator ;;
   test) cmd_test ;;
   build) cmd_build ;;
