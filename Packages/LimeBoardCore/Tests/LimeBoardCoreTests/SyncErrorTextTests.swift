@@ -27,9 +27,35 @@ struct SyncErrorTextTests {
         #expect(message.contains("\(CKError.Code.internalError.rawValue)"))
     }
 
+    @Test("文案里不自带 SYNC失败 前缀，避免叠字")
+    func noDuplicatedPrefix() {
+        struct Plain: Error {}
+        #expect(!SyncErrorText.message(for: CKError(.internalError)).hasPrefix("SYNC失败"))
+        #expect(!SyncErrorText.message(for: Plain()).hasPrefix("SYNC失败"))
+    }
+
+    @Test("批量失败说清是 schema 没部署，而不是只给一个错误码")
+    func partialFailureExplainsSchema() {
+        let inner = CKError(.invalidArguments)
+        let batch = CKError(.partialFailure, userInfo: [CKPartialErrorsByItemIDKey: ["r1": inner]])
+        #expect(SyncErrorText.message(for: batch) == "当前环境的 schema 还没部署，新记录写不上去")
+    }
+
+    @Test("批量失败里是别的错误时带上内层文案")
+    func partialFailureKeepsInnerReason() {
+        let inner = CKError(.notAuthenticated)
+        let batch = CKError(.partialFailure, userInfo: [CKPartialErrorsByItemIDKey: ["r1": inner]])
+        #expect(SyncErrorText.message(for: batch) == "部分记录没有同步成功：未登录 iCloud")
+    }
+
+    @Test("批量失败但没有具体错误时也给一句人话")
+    func partialFailureWithoutDetails() {
+        #expect(SyncErrorText.message(for: CKError(.partialFailure)) == "部分记录没有同步成功")
+    }
+
     @Test("非 CloudKit 错误退回系统描述，不加猜测")
     func otherErrors() {
         struct Plain: Error {}
-        #expect(SyncErrorText.message(for: Plain()).hasPrefix("SYNC失败："))
+        #expect(SyncErrorText.message(for: Plain()).isEmpty == false)
     }
 }
