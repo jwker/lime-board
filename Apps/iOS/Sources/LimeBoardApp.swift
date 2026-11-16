@@ -37,6 +37,12 @@ final class AppModel {
     let profile: SyncProfile
     /// 以 `.none` 打开同一个数据库，不连 CloudKit。降级阶梯的验证入口，仅 Debug 可由启动参数打开。
     let syncDisabled: Bool
+    /// 同步开关的取值。设置页显示的是它：改动立即保存，下次启动按它打开数据库。
+    private(set) var syncEnabledPreference: Bool
+    /// 当前这次运行有没有连 CloudKit。开关改了但还没重启时，它和开关不一致。
+    private(set) var isSyncEnabled: Bool
+    /// 登录账号在这个容器里的用户记录 ID，设置页显示账号用。
+    private(set) var accountUserRecordID: String?
     let imageStore: ImageStore?
     private(set) var diagnostics: SyncDiagnostics?
     /// 外部变化的信号：其他设备SYNC进来时，计数加一，界面据此重读。
@@ -67,6 +73,10 @@ final class AppModel {
         let syncDisabled = Self.resolveSyncDisabled()
         self.profile = profile
         self.syncDisabled = syncDisabled
+        // `local` 配置不连 CloudKit，开关对它没有意义，固定为关。
+        let preference = profile.containerIdentifier == nil ? false : SyncPreference.isEnabled
+        self.syncEnabledPreference = preference
+        self.isSyncEnabled = preference
         Self.logStartup(profile: profile, syncDisabled: syncDisabled)
         let store = (try? ImageStore.root(for: profile)).map(ImageStore.init(root:))
         imageStore = store
@@ -86,6 +96,17 @@ final class AppModel {
     var syncStatusText: String { statusMonitor?.status.displayText ?? "—" }
     var syncStatusSource: String { statusMonitor?.source ?? "—" }
 
+    /// 设置页显示的账号。CloudKit 不给 Apple ID 的邮箱，只给容器里的用户记录 ID。
+    var accountText: String {
+        AccountIdentity.text(status: accountStatus, userRecordID: accountUserRecordID)
+    }
+
+    /// 当前账号状态。设置页与诊断页都用它。
+    private(set) var accountStatus: CloudAccountStatus = .undetermined
+
+    /// 能不能开关同步。`local` 配置不连 CloudKit，没有开关。
+    var canToggleSync: Bool { profile.containerIdentifier != nil }
+
     var isLoading: Bool {
         if case .loading = state { return true }
         return false
@@ -103,17 +124,18 @@ final class AppModel {
             try? ModelContainerFactory.eraseStore(for: profile)
         }
 
-        var disableSync = syncDisabled
+        var disableSync = syncDisabled || !isSyncEnabled
         var status: CloudAccountStatus = profile.containerIdentifier == nil ? .notConfigured : .undetermined
-        if syncDisabled { status = .disabled }
+        if disableSync { status = .disabled }
         var notice: String?
 
-        if let identifier = profile.containerIdentifier, !syncDisabled {
-            let accountStatus = await CloudAccount.status(containerIdentifier: identifier)
-            status = accountStatus
-            syncLog.notice("账号状态 \(accountStatus.displayText, privacy: .public)")
-            if accountStatus == .available,
+        if let identifier = profile.containerIdentifier, !disableSync {
+            let latest = await CloudAccount.status(containerIdentifier: identifier)
+            status = latest
+            syncLog.notice("账号状态 \(latest.displayText, privacy: .public)")
+            if latest == .available,
                let current = await CloudAccount.currentUserRecordID(containerIdentifier: identifier) {
+                accountUserRecordID = current
                 let stored = AccountOwnershipStore.load(for: profile)
                 if let stored, stored.userRecordID != current {
                     if let backup = exportBackupBeforeSwitch() {
@@ -132,8 +154,18 @@ final class AppModel {
                 }
             }
         }
+        accountStatus = status
+        await openStore(disableSync: disableSync, notice: notice)
+    }
 
-        let monitor = SyncStatusMonitor(accountStatus: status, containerIdentifier: profile.containerIdentifier)
+    /// 打开数据库，装上状态监听与图片同步。
+    ///
+    /// 同步开关切换与「立即同步」都走这里：两种情况都是把同一个数据库重新打开一次，
+    /// 区别只是带不带 CloudKit。重开会让 Core Data 的镜像重新 setup，一来一回就把
+    /// 两边的变化同步完了。
+    private func openStore(disableSync: Bool, notice: String?) async {
+        let args = ProcessInfo.processInfo.arguments
+        let monitor = SyncStatusMonitor(accountStatus: accountStatus, containerIdentifier: profile.containerIdentifier)
         monitor.start(disabled: disableSync || syncDisabled || profile.containerIdentifier == nil)
         #if DEBUG
         if args.contains("-dumpSyncEvents") {
@@ -154,14 +186,14 @@ final class AppModel {
             }
             state = .ready(repository)
             activity = SyncActivity(container: container)
-            setupMediaSync(repository: repository)
+            setupMediaSync(repository: repository, enabled: !disableSync)
             dumpHistoryAuthorsIfRequested()
         } catch {
             syncLog.error("打开数据库失败 \(error.localizedDescription, privacy: .public)")
             state = .failed(error.localizedDescription)
         }
 
-        diagnostics = SyncDiagnosticsBuilder.make(profile: profile, accountStatus: status)
+        diagnostics = SyncDiagnosticsBuilder.make(profile: profile, accountStatus: accountStatus)
         accountNotice = notice
         if notice != nil {
             // 账号变了，云端那份图片记录属于旧账号，本机名单也要清掉。
@@ -170,9 +202,36 @@ final class AppModel {
         dataGeneration += 1
     }
 
-    /// 图片同步的装配。`local` 配置不连 CloudKit，不建这些东西。
-    private func setupMediaSync(repository: any BoardRepository) {
-        guard let containerIdentifier = profile.containerIdentifier, let store = imageStore else { return }
+    /// 切换同步开关。
+    ///
+    /// 偏好立即保存，但**下次启动才生效**：Core Data 的镜像在一个进程里只允许一个
+    /// 容器连同一个库文件，立即生效要重开数据库，而重开时旧的容器往往还被界面
+    /// 持有（撤销条、卡片详情、归档列表都拿着仓储），会出现两个容器同时写同一个
+    /// 文件，或者新的镜像注册失败。所以这里只存偏好，由下次启动按新值打开库。
+    func setSyncEnabled(_ enabled: Bool) {
+        guard canToggleSync, enabled != syncEnabledPreference else { return }
+        syncEnabledPreference = enabled
+        SyncPreference.isEnabled = enabled
+        syncLog.notice("同步开关 \(enabled ? "开" : "关", privacy: .public)，下次启动生效")
+    }
+
+    /// 开关改了但当前这次运行还没按新值打开数据库。
+    var syncChangePendingRestart: Bool { syncEnabledPreference != isSyncEnabled }
+
+    /// 立即同步：拉一次远端变化，并把待传的图片传上去。
+    ///
+    /// 拉取靠发一个「远端有变化」的通知，请 Core Data 的镜像现在就去拉；推送靠本机
+    /// 改动落地时的导出，图片另外补传。
+    func syncNow() async {
+        SyncRequest.requestRemoteChange()
+        await mediaQueue?.scanAndUpload()
+        mediaNotice = mediaQueue?.lastFailure
+    }
+
+    /// 图片同步的装配。`local` 配置不连 CloudKit，不建这些东西；同步开关关掉时也不建，
+    /// 否则本机的图片会继续往云端传。
+    private func setupMediaSync(repository: any BoardRepository, enabled: Bool) {
+        guard enabled, let containerIdentifier = profile.containerIdentifier, let store = imageStore else { return }
         let sync = MediaAssetSync(containerIdentifier: containerIdentifier, store: store)
         let queue = MediaUploadQueue(
             assetSync: sync,

@@ -77,21 +77,12 @@ struct MacHomeView: View {
                     ForEach(sections.grouped, id: \.space.id) { group in
                         section(group.space.name, boards: group.boards, spaceID: group.space.id)
                             .overlay(alignment: .topTrailing) {
-                                Menu {
-                                    Button("重命名") { sheet = .renameSpace(group.space) }
-                                    Button("导出…") { exportSpace(group.space) }
-                                    Button("归档", systemImage: "archivebox", role: .destructive) {
-                                        archiveSpace(group.space)
-                                    }
-                                } label: {
-                                    Image(systemName: "ellipsis")
-                                        .font(.footnote)
-                                        .foregroundStyle(.secondary)
-                                }
-                                .menuStyle(.borderlessButton)
-                                .menuIndicator(.hidden)
-                                .fixedSize()
-                                .accessibilityIdentifier("space-menu-\(group.space.name)")
+                                SpaceMenu(
+                                    space: group.space,
+                                    onRename: { sheet = .renameSpace(group.space) },
+                                    onExport: { exportSpace(group.space) },
+                                    onArchive: { archiveSpace(group.space) }
+                                )
                             }
                     }
                 }
@@ -181,7 +172,15 @@ struct MacHomeView: View {
                     }
                     Divider()
                     SyncSettingsView(
-                        statusText: model.syncStatusText,
+                        sync: SyncSettingsView.SyncState(
+                            statusText: model.syncStatusText,
+                            syncEnabled: model.syncEnabledPreference,
+                            canToggleSync: model.canToggleSync,
+                            accountText: model.accountText,
+                            syncChangePendingRestart: model.syncChangePendingRestart,
+                            onSyncEnabledChanged: { model.setSyncEnabled($0) },
+                            onSyncNow: { Task { await model.syncNow() } }
+                        ),
                         transfer: spaceTransfer,
                         onImported: { _ in model.reload() }
                     )
@@ -264,5 +263,32 @@ struct MacHomeView: View {
             }
 
         }
+    }
+}
+
+/// 空间卡片右上角的菜单。
+///
+/// 单独拆成一个视图：它跟 `section(...)` 的结果串在一起时，整个表达式的类型推导
+/// 会慢到编不出来。
+private struct SpaceMenu: View {
+    let space: SpaceSummary
+    let onRename: () -> Void
+    let onExport: () -> Void
+    let onArchive: () -> Void
+
+    var body: some View {
+        Menu {
+            Button("重命名", action: onRename)
+            Button("导出…", action: onExport)
+            Button("归档", systemImage: "archivebox", role: .destructive, action: onArchive)
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityIdentifier("space-menu-\(space.name)")
     }
 }

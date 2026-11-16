@@ -40,7 +40,15 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             SyncSettingsView(
-                statusText: model.syncStatusText,
+                sync: SyncSettingsView.SyncState(
+                    statusText: model.syncStatusText,
+                    syncEnabled: model.syncEnabledPreference,
+                    canToggleSync: model.canToggleSync,
+                    accountText: model.accountText,
+                    syncChangePendingRestart: model.syncChangePendingRestart,
+                    onSyncEnabledChanged: { model.setSyncEnabled($0) },
+                    onSyncNow: { Task { await model.syncNow() } }
+                ),
                 transfer: spaceTransfer
             )
                 .navigationTitle("设置")

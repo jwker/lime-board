@@ -8,17 +8,60 @@ import SwiftUI
 /// macOS 用卡片：名字在左、取值在右，和诊断页、归档列表同一套语言。
 /// iOS 保持列表形态。
 public struct SyncSettingsView: View {
-    public let statusText: String
+    /// 同步这一块要显示什么、能操作什么。
+    ///
+    /// 打包成一个结构体传进来：参数一多，SwiftUI 的类型推导就会变慢，
+    /// 视图体大到一定程度会编不出来。
+    public struct SyncState {
+        /// 状态那一行的文字。
+        public var statusText: String
+        /// 同步开关的取值。改动立即保存，下次启动生效。
+        public var syncEnabled: Bool
+        /// `false` 时不显示开关与「立即同步」（`local` 配置不连云端）。
+        public var canToggleSync: Bool
+        /// 登录的账号。CloudKit 不给邮箱，给的是容器里的用户记录 ID。
+        public var accountText: String
+        /// 开关改了但当前这次运行还没按新值打开数据库。
+        public var syncChangePendingRestart: Bool
+        /// 正在做一次性动作（传图片），此时按钮置灰。
+        public var isBusy: Bool
+        /// 切换开关。
+        public var onSyncEnabledChanged: (Bool) -> Void
+        /// 立即同步。
+        public var onSyncNow: () -> Void
+
+        public init(
+            statusText: String = "",
+            syncEnabled: Bool = true,
+            canToggleSync: Bool = false,
+            accountText: String = "",
+            syncChangePendingRestart: Bool = false,
+            isBusy: Bool = false,
+            onSyncEnabledChanged: @escaping (Bool) -> Void = { _ in },
+            onSyncNow: @escaping () -> Void = {}
+        ) {
+            self.statusText = statusText
+            self.syncEnabled = syncEnabled
+            self.canToggleSync = canToggleSync
+            self.accountText = accountText
+            self.syncChangePendingRestart = syncChangePendingRestart
+            self.isBusy = isBusy
+            self.onSyncEnabledChanged = onSyncEnabledChanged
+            self.onSyncNow = onSyncNow
+        }
+    }
+
+    public let sync: SyncState
     /// 导入能力。传 nil 就不显示这一节。
     public var transfer: SpaceTransfer?
     public var onImported: (UUID) -> Void = { _ in }
 
     public init(
-        statusText: String,
+        sync: SyncState,
         transfer: SpaceTransfer? = nil,
         onImported: @escaping (UUID) -> Void = { _ in }
     ) {
-        self.statusText = statusText
+        self.sync = sync
         self.transfer = transfer
         self.onImported = onImported
     }
@@ -33,9 +76,54 @@ public struct SyncSettingsView: View {
                             .font(.callout)
                             .foregroundStyle(.secondary)
                             .frame(width: 88, alignment: .leading)
-                        Text(statusText.isEmpty ? "—" : statusText)
+                        Text(sync.statusText.isEmpty ? "—" : sync.statusText)
                             .font(.callout)
                             .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+
+                    HStack(alignment: .firstTextBaseline, spacing: 20) {
+                        Text("账号")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .frame(width: 88, alignment: .leading)
+                        Text(sync.accountText.isEmpty ? "—" : sync.accountText)
+                            .font(.callout)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+
+                    if sync.canToggleSync {
+                        HStack(alignment: .firstTextBaseline, spacing: 20) {
+                            Text("同步到 iCloud")
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                                .frame(width: 88, alignment: .leading)
+                            Toggle("同步到 iCloud", isOn: Binding(
+                                get: { sync.syncEnabled },
+                                set: { sync.onSyncEnabledChanged($0) }
+                            ))
+                            .labelsHidden()
+                        }
+
+                        if sync.syncChangePendingRestart {
+                            Text("改动已保存，下次启动应用后生效。")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+
+                        HStack {
+                            Button {
+                                sync.onSyncNow()
+                            } label: {
+                                if sync.isBusy {
+                                    ProgressView().controlSize(.small)
+                                } else {
+                                    Label("立即同步", systemImage: "arrow.triangle.2.circlepath")
+                                }
+                            }
+                            .disabled(sync.isBusy)
+                            .accessibilityIdentifier("sync-now")
+                            Spacer(minLength: 0)
+                        }
                     }
 
                     Text("配置、容器、账号与图片同步的详情在「同步诊断」里。")
@@ -71,7 +159,32 @@ public struct SyncSettingsView: View {
         List {
             Section("同步") {
                 LabeledContent("状态") {
-                    Text(statusText.isEmpty ? "—" : statusText)
+                    Text(sync.statusText.isEmpty ? "—" : sync.statusText)
+                }
+                LabeledContent("账号") {
+                    Text(sync.accountText.isEmpty ? "—" : sync.accountText)
+                }
+                if sync.canToggleSync {
+                    Toggle("同步到 iCloud", isOn: Binding(
+                        get: { sync.syncEnabled },
+                        set: { sync.onSyncEnabledChanged($0) }
+                    ))
+                    if sync.syncChangePendingRestart {
+                        Text("改动已保存，下次启动应用后生效。")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                    Button {
+                        sync.onSyncNow()
+                    } label: {
+                        if sync.isBusy {
+                            ProgressView()
+                        } else {
+                            Label("立即同步", systemImage: "arrow.triangle.2.circlepath")
+                        }
+                    }
+                    .disabled(sync.isBusy)
+                    .accessibilityIdentifier("sync-now")
                 }
             }
             if let transfer {
