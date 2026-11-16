@@ -269,7 +269,14 @@ public struct BoardColumnsView: View {
         let name = columnDraft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return }
         onAddColumn?(name)
+        // 先清空草稿再收起输入框：输入框失去焦点时会回读草稿决定是提交还是取消，
+        // 顺序反了会再提交一次。
         columnDraft = ""
+        #if os(macOS)
+        // macOS 提交后就结束：建完一列收起输入框，要再建一列重新点「添加另一个列表」。
+        // iOS 保持回车连建（清空草稿继续输入）。
+        isAddingColumn = false
+        #endif
     }
 
 }
