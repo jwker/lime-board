@@ -25,22 +25,20 @@ usage() {
 
 命令：
   mac                 构建并启动 macOS 版（增量 3~5 秒，调界面最快）
-  mac-release         同上，但用 Release 配置：连生产容器的开发环境
   sim [设备名] [参数]  构建并装到模拟器启动。参数会传给应用，例如 -seedDemo
   device [名字片段]    构建并装到真机启动，例如 device iPad
-  device-release [名字片段] [参数]
-                      同上，但用 Release 配置：连生产容器的开发环境
   sim-open            打开模拟器窗口（sim 默认只无界面启动）
   test                跑核心单元测试与界面测试
   build               只构建，不运行
   list                列出可用模拟器与真机
 
+本地只用 Debug 档：它连生产容器的开发环境。Release 档的 entitlements 写死了
+生产环境，在本机跑会写进你自己账号的生产数据，要发版走 Archive。
+
 示例：
   scripts/run.sh mac
-  scripts/run.sh mac-release
   scripts/run.sh sim "iPad Pro 13-inch (M5)" -seedDemo -openFirstBoard
   scripts/run.sh device
-  scripts/run.sh device-release iPhone -resetStore
 USAGE
 }
 
@@ -74,14 +72,19 @@ cmd_mac() {
   xcodebuild -project "$PROJECT" -scheme LimeBoardMac -configuration "$config" \
     -destination "platform=macOS" -derivedDataPath "$DERIVED" -allowProvisioningUpdates -quiet build
   osascript -e 'tell application "LimeBoard" to quit' >/dev/null 2>&1 || true
-  sleep 0.3
-  # 没有参数时不要传 --args：open 会把空字符串当成一个参数传进应用。
-  if [[ $# -gt 0 ]]; then
-    open "$DERIVED/Build/Products/$config/LimeBoard.app" --args "$@"
-  else
-    open "$DERIVED/Build/Products/$config/LimeBoard.app"
-  fi
-  echo "已启动 macOS 版（${config}）"
+  sleep 1
+  # 上一个实例还没退干净时 open 会报 -609，重试几次。
+  local attempt
+  for attempt in 1 2 3; do
+    # 没有参数时不要传 --args：open 会把空字符串当成一个参数传进应用。
+    if [[ $# -gt 0 ]]; then
+      open "$DERIVED/Build/Products/$config/LimeBoard.app" --args "$@" && break
+    else
+      open "$DERIVED/Build/Products/$config/LimeBoard.app" && break
+    fi
+    sleep 1
+  done
+  echo "已启动 macOS 版（${config}，开发环境）"
 }
 
 cmd_sim() {
@@ -158,7 +161,7 @@ cmd_device() {
   # --terminate-existing 保证应用是重新起的，否则已在运行的实例收不到参数。
   xcrun devicectl device process launch --device "$udid" --terminate-existing \
     "$(bundle_ios "$config")" -- ${args+"${args[@]}"}
-  echo "已装到真机 ${udid}（${config}）"
+  echo "已装到真机 ${udid}（${config}，开发环境）"
 }
 
 cmd_test() {
@@ -192,10 +195,8 @@ cmd_list() {
 
 case "${1:-}" in
   mac) shift; cmd_mac Debug "$@" ;;
-  mac-release) shift; cmd_mac Release "$@" ;;
   sim) shift; cmd_sim "$@" ;;
   device) shift; cmd_device Debug "$@" ;;
-  device-release) shift; cmd_device Release "$@" ;;
   sim-open) open -a Simulator ;;
   test) cmd_test ;;
   build) cmd_build ;;

@@ -4,7 +4,7 @@ import Testing
 
 @Suite("SYNC配置")
 struct SyncProfileTests {
-    @Test("只有 local 不连 CloudKit，另外两个的容器标识带前缀且互不相同")
+    @Test("只有 local 不连 CloudKit，另外两个共用同一个容器，分处两套环境")
     func containerIdentifiers() {
         #expect(SyncProfile.local.containerIdentifier == nil)
 
@@ -12,9 +12,16 @@ struct SyncProfileTests {
         let production = SyncProfile.production.containerIdentifier
         #expect(developer?.hasPrefix("iCloud.") == true)
         #expect(production?.hasPrefix("iCloud.") == true)
-        #expect(developer != production)
-        #expect(developer == SyncProfile.developerContainerIdentifier)
+        #expect(developer == production)
         #expect(production == SyncProfile.productionContainerIdentifier)
+    }
+
+    @Test("开发与生产是容器的两套环境，互不相同")
+    func environments() {
+        #expect(SyncProfile.local.environment == nil)
+        #expect(SyncProfile.developer.environment == .development)
+        #expect(SyncProfile.production.environment == .production)
+        #expect(SyncProfile.developer.environment != SyncProfile.production.environment)
     }
 
     @Test("生产配置沿用现有文件名，老数据原地保留")
@@ -36,11 +43,11 @@ struct SyncProfileTests {
         }
     }
 
-    @Test("启动参数能覆盖配置，取值不认识时忽略")
+    @Test("启动参数只能切到 local，其余取值忽略")
     func launchArgumentOverride() {
         #expect(SyncProfile.override(in: ["-syncProfile", "local"]) == .local)
-        #expect(SyncProfile.override(in: ["-syncProfile", "developer"]) == .developer)
-        #expect(SyncProfile.override(in: ["-seedDemo", "-syncProfile", "production"]) == .production)
+        #expect(SyncProfile.override(in: ["-syncProfile", "developer"]) == nil)
+        #expect(SyncProfile.override(in: ["-seedDemo", "-syncProfile", "production"]) == nil)
         #expect(SyncProfile.override(in: ["-syncProfile"]) == nil)
         #expect(SyncProfile.override(in: ["-syncProfile", "staging"]) == nil)
         #expect(SyncProfile.override(in: ["-seedDemo"]) == nil)

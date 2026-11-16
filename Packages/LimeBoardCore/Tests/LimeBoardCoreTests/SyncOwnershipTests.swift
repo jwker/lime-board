@@ -83,11 +83,11 @@ struct SyncOwnershipTests {
         #expect(diagnostics.databaseSize == 132)
         #expect(diagnostics.mediaSize == 75)
         #expect(diagnostics.profile == .developer)
-        #expect(diagnostics.containerIdentifier == SyncProfile.developerContainerIdentifier)
+        #expect(diagnostics.containerIdentifier == SyncProfile.productionContainerIdentifier)
         #expect(diagnostics.accountStatus == .noAccount)
         #expect(diagnostics.databasePath == database.path)
         #expect(diagnostics.mediaPath == media.path)
-        #expect(diagnostics.environmentNote == "由签名描述文件决定")
+        #expect(diagnostics.environmentNote == "开发环境")
     }
 
     @Test("诊断字段：没有记录的账号时归属为空")

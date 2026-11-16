@@ -266,7 +266,8 @@ final class AppModel {
         let database = (try? ModelContainerFactory.storeURL(for: profile))?.path ?? "未知"
         let media = (try? ImageStore.root(for: profile))?.path ?? "未知"
         let container = syncDisabled ? "已停用" : (profile.containerIdentifier ?? "无")
-        syncLog.notice("SYNC配置 \(profile.rawValue, privacy: .public) 容器 \(container, privacy: .public) 数据库 \(database, privacy: .public) 图片 \(media, privacy: .public)")
+        let environment = syncDisabled ? "已停用" : (profile.environment?.rawValue ?? "无")
+        syncLog.notice("SYNC配置 \(profile.rawValue, privacy: .public) 容器 \(container, privacy: .public) 环境 \(environment, privacy: .public) 数据库 \(database, privacy: .public) 图片 \(media, privacy: .public)")
     }
 
     /// `-syncDisabled` 只给 Debug 用：验证「同一个库带与不带 CloudKit 各打开一次」。

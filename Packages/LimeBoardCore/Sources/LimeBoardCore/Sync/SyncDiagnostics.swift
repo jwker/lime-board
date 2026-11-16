@@ -6,6 +6,8 @@ import Foundation
 public nonisolated struct SyncDiagnostics: Equatable, Sendable {
     public var profile: SyncProfile
     public var containerIdentifier: String?
+    /// CloudKit 环境。环境由 entitlements 写死，跟构建配置绑定，所以能直接报出来。
+    public var environment: CloudKitEnvironment?
     public var databasePath: String
     public var databaseSize: Int64
     public var mediaPath: String
@@ -14,8 +16,8 @@ public nonisolated struct SyncDiagnostics: Equatable, Sendable {
     public var recordedAccountID: String?
     public var accountFileURL: URL?
 
-    /// CloudKit 环境由签名描述文件决定，运行时代码读不到，所以只能说明来源、不能猜值。
-    public var environmentNote: String { "由签名描述文件决定" }
+    /// CloudKit 环境。`local` 不连云端，没有环境。
+    public var environmentNote: String { environment?.displayText ?? "不连 CloudKit" }
 
     /// 数据库大小，人类可读。
     public var databaseSizeText: String { Self.format(databaseSize) }
@@ -43,6 +45,7 @@ public nonisolated enum SyncDiagnosticsBuilder {
         return SyncDiagnostics(
             profile: profile,
             containerIdentifier: profile.containerIdentifier,
+            environment: profile.environment,
             databasePath: database.path,
             databaseSize: databaseSize(at: database, fileManager: fileManager),
             mediaPath: media.path,
