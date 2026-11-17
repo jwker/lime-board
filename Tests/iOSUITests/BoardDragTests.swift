@@ -177,9 +177,12 @@ final class CardDetailTests: XCTestCase {
         XCTAssertTrue(reopened.waitForExistence(timeout: 5))
         XCTAssertTrue((reopened.value as? String ?? "").contains("改"), "标题的修改应该写回")
 
-        // 评论输入固定在底部，滚动时也在。
-        XCTAssertTrue(app.descendants(matching: .any)["comment-field"].waitForExistence(timeout: 5),
-                      "评论输入应该固定在页面底部")
+        // 评论输入跟在评论后面（不再固定在页面底部），要滚到底才看得到。
+        let commentField = app.descendants(matching: .any)["comment-field"]
+        for _ in 0..<6 where !commentField.exists {
+            app.swipeUp()
+        }
+        XCTAssertTrue(commentField.waitForExistence(timeout: 5), "滚到底应该有评论输入框")
         XCTAssertTrue(app.buttons["add-checklist"].exists || app.staticTexts["标签"].exists,
                       "详情页应该包含标签与清单区块")
     }

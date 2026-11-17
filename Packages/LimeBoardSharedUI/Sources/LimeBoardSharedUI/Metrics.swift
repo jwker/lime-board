@@ -3,7 +3,7 @@ import SwiftUI
 
 /// 间距、尺寸、圆角的统一定义。数值与需求文档一致的写在注释里。
 public enum Metrics {
-    /// 宽屏（iPad 与 macOS）上的固定列宽。
+    /// 宽屏（iPad）上的固定列宽。
     public static let columnWidth: CGFloat = 300
     /// iPhone 展开态单列宽度占可用宽度的比例：第一列完整，第二列露出大半。
     public static let expandedColumnFraction: CGFloat = 0.62

@@ -16,7 +16,7 @@ public struct CardDragRequest: Hashable, Sendable {
 }
 
 /// 列布局的三种取值。
-/// `automatic` 按尺寸类决定（iPhone 紧凑态、iPad 与 macOS 按宽度推导），
+/// `automatic` 按尺寸类决定（iPhone 紧凑态、iPad 按宽度推导），
 /// `compact` 与 `expanded` 是 iPhone 上用户手动切换的两种视图。
 public enum BoardColumnsMode: String, Sendable, CaseIterable {
     case automatic
@@ -195,7 +195,7 @@ public struct BoardColumnsView: View {
         .scrollIndicators(.hidden)
     }
 
-    /// 宽屏（iPad 与 macOS）：列宽固定，窗口变宽时显示更多列，超出部分横向滚动。
+    /// 宽屏（iPad）：列宽固定，窗口变宽时显示更多列，超出部分横向滚动。
     private var adaptiveLayout: some View {
         ScrollView(.horizontal) {
             LazyHStack(alignment: .top, spacing: Metrics.columnSpacing) {
@@ -272,11 +272,6 @@ public struct BoardColumnsView: View {
         // 先清空草稿再收起输入框：输入框失去焦点时会回读草稿决定是提交还是取消，
         // 顺序反了会再提交一次。
         columnDraft = ""
-        #if os(macOS)
-        // macOS 提交后就结束：建完一列收起输入框，要再建一列重新点「添加另一个列表」。
-        // iOS 保持回车连建（清空草稿继续输入）。
-        isAddingColumn = false
-        #endif
     }
 
 }

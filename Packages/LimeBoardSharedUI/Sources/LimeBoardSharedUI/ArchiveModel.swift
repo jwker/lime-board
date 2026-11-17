@@ -126,21 +126,11 @@ public struct ArchiveView: View {
     }
 
     public var body: some View {
-        #if os(macOS)
-        VStack(spacing: 0) {
-            SheetTopBar(title: "归档") {
-                SheetCircleButton(systemImage: "xmark", title: "关闭") { dismiss() }
-            }
-            Divider()
-            content
-        }
-        #else
         NavigationStack {
             content
                 .navigationTitle("归档")
                 .sheetCloseButton("完成") { dismiss() }
         }
-        #endif
     }
 
     @ViewBuilder
@@ -148,10 +138,6 @@ public struct ArchiveView: View {
         if model.groups.isEmpty && model.archivedSpaces.isEmpty {
             EmptyStateView(title: "没有归档", message: "归档的空间、看板、列、卡片和标签会出现在这里。")
         } else {
-            #if os(macOS)
-            ArchiveSidebarLayout(model: model, onRestored: onRestored)
-                .accessibilityIdentifier("archive-list")
-            #else
             List {
                 if !model.archivedSpaces.isEmpty {
                     Section("空间") {
@@ -196,7 +182,6 @@ public struct ArchiveView: View {
                 }
             }
             .accessibilityIdentifier("archive-list")
-            #endif
         }
     }
 

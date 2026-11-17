@@ -38,7 +38,7 @@ print_environment() {
 
 section "1. entitlements 文件：容器与环境"
 found=0
-for f in Apps/iOS/*.entitlements Apps/macOS/*.entitlements; do
+for f in Apps/iOS/*.entitlements; do
   [ -e "$f" ] || continue
   found=1
   echo "   $f"
@@ -48,7 +48,7 @@ done
 [ "$found" -eq 1 ] || echo "   尚未配置：Apps/ 下没有 entitlements 文件"
 
 section "2. 每个构建配置用的 entitlements 与团队"
-for target in LimeBoard LimeBoardMac; do
+for target in LimeBoard; do
   for config in Debug Release; do
     line=$(xcodebuild -project "$PROJECT" -target "$target" -configuration "$config" \
       -showBuildSettings 2>/dev/null \

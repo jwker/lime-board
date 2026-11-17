@@ -3,13 +3,10 @@ import SwiftUI
 
 /// 提示框里的输入框样式。
 ///
-/// iOS 按设计稿自绘（圆角面板 + 描边）；macOS 用系统的输入框，
+/// 按设计稿自绘（圆角面板 + 描边）；输入框用系统的，
 /// 那样才和系统弹窗是同一套长相。
 private struct PromptFieldChrome: ViewModifier {
     func body(content: Content) -> some View {
-        #if os(macOS)
-        content
-        #else
         content
             .textFieldStyle(.plain)
             .foregroundStyle(Color.primary)
@@ -20,7 +17,6 @@ private struct PromptFieldChrome: ViewModifier {
                 RoundedRectangle(cornerRadius: Metrics.corner)
                     .strokeBorder(Color.primary.opacity(0.15), lineWidth: 1)
             }
-        #endif
     }
 }
 
@@ -62,7 +58,7 @@ public struct TextPromptSheet: View {
             #endif
     }
 
-    /// 面板内容：标题、输入框、按钮行。不用系统 Form：小窗是 macOS 表单弹窗的惯例。
+    /// 面板内容：标题、输入框、按钮行。不用系统 Form：小窗表单弹窗的惯例。
     private var promptPanel: some View {
         VStack(alignment: .leading, spacing: 12) {
             titleRow
@@ -74,10 +70,8 @@ public struct TextPromptSheet: View {
 
             HStack(spacing: 10) {
                 Spacer(minLength: 0)
-                #if !os(macOS)
                 Button("取消") { dismiss() }
                     .foregroundStyle(.secondary)
-                #endif
                 Button(confirmTitle, action: confirm)
                     .buttonStyle(.borderedProminent)
                     .disabled(trimmed.isEmpty)
@@ -88,15 +82,12 @@ public struct TextPromptSheet: View {
         .background(Palette.cardSurfaceElevated, in: RoundedRectangle(cornerRadius: Metrics.corner + 4))
     }
 
-    /// 标题行。macOS 上右边放一个叉：表单弹窗没有工具栏，叉只能放这儿。
+    /// 标题行。右边放一个叉：表单弹窗没有工具栏，叉只能放这儿。
     private var titleRow: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(title)
                 .font(.headline)
             Spacer(minLength: 0)
-            #if os(macOS)
-            SheetCircleButton(systemImage: "xmark", title: "取消") { dismiss() }
-            #endif
         }
     }
 
@@ -168,10 +159,8 @@ public struct BoardCreateSheet: View {
 
             HStack(spacing: 10) {
                 Spacer(minLength: 0)
-                #if !os(macOS)
                 Button("取消") { dismiss() }
                     .foregroundStyle(.secondary)
-                #endif
                 Button("创建", action: create)
                     .buttonStyle(.borderedProminent)
                     .disabled(trimmed.isEmpty)
@@ -188,15 +177,12 @@ public struct BoardCreateSheet: View {
         #endif
     }
 
-    /// 标题行。macOS 上右边放一个叉：表单弹窗没有工具栏，叉只能放这儿。
+    /// 标题行。右边放一个叉：表单弹窗没有工具栏，叉只能放这儿。
     private var titleRow: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text("新建看板")
                 .font(.headline)
             Spacer(minLength: 0)
-            #if os(macOS)
-            SheetCircleButton(systemImage: "xmark", title: "取消") { dismiss() }
-            #endif
         }
     }
 
@@ -283,24 +269,9 @@ public struct InlineNameField: View {
                     }
                 }
 
-            #if os(macOS)
-            // macOS 没有回车之外的提交手势，保留按钮行。
-            HStack(spacing: 10) {
-                Button(submitTitle, action: onSubmit)
-                    .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .accessibilityIdentifier("inline-submit")
-                Button("取消", action: onCancel)
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("inline-cancel")
-                Spacer(minLength: 0)
-            }
-            .font(.caption)
-            .fixedSize(horizontal: false, vertical: true)
-            #else
             Text("回车保存，点空白处结束")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
-            #endif
         }
         .padding(8)
         .background(Palette.cardSurfaceElevated, in: RoundedRectangle(cornerRadius: Metrics.corner))

@@ -32,7 +32,7 @@ public struct DiagnosticsSection: Identifiable, Hashable, Sendable {
 ///
 /// 不放任何用户内容——看板名、卡片标题、评论都不出现在这里。
 ///
-/// macOS 用侧边栏加详情的两栏：左边选分组，右边看这一组的信息。
+/// 侧边栏加详情的两栏：左边选分组，右边看这一组的信息。
 /// iOS 保持列表形态。
 public struct SyncDiagnosticsView: View {
     public let diagnostics: SyncDiagnostics
@@ -98,9 +98,6 @@ public struct SyncDiagnosticsView: View {
     }
 
     public var body: some View {
-        #if os(macOS)
-        DiagnosticsSidebarLayout(sections: sections)
-        #else
         List {
             Section("同步状态") {
                 row("当前", statusText.isEmpty ? "—" : statusText)
@@ -150,7 +147,6 @@ public struct SyncDiagnosticsView: View {
                 }
             }
         }
-        #endif
     }
 
     private func row(_ title: String, _ value: String) -> some View {
@@ -166,60 +162,3 @@ public struct SyncDiagnosticsView: View {
     }
 }
 
-#if os(macOS)
-/// 侧边栏加详情的两栏布局：左边选分组，右边看这一组的信息。
-struct DiagnosticsSidebarLayout: View {
-    let sections: [DiagnosticsSection]
-    @State private var selection: String?
-
-    var body: some View {
-        HStack(spacing: 0) {
-            List(selection: $selection) {
-                ForEach(sections) { section in
-                    Text(section.title).tag(section.title)
-                }
-            }
-            .listStyle(.sidebar)
-            .frame(width: 170)
-
-            Divider()
-
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    if let current = current {
-                        Text(current.title)
-                            .font(.title3.weight(.semibold))
-                            .padding(.bottom, 14)
-                        ForEach(Array(current.facts.enumerated()), id: \.element.id) { index, fact in
-                            if index > 0 { Divider().opacity(0.4) }
-                            factRow(fact)
-                        }
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(22)
-            }
-        }
-        .onAppear { selection = sections.first?.title }
-    }
-
-    private var current: DiagnosticsSection? {
-        let title = selection ?? sections.first?.title
-        return sections.first { $0.title == title } ?? sections.first
-    }
-
-    private func factRow(_ fact: DiagnosticsFact) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 20) {
-            Text(fact.label)
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .frame(width: 88, alignment: .leading)
-            Text(fact.value)
-                .font(fact.isMonospaced ? .callout.monospaced() : .callout)
-                .textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .padding(.vertical, 10)
-    }
-}
-#endif

@@ -215,11 +215,6 @@ public struct ColumnView: View {
         // 先清空草稿再收起输入框：输入框失去焦点时会回读草稿决定是提交还是取消，
         // 顺序反了会再提交一次。
         cardDraft = ""
-        #if os(macOS)
-        // macOS 提交后就结束：建完一张卡片收起输入框，要再建一张重新点「添加卡片」。
-        // iOS 保持回车连建（清空草稿继续输入）。
-        isAddingCard = false
-        #endif
     }
 
     private var footerRow: some View {

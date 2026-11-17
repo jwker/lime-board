@@ -5,7 +5,7 @@ import SwiftUI
 ///
 /// 细节在同步诊断页，设置页不重复：状态来源、容器、账号、图片同步情况都在那边。
 ///
-/// macOS 用卡片：名字在左、取值在右，和诊断页、归档列表同一套语言。
+/// 设置页用卡片：名字在左、取值在右，和诊断页、归档列表同一套语言。
 /// iOS 保持列表形态。
 public struct SyncSettingsView: View {
     /// 同步这一块要显示什么、能操作什么。
@@ -85,138 +85,19 @@ public struct SyncSettingsView: View {
     }
 
     public var body: some View {
-        Group {
-            #if os(macOS)
-            macContent
-            #else
-            iosContent
-            #endif
-        }
-        .confirmationDialog(
+        iosContent
+            .confirmationDialog(
             "清空本机数据？",
             isPresented: $showsClearConfirmation,
             titleVisibility: .visible
-        ) {
-            Button("清空", role: .destructive) { sync.onClearLocalData() }
-            Button("取消", role: .cancel) {}
-        } message: {
-            Text(clearWarning)
-        }
-    }
-
-    #if os(macOS)
-    private var macContent: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack(alignment: .firstTextBaseline, spacing: 20) {
-                        Text("状态")
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                            .frame(width: 88, alignment: .leading)
-                        Text(sync.statusText.isEmpty ? "—" : sync.statusText)
-                            .font(.callout)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-
-                    HStack(alignment: .firstTextBaseline, spacing: 20) {
-                        Text("账号")
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                            .frame(width: 88, alignment: .leading)
-                        Text(sync.accountText.isEmpty ? "—" : sync.accountText)
-                            .font(.callout)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-
-                    if sync.canToggleSync {
-                        HStack(alignment: .firstTextBaseline, spacing: 20) {
-                            Text("同步到 iCloud")
-                                .font(.callout)
-                                .foregroundStyle(.secondary)
-                                .frame(width: 88, alignment: .leading)
-                            Toggle("同步到 iCloud", isOn: Binding(
-                                get: { sync.syncEnabled },
-                                set: { sync.onSyncEnabledChanged($0) }
-                            ))
-                            .labelsHidden()
-                        }
-
-                        if sync.syncChangePendingRestart {
-                            Text("改动已保存，下次启动应用后生效。")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-
-                        HStack {
-                            Button {
-                                sync.onSyncNow()
-                            } label: {
-                                if sync.isBusy {
-                                    ProgressView().controlSize(.small)
-                                } else {
-                                    Label("立即同步", systemImage: "arrow.triangle.2.circlepath")
-                                }
-                            }
-                            .disabled(sync.isBusy)
-                            .accessibilityIdentifier("sync-now")
-                            Spacer(minLength: 0)
-                        }
-                    }
-
-                    Text("配置、容器、账号与图片同步的详情在「同步诊断」里。")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                .padding(14)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Palette.cardSurface, in: RoundedRectangle(cornerRadius: 12))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 12).strokeBorder(Color.primary.opacity(0.06))
-                }
-
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("本机数据")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 4)
-                    Button(role: .destructive) {
-                        showsClearConfirmation = true
-                    } label: {
-                        Label("清空本机数据", systemImage: "trash")
-                    }
-                    .accessibilityIdentifier("clear-local-data")
-                    Text(clearWarning)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                .padding(14)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Palette.cardSurface, in: RoundedRectangle(cornerRadius: 12))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 12).strokeBorder(Color.primary.opacity(0.06))
-                }
-
-                if let transfer {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("导入")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 4)
-                        SpaceImportSection(transfer: transfer, onImported: onImported)
-                            .padding(14)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(Palette.cardSurface, in: RoundedRectangle(cornerRadius: 12))
-                            .overlay {
-                                RoundedRectangle(cornerRadius: 12).strokeBorder(Color.primary.opacity(0.06))
-                            }
-                    }
-                }
+            ) {
+                Button("清空", role: .destructive) { sync.onClearLocalData() }
+                Button("取消", role: .cancel) {}
+            } message: {
+                Text(clearWarning)
             }
-            .padding(20)
-        }
     }
-    #else
+
     private var iosContent: some View {
         List {
             Section("同步") {
@@ -266,5 +147,4 @@ public struct SyncSettingsView: View {
         }
         .navigationBarTitleDisplayMode(.inline)
     }
-    #endif
 }

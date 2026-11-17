@@ -5,11 +5,11 @@ import SwiftUI
 ///
 /// 骨架：顶部是卡片的正面（封面、标签色条、标题、元信息行），下面是分区内容，
 /// 每个分区是一张卡片。两端共用同一套骨架：iOS 是导航栈里的一页，
-/// macOS 是弹出面板。
+/// 卡片详情是弹出面板。
 public struct CardDetailView: View {
     @Bindable private var model: CardDetailModel
     @Environment(\.dismiss) private var dismiss
-    /// 由调用方提供选图能力（iOS 相册、macOS 文件）。
+    /// 由调用方提供选图能力（iOS 相册）。
     /// 调用方负责把图片落盘，回来后用 `onCoverStored` 把文件名交给模型。
     private let pickCover: () -> Void
     /// 远端变化计数。变化时保留草稿地重读。
@@ -29,17 +29,6 @@ public struct CardDetailView: View {
     }
 
     public var body: some View {
-        #if os(macOS)
-        VStack(spacing: 0) {
-            SheetTopBar(title: model.detail?.boardName ?? "卡片") {
-                SheetCircleButton(systemImage: "xmark", title: "关闭") { close() }
-                moreMenu
-            }
-            Divider()
-            page
-        }
-        .overlay { coverPreview }
-        #else
         page
             .navigationBarTitleDisplayMode(.inline)
             .navigationTitle(model.detail?.boardName ?? "")
@@ -49,7 +38,6 @@ public struct CardDetailView: View {
                 }
             }
             .overlay { coverPreview }
-        #endif
     }
 
     /// 页面本体。用 `List` 但把它当滚动容器：行背景透明、行分隔线隐藏，
@@ -101,11 +89,7 @@ public struct CardDetailView: View {
             get: { model.editingCommentID != nil },
             set: { if !$0 { model.cancelEditingComment() } }
         )) {
-            #if os(macOS)
-            TextField("评论", text: $model.editingCommentBody)
-            #else
             TextField("评论", text: $model.editingCommentBody, axis: .vertical)
-            #endif
             Button("保存") { model.commitEditingComment() }
             Button("取消", role: .cancel) { model.cancelEditingComment() }
         }
@@ -113,11 +97,7 @@ public struct CardDetailView: View {
 
     /// 页面底板：两端都用系统的窗口底色，不跟看板背景走。
     private var pageBackground: Color {
-        #if os(macOS)
-        Color(nsColor: .windowBackgroundColor)
-        #else
         Color(.systemBackground)
-        #endif
     }
 
     // MARK: - 卡片正面
@@ -207,19 +187,12 @@ public struct CardDetailView: View {
                 Image(systemName: "checkmark.circle.fill")
                     .foregroundStyle(Palette.completion)
             }
-            // macOS 上多行 TextField 在 List 里收不到键盘输入（实测），
+            // 多行 TextField 在 List 里收不到键盘输入（实测），
             // 单行输入框正常，所以标题按平台分开。
-            #if os(macOS)
-            TextField("标题", text: $model.titleDraft)
-                .font(.title3.weight(.semibold))
-                .onSubmit { model.commitTitle() }
-                .accessibilityIdentifier("card-title-field")
-            #else
             TextField("标题", text: $model.titleDraft, axis: .vertical)
                 .font(.title3.weight(.semibold))
                 .onSubmit { model.commitTitle() }
                 .accessibilityIdentifier("card-title-field")
-            #endif
         }
     }
 
@@ -427,16 +400,10 @@ public struct CardDetailView: View {
 
     private var notesRow: some View {
         sectionCard("描述") {
-            #if os(macOS)
-            TextEditor(text: $model.notesDraft)
-                .frame(minHeight: 90)
-                .accessibilityIdentifier("card-notes-field")
-            #else
             TextField("添加描述", text: $model.notesDraft, axis: .vertical)
                 .lineLimit(3...8)
                 .onSubmit { model.commitNotes() }
                 .accessibilityIdentifier("card-notes-field")
-            #endif
         }
     }
 
@@ -550,7 +517,7 @@ public struct CardDetailView: View {
 
     // MARK: - 菜单与输入
 
-    /// 更多操作的菜单。macOS 上是顶栏里的圆形按钮，iOS 上是导航栏的菜单。
+    /// 更多操作的菜单：导航栏里的菜单。
     private var moreMenu: some View {
         Menu {
             Button(model.detail?.isCompleted == true ? "标记未完成" : "标记完成",
@@ -562,15 +529,7 @@ public struct CardDetailView: View {
                 dismiss()
             }
         } label: {
-            #if os(macOS)
-            Image(systemName: "ellipsis")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.secondary)
-                .frame(width: 22, height: 22)
-                .background(Circle().fill(.quaternary))
-            #else
             Image(systemName: "ellipsis.circle")
-            #endif
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
@@ -587,16 +546,10 @@ public struct CardDetailView: View {
 
     /// 只负责输入框本身。
     private var commentField: some View {
-        #if os(macOS)
-        TextField("写评论", text: $model.newComment)
-            .onSubmit { model.addComment() }
-            .accessibilityIdentifier("comment-field")
-        #else
         TextField("写评论", text: $model.newComment, axis: .vertical)
             .lineLimit(1...4)
             .onSubmit { model.addComment() }
             .accessibilityIdentifier("comment-field")
-        #endif
     }
 
 }

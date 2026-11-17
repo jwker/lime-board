@@ -24,7 +24,6 @@ usage() {
 用法：scripts/run.sh <命令> [参数]
 
 命令：
-  mac                 构建并启动 macOS 版（增量 3~5 秒，调界面最快）
   sim [设备名] [参数]  构建并装到模拟器启动。参数会传给应用，例如 -seedDemo
   device [名字片段]    构建并装到真机启动，例如 device iPad
   sim-open            打开模拟器窗口（sim 默认只无界面启动）
@@ -36,7 +35,6 @@ usage() {
 生产环境，在本机跑会写进你自己账号的生产数据，要发版走 Archive。
 
 示例：
-  scripts/run.sh mac
   scripts/run.sh sim "iPad Pro 13-inch (M5)" -seedDemo -openFirstBoard
   scripts/run.sh device
 USAGE
@@ -65,26 +63,6 @@ list_devices() {
 pick_device() {
   local filter="${1:-}"
   list_devices | awk -F'\t' -v f="$filter" 'index($2, f) > 0 { print $1; exit }'
-}
-
-cmd_mac() {
-  local config="$1"; shift
-  xcodebuild -project "$PROJECT" -scheme LimeBoardMac -configuration "$config" \
-    -destination "platform=macOS" -derivedDataPath "$DERIVED" -allowProvisioningUpdates -quiet build
-  osascript -e 'tell application "LimeBoard" to quit' >/dev/null 2>&1 || true
-  sleep 1
-  # 上一个实例还没退干净时 open 会报 -609，重试几次。
-  local attempt
-  for attempt in 1 2 3; do
-    # 没有参数时不要传 --args：open 会把空字符串当成一个参数传进应用。
-    if [[ $# -gt 0 ]]; then
-      open "$DERIVED/Build/Products/$config/LimeBoard.app" --args "$@" && break
-    else
-      open "$DERIVED/Build/Products/$config/LimeBoard.app" && break
-    fi
-    sleep 1
-  done
-  echo "已启动 macOS 版（${config}，开发环境）"
 }
 
 cmd_sim() {
@@ -174,12 +152,10 @@ cmd_test() {
 }
 
 cmd_build() {
-  xcodebuild -project "$PROJECT" -scheme LimeBoardMac -configuration Debug \
-    -destination "platform=macOS" -derivedDataPath "$DERIVED" -allowProvisioningUpdates -quiet build
   local udid; udid=$(python3 scripts/pick_sim.py | head -1)
   xcodebuild -project "$PROJECT" -scheme LimeBoard -destination "id=$udid" \
     -derivedDataPath "$DERIVED" -quiet build
-  echo "两端构建完成"
+  echo "构建完成"
 }
 
 cmd_list() {
@@ -194,7 +170,6 @@ cmd_list() {
 }
 
 case "${1:-}" in
-  mac) shift; cmd_mac Debug "$@" ;;
   sim) shift; cmd_sim "$@" ;;
   device) shift; cmd_device Debug "$@" ;;
   sim-open) open -a Simulator ;;

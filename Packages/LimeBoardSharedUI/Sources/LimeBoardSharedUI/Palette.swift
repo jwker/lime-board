@@ -22,7 +22,7 @@ public enum Palette {
 }
 
 extension Color {
-    /// 两端可用的语义色构造：iOS 用 UIColor，macOS 用 NSColor 的对应色。
+    /// 语义色构造：iOS 用 UIColor。
     init(uiColorLike role: ColorRole) {
         #if canImport(UIKit)
         switch role {

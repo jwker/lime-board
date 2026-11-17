@@ -2,7 +2,7 @@ import SwiftUI
 
 /// 弹窗顶栏：标题在左，操作按钮在右。
 ///
-/// macOS 用这个。系统的 sheet 把标题放上面、工具栏放底部，标题与操作分家两处，
+/// 自绘的顶栏。系统的 sheet 把标题放上面、工具栏放底部，标题与操作分家两处，
 /// 读着不像一个整体；自己画一行，标题与操作才挨在一起。
 ///
 /// iOS 不用这个：那边用系统的导航栏与工具栏，位置与手势都是系统的。
@@ -52,7 +52,7 @@ extension SheetTopBar where Leading == SheetTitle {
     }
 }
 
-/// 顶栏里的圆形图标按钮。macOS 的顶栏上只用这一种按钮。
+/// 顶栏里的圆形图标按钮。
 public struct SheetCircleButton: View {
     public var systemImage: String
     /// 提示与无障碍标签。

@@ -2,11 +2,7 @@ import LimeBoardCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-#if os(macOS)
-import AppKit
-#else
 import UIKit
-#endif
 
 /// 设置页里的「导入」一节。
 ///
