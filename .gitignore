@@ -18,6 +18,8 @@ configs/Signing.local.xcconfig
 build/
 DerivedData/
 *.xcuserstate
+.swiftpm/
+Packages/*/.swiftpm/
 xcuserdata/
 
 # 系统文件

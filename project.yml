@@ -44,7 +44,11 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: 看板
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
-        INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        # iPad 的多任务要求四个方向都支持，少了竖屏倒置会在打包时被拒：
+        # "Invalid bundle … to support iPad multitasking"。
+        # 生成式 Info.plist 不支持 `UISupportedInterfaceOrientations~ipad` 这种带设备
+        # 后缀的键（Xcode 会把它丢掉），所以四个方向一起写，iPhone 也随之支持竖屏倒置。
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
         # 静默推送：应用不在前台时被唤醒做一次SYNC。
         INFOPLIST_KEY_UIBackgroundModes: remote-notification
       configs:
