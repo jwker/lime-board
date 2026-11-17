@@ -1,7 +1,7 @@
 import LimeBoardCore
 import SwiftUI
 
-/// 设置页：只回答「现在同步正常吗」这一件事。
+/// 设置页：同步状态、账号、同步开关、立即同步与清空本机数据。
 ///
 /// 细节在同步诊断页，设置页不重复：状态来源、容器、账号、图片同步情况都在那边。
 ///
@@ -25,10 +25,14 @@ public struct SyncSettingsView: View {
         public var syncChangePendingRestart: Bool
         /// 正在做一次性动作（传图片），此时按钮置灰。
         public var isBusy: Bool
+        /// 当前这次运行是不是连着云端。清空本机数据时用它决定提醒的话怎么写。
+        public var syncIsActive: Bool
         /// 切换开关。
         public var onSyncEnabledChanged: (Bool) -> Void
         /// 立即同步。
         public var onSyncNow: () -> Void
+        /// 清空本机数据。
+        public var onClearLocalData: () -> Void
 
         public init(
             statusText: String = "",
@@ -37,8 +41,10 @@ public struct SyncSettingsView: View {
             accountText: String = "",
             syncChangePendingRestart: Bool = false,
             isBusy: Bool = false,
+            syncIsActive: Bool = false,
             onSyncEnabledChanged: @escaping (Bool) -> Void = { _ in },
-            onSyncNow: @escaping () -> Void = {}
+            onSyncNow: @escaping () -> Void = {},
+            onClearLocalData: @escaping () -> Void = {}
         ) {
             self.statusText = statusText
             self.syncEnabled = syncEnabled
@@ -46,10 +52,15 @@ public struct SyncSettingsView: View {
             self.accountText = accountText
             self.syncChangePendingRestart = syncChangePendingRestart
             self.isBusy = isBusy
+            self.syncIsActive = syncIsActive
             self.onSyncEnabledChanged = onSyncEnabledChanged
             self.onSyncNow = onSyncNow
+            self.onClearLocalData = onClearLocalData
         }
     }
+
+    /// 清空本机数据要二次确认：这一步删掉的是用户自己的数据，误触不得。
+    @State private var showsClearConfirmation = false
 
     public let sync: SyncState
     /// 导入能力。传 nil 就不显示这一节。
@@ -66,8 +77,35 @@ public struct SyncSettingsView: View {
         self.onImported = onImported
     }
 
+    /// 清空本机数据的提醒。同步开着与关着，说法不一样。
+    private var clearWarning: String {
+        sync.syncIsActive
+            ? "这会删掉这台设备上的所有空间、看板与卡片。同步开着，这些删除也会同步到云端，等于把云端那份一起删掉。"
+            : "这会删掉这台设备上的所有空间、看板与卡片。云端的数据不动，下次同步会重新拉回来。"
+    }
+
     public var body: some View {
-        #if os(macOS)
+        Group {
+            #if os(macOS)
+            macContent
+            #else
+            iosContent
+            #endif
+        }
+        .confirmationDialog(
+            "清空本机数据？",
+            isPresented: $showsClearConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button("清空", role: .destructive) { sync.onClearLocalData() }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text(clearWarning)
+        }
+    }
+
+    #if os(macOS)
+    private var macContent: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 12) {
@@ -137,6 +175,28 @@ public struct SyncSettingsView: View {
                     RoundedRectangle(cornerRadius: 12).strokeBorder(Color.primary.opacity(0.06))
                 }
 
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("本机数据")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 4)
+                    Button(role: .destructive) {
+                        showsClearConfirmation = true
+                    } label: {
+                        Label("清空本机数据", systemImage: "trash")
+                    }
+                    .accessibilityIdentifier("clear-local-data")
+                    Text(clearWarning)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Palette.cardSurface, in: RoundedRectangle(cornerRadius: 12))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 12).strokeBorder(Color.primary.opacity(0.06))
+                }
+
                 if let transfer {
                     VStack(alignment: .leading, spacing: 12) {
                         Text("导入")
@@ -155,7 +215,9 @@ public struct SyncSettingsView: View {
             }
             .padding(20)
         }
-        #else
+    }
+    #else
+    private var iosContent: some View {
         List {
             Section("同步") {
                 LabeledContent("状态") {
@@ -187,6 +249,15 @@ public struct SyncSettingsView: View {
                     .accessibilityIdentifier("sync-now")
                 }
             }
+            Section("本机数据") {
+                Button("清空本机数据", systemImage: "trash", role: .destructive) {
+                    showsClearConfirmation = true
+                }
+                .accessibilityIdentifier("clear-local-data")
+                Text(clearWarning)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
             if let transfer {
                 Section("导入") {
                     SpaceImportSection(transfer: transfer, onImported: onImported)
@@ -194,6 +265,6 @@ public struct SyncSettingsView: View {
             }
         }
         .navigationBarTitleDisplayMode(.inline)
-        #endif
     }
+    #endif
 }

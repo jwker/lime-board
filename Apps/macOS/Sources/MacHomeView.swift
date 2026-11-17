@@ -166,26 +166,7 @@ struct MacHomeView: View {
                     .frame(minWidth: 480, minHeight: 520)
                 }
             case .settings:
-                VStack(spacing: 0) {
-                    SheetTopBar(title: "设置") {
-                        SheetCircleButton(systemImage: "xmark", title: "关闭") { sheet = nil }
-                    }
-                    Divider()
-                    SyncSettingsView(
-                        sync: SyncSettingsView.SyncState(
-                            statusText: model.syncStatusText,
-                            syncEnabled: model.syncEnabledPreference,
-                            canToggleSync: model.canToggleSync,
-                            accountText: model.accountText,
-                            syncChangePendingRestart: model.syncChangePendingRestart,
-                            onSyncEnabledChanged: { model.setSyncEnabled($0) },
-                            onSyncNow: { Task { await model.syncNow() } }
-                        ),
-                        transfer: spaceTransfer,
-                        onImported: { _ in model.reload() }
-                    )
-                }
-                .frame(minWidth: 420)
+                settingsSheet
             case .syncDiagnostics:
                 VStack(spacing: 0) {
                     SheetTopBar(title: "同步诊断") {
@@ -215,6 +196,35 @@ struct MacHomeView: View {
                 .frame(minWidth: 460, minHeight: 430)
             }
         }
+    }
+
+    /// 设置页的弹窗。
+    ///
+    /// 单独拆出来：它跟 `section(...)` 的结果串在一起时，整个表达式的类型推导会慢到
+    /// 编不出来。
+    private var settingsSheet: some View {
+        VStack(spacing: 0) {
+            SheetTopBar(title: "设置") {
+                SheetCircleButton(systemImage: "xmark", title: "关闭") { sheet = nil }
+            }
+            Divider()
+            SyncSettingsView(
+                sync: SyncSettingsView.SyncState(
+                    statusText: model.syncStatusText,
+                    syncEnabled: model.syncEnabledPreference,
+                    canToggleSync: model.canToggleSync,
+                    accountText: model.accountText,
+                    syncChangePendingRestart: model.syncChangePendingRestart,
+                    syncIsActive: model.isSyncEnabled,
+                    onSyncEnabledChanged: { model.setSyncEnabled($0) },
+                    onSyncNow: { Task { await model.syncNow() } },
+                    onClearLocalData: { model.clearLocalData() }
+                ),
+                transfer: spaceTransfer,
+                onImported: { _ in model.reload() }
+            )
+        }
+        .frame(minWidth: 420)
     }
 
     /// 归档空间：写库成功才登记撤销，写失败不给出撤不回来的提示条。

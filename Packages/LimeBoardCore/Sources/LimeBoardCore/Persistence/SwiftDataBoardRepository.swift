@@ -784,6 +784,22 @@ public final class SwiftDataBoardRepository: BoardRepository {
         try save()
     }
 
+    /// 清空本机所有数据：空间、看板、列、卡片、标签、清单、清单项、评论。
+    ///
+    /// 从依赖最深的一层往上删，免得留下没有归属的记录。模型之间的关系是 nullify，
+    /// 删父节点不会带走子节点，所以每一层都要自己删。
+    public func eraseAll() throws {
+        for comment in try context.fetch(FetchDescriptor<Comment>()) { context.delete(comment) }
+        for item in try context.fetch(FetchDescriptor<ChecklistItem>()) { context.delete(item) }
+        for checklist in try context.fetch(FetchDescriptor<Checklist>()) { context.delete(checklist) }
+        for card in try context.fetch(FetchDescriptor<Card>()) { context.delete(card) }
+        for label in try context.fetch(FetchDescriptor<Label>()) { context.delete(label) }
+        for column in try context.fetch(FetchDescriptor<BoardColumn>()) { context.delete(column) }
+        for board in try context.fetch(FetchDescriptor<Board>()) { context.delete(board) }
+        for space in try context.fetch(FetchDescriptor<Space>()) { context.delete(space) }
+        try save()
+    }
+
     public func referencedMedia() throws -> [ReferencedMedia] {
         var result: [ReferencedMedia] = []
         var seen = Set<String>()

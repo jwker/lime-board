@@ -218,6 +218,25 @@ final class AppModel {
     /// 开关改了但当前这次运行还没按新值打开数据库。
     var syncChangePendingRestart: Bool { syncEnabledPreference != isSyncEnabled }
 
+/// 清空本机数据：删掉本机库里的所有记录与图片。
+    ///
+    /// 云端不动——但同步开着时，这些删除会照常同步上去，等于把云端那份也删了。
+    /// 要只清本机，先把同步开关关掉并重启应用。
+    func clearLocalData() {
+        guard let repository else { return }
+        do {
+            try repository.eraseAll()
+            try imageStore?.removeAll()
+            // 本机图片没了，"已经传上去"的名单也得作废。
+            mediaQueue?.resetUploadedList()
+            images.invalidate()
+            dataGeneration += 1
+            syncLog.notice("已清空本机数据")
+        } catch {
+            syncLog.error("清空本机数据失败 \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
     /// 立即同步：拉一次远端变化，并把待传的图片传上去。
     ///
     /// 拉取靠发一个「远端有变化」的通知，请 Core Data 的镜像现在就去拉；推送靠本机

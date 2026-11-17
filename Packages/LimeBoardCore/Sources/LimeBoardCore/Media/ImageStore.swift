@@ -133,6 +133,27 @@ public nonisolated struct ImageStore: Sendable {
         return removed
     }
 
+    /// 删掉本机全部图片：封面、背景、缩略图三个目录里的文件都清空。
+    ///
+    /// 给「清空本机数据」用。清完目录还在，只是空的。
+    @discardableResult
+    public func removeAll() throws -> Int {
+        var removed = 0
+        for folder in [Folder.covers, .backgrounds, .thumbnails] {
+            let directoryURL = directory(folder)
+            guard let contents = try? fileManager.contentsOfDirectory(
+                at: directoryURL,
+                includingPropertiesForKeys: nil,
+                options: [.skipsHiddenFiles]
+            ) else { continue }
+            for fileURL in contents {
+                try? fileManager.removeItem(at: fileURL)
+                removed += 1
+            }
+        }
+        return removed
+    }
+
     public func totalBytes() throws -> Int64 {
         var total: Int64 = 0
         for folder in [Folder.covers, .backgrounds, .thumbnails] {

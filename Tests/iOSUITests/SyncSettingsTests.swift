@@ -36,6 +36,33 @@ final class SyncSettingsTests: XCTestCase {
         )
     }
 
+    /// 清空本机数据：确认框要出现，确认后首页变空。
+    func testClearLocalData() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-resetStore", "-seedDemo"]
+        app.launch()
+
+        // 演示数据在，首页能看到空间。
+        XCTAssertTrue(app.staticTexts["工作"].waitForExistence(timeout: 20), "演示数据应该出现")
+
+        openSettings(app)
+
+        let clear = app.buttons["clear-local-data"].firstMatch
+        XCTAssertTrue(clear.waitForExistence(timeout: 10), "应该有「清空本机数据」按钮")
+        clear.tap()
+
+        // 二次确认：这一步删的是用户自己的数据。
+        let confirm = app.buttons["清空"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "应该有确认框")
+        confirm.tap()
+
+        // 数据没了，首页回到空状态。
+        XCTAssertTrue(
+            app.staticTexts["还没有空间"].waitForExistence(timeout: 10),
+            "清空后首页应该是空状态"
+        )
+    }
+
     func testSyncControlsAppearForCloudProfile() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-resetStore", "-seedDemo"]

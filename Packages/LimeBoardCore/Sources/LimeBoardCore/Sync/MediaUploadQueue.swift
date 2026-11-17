@@ -40,6 +40,14 @@ public final class MediaUploadQueue {
 
     /// 换账号或重置容器后调用：云端那份记录属于旧账号，本机名单也要清掉。
     public func resetAfterAccountChange() {
+        resetUploadedList()
+    }
+
+    /// 清掉「已经传上去」的名单。
+    ///
+    /// 换账号之后要用（云端那份属于旧账号），本机图片被清空之后也要用
+    /// （文件没了，名单不能算数）。
+    public func resetUploadedList() {
         uploaded.removeAll()
         ledger.clear()
         pendingCount = 0

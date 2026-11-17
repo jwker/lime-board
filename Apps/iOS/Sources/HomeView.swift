@@ -46,8 +46,10 @@ struct SettingsView: View {
                     canToggleSync: model.canToggleSync,
                     accountText: model.accountText,
                     syncChangePendingRestart: model.syncChangePendingRestart,
+                    syncIsActive: model.isSyncEnabled,
                     onSyncEnabledChanged: { model.setSyncEnabled($0) },
-                    onSyncNow: { Task { await model.syncNow() } }
+                    onSyncNow: { Task { await model.syncNow() } },
+                    onClearLocalData: { model.clearLocalData() }
                 ),
                 transfer: spaceTransfer
             )

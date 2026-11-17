@@ -220,6 +220,12 @@ public protocol BoardRepository: AnyObject {
     // 归档与恢复
     func restore(_ ref: ObjectRef) throws
 
+    /// 清空本机所有数据：空间、看板、列、卡片、标签、清单、清单项、评论。
+    ///
+    /// 给「清空本机数据」用。云端不动——同步开着时这些删除会照常同步上去，
+    /// 调用方要自己决定是不是先关掉同步。
+    func eraseAll() throws
+
     // 读
     func spaceList() throws -> [SpaceSummary]
     func archivedSpaces() throws -> [SpaceSummary]
