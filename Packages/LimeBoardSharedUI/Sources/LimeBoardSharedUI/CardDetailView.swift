@@ -3,9 +3,10 @@ import SwiftUI
 
 /// 卡片详情。
 ///
-/// 骨架：顶部是卡片的正面（封面、标签色条、标题、元信息行），下面是分区内容，
-/// 每个分区是一张卡片。两端共用同一套骨架：iOS 是导航栈里的一页，
-/// 卡片详情是弹出面板。
+/// 骨架：顶部是卡片的正面（封面、标签色条、标题、元信息行），下面是分区内容。
+///
+/// 分区不用一张张卡片：整页浅灰底，内容区块是白的，区块之间一条细线。
+/// 卡片正面是唯一保留卡片感的一块（封面加白底卡身）。
 public struct CardDetailView: View {
     @Bindable private var model: CardDetailModel
     @Environment(\.dismiss) private var dismiss
@@ -19,8 +20,37 @@ public struct CardDetailView: View {
     /// 预览里的缩放倍数与位移。
     @State private var previewScale: CGFloat = 1
     @State private var previewOffset: CGSize = .zero
-    /// 详情页里封面的最大高度。图片按原始比例缩放，超出这个高度就留白。
-    private let coverMaxHeight: CGFloat = 360
+    /// 封面比例。与列表里的卡片正面同一套规则：宽版 9:16，方形 1:1。
+    private var coverRatio: CGFloat {
+        model.detail?.coverAspect == .square ? 1 : 9.0 / 16.0
+    }
+    /// 封面宽度。用来按比例算高度。
+    ///
+    /// 不能用 `aspectRatio` 直接算：List 行的高度提案是无限的，
+    /// 它会把封面撑到整行那么高（实测整屏都是那张图）。
+    @State private var coverWidth: CGFloat = 0
+    /// 描述的编辑器弹窗是否打开。
+    @State private var editingNotes = false
+    /// 打开描述编辑器时的快照。取消时用它把草稿恢复回去。
+    @State private var notesSnapshot = ""
+    /// 这次编辑是否已经提交。提交过就不能再恢复快照：
+    /// 恢复会把刚写进去的新值改回旧值。
+    @State private var notesCommitted = false
+    /// 正在编辑哪条评论。`nil` 表示不编辑。
+    @State private var editingComment: CommentTarget?
+    /// 评论的编辑器弹窗是否打开。
+    @State private var editingNewComment = false
+
+    /// 正在编辑的评论。
+    private enum CommentTarget: Identifiable {
+        case existing(CommentSummary)
+
+        var id: UUID {
+            switch self {
+            case .existing(let comment): return comment.id
+            }
+        }
+    }
 
     public init(model: CardDetailModel, refreshToken: Int = 0, pickCover: @escaping () -> Void) {
         self.model = model
@@ -31,17 +61,33 @@ public struct CardDetailView: View {
     public var body: some View {
         page
             .navigationBarTitleDisplayMode(.inline)
-            .navigationTitle(model.detail?.boardName ?? "")
+            // 导航栏跟页面底色一样：滚动时看不出来有个栏。
+            .toolbarBackground(Palette.detailPage, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
             .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    moreMenu
-                }
+                ToolbarItem(placement: .principal) { navigationTitle }
+                ToolbarItem(placement: .primaryAction) { moreMenu }
             }
             .overlay { coverPreview }
     }
 
+    /// 导航栏标题：看板名与当前列。
+    ///
+    /// 返回按钮用系统的：自己画一个圆形返回按钮会连侧滑返回手势一起丢掉。
+    private var navigationTitle: some View {
+        VStack(spacing: 1) {
+            Text(model.detail?.boardName ?? "")
+                .font(.headline)
+                .foregroundStyle(Palette.detailInk)
+            Text(model.detail?.columnName ?? "")
+                .font(.caption2)
+                .foregroundStyle(Palette.detailInk3)
+        }
+        .lineLimit(1)
+    }
+
     /// 页面本体。用 `List` 但把它当滚动容器：行背景透明、行分隔线隐藏，
-    /// 每一行自己画出分区卡片的样式。这样清单条目的拖动排序仍然可用。
+    /// 每一行自己画出分区的样子。这样清单条目的拖动排序仍然可用。
     private var page: some View {
         content
     }
@@ -50,21 +96,21 @@ public struct CardDetailView: View {
     private var content: some View {
         List {
             cardFaceRow
+            notesRow
+            commentsRows
             locationRow
             labelsRow
             checklistsRows
             dueDateRow
-            notesRow
-            commentsRows
         }
         .listStyle(.plain)
-        // 行间距走下边距：listRowSpacing 只有 iOS 有。
-        .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 18, trailing: 20))
+        // 行内边距全清掉：分区自己管内边距，区块之间的细线才是整页宽的。
+        .listRowInsets(EdgeInsets())
         .listRowBackground(Color.clear)
         #if os(iOS)
         .scrollContentBackground(.hidden)
         #endif
-        .background(pageBackground)
+        .background(Palette.detailPage)
         .overlay {
             // 另一端把这张卡归档了，本机读到的是已归档的记录，也一样盖上提示。
             if model.detail == nil || model.isArchived {
@@ -85,24 +131,57 @@ public struct CardDetailView: View {
             model.commitTitle()
             model.commitNotes()
         }
-        .alert("编辑评论", isPresented: Binding(
-            get: { model.editingCommentID != nil },
-            set: { if !$0 { model.cancelEditingComment() } }
-        )) {
-            TextField("评论", text: $model.editingCommentBody, axis: .vertical)
-            Button("保存") { model.commitEditingComment() }
-            Button("取消", role: .cancel) { model.cancelEditingComment() }
+        .sheet(isPresented: $editingNotes) {
+            MarkdownEditorSheet(
+                title: "描述",
+                text: $model.notesDraft,
+                onConfirm: {
+                    notesCommitted = true
+                    model.commitNotes()
+                }
+            )
+            // 取消时恢复快照：取消就是不改，草稿不该被写回。
+            .onDisappear {
+                if !notesCommitted {
+                    model.notesDraft = notesSnapshot
+                }
+                notesCommitted = false
+            }
+        }
+        .sheet(isPresented: $editingNewComment) {
+            MarkdownEditorSheet(
+                title: "写评论",
+                confirmTitle: "发送",
+                text: $model.newComment,
+                onConfirm: { model.addComment() }
+            )
+            // 取消时丢掉写了半截的草稿。
+            .onDisappear { model.newComment = "" }
+        }
+        .sheet(item: $editingComment) { target in
+            switch target {
+            case .existing(let comment):
+                MarkdownEditorSheet(
+                    title: "编辑评论",
+                    text: $model.editingCommentBody,
+                    onConfirm: { model.commitEditingComment() }
+                )
+                // 取消时清掉编辑状态：否则下次编辑别的评论时会带着这次的草稿。
+                .onDisappear { model.cancelEditingComment() }
+            }
         }
     }
 
-    /// 页面底板：两端都用系统的窗口底色，不跟看板背景走。
+    /// 页面底色：浅灰。内容区块是白的，靠明度差分出层次。
     private var pageBackground: Color {
-        Color(.systemBackground)
+        Palette.detailPage
     }
 
     // MARK: - 卡片正面
 
     /// 顶部那张卡：跟列里看到的是同一张脸，只是标题可以改。
+    ///
+    /// 整页唯一保留卡片感的一块：封面加白底卡身，贴着页面左右边。
     private var cardFaceRow: some View {
         VStack(alignment: .leading, spacing: 0) {
             coverArea
@@ -113,25 +192,33 @@ public struct CardDetailView: View {
                 titleField
                 metaRow
             }
-            .padding(Metrics.cardPadding)
+            .padding(.horizontal, 16)
+            .padding(.top, 14)
+            .padding(.bottom, 16)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.cardSurfaceElevated)
-        .clipShape(RoundedRectangle(cornerRadius: Metrics.corner))
-        .shadow(color: .black.opacity(0.10), radius: 8, y: 2)
-        .listRowSeparator(.hidden)
+        // 量出这一行的宽度，封面按它算高度。
+        .background(
+            GeometryReader { proxy in
+                Color.clear.preference(key: DetailWidthKey.self, value: proxy.size.width)
+            }
+        )
+        .onPreferenceChange(DetailWidthKey.self) { coverWidth = $0 }
+        .whiteBlock(gap: true)
     }
 
     /// 封面。有图就把菜单按钮压在右上角；没图给一块占位，点一下去选图。
+    ///
+    /// 按设定比例铺满宽度，跟列表里的卡片正面一样：列表里是按比例裁剪，
+    /// 详情页再完整显示，两边看到的是同一张图的不同裁切，形状对得上。
+    /// 要看完整的那张，点它开预览。
     @ViewBuilder
     private var coverArea: some View {
         if let image = model.coverImage {
             ZStack(alignment: .topTrailing) {
-                // 详情页显示完整图片：等比缩放放进有限高的框里，四周留白。
-                // 宽版与方形只作用在列表里的卡片正面，这里不裁剪。
                 image.resizable()
-                    .scaledToFit()
-                    .frame(maxWidth: .infinity, maxHeight: coverMaxHeight)
+                    .scaledToFill()
+                    .frame(width: coverWidth, height: coverWidth * coverRatio)
+                    .clipped()
                     .contentShape(Rectangle())
                     .onTapGesture { isPreviewingCover = true }
                     .accessibilityLabel("封面图片")
@@ -146,9 +233,10 @@ public struct CardDetailView: View {
             } label: {
                 Label("设置封面", systemImage: "photo")
                     .font(.callout)
+                    .foregroundStyle(Palette.detailInk2)
                     .frame(maxWidth: .infinity)
-                    .frame(height: 110)
-                    .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: Metrics.corner))
+                    .frame(height: 120)
+                    .background(Palette.detailWash)
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("set-cover")
@@ -165,12 +253,11 @@ public struct CardDetailView: View {
             Button("移除封面", role: .destructive) { model.removeCover() }
         } label: {
             Image(systemName: "ellipsis")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.secondary)
-                .frame(width: 22, height: 22)
-                .background(Circle().fill(.ultraThinMaterial))
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Palette.detailInk2)
         }
-        .menuStyle(.borderlessButton)
+        .menuStyle(.button)
+        .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .help("封面选项")
         .accessibilityIdentifier("cover-menu")
@@ -190,7 +277,8 @@ public struct CardDetailView: View {
             // 多行 TextField 在 List 里收不到键盘输入（实测），
             // 单行输入框正常，所以标题按平台分开。
             TextField("标题", text: $model.titleDraft, axis: .vertical)
-                .font(.title3.weight(.semibold))
+                .font(.title3.weight(.bold))
+                .foregroundStyle(Palette.detailInk)
                 .onSubmit { model.commitTitle() }
                 .accessibilityIdentifier("card-title-field")
         }
@@ -198,21 +286,21 @@ public struct CardDetailView: View {
 
     /// 卡片正面的元信息行：到期日、清单进度、评论数。
     private var metaRow: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 14) {
             if let due = model.detail?.dueDate {
                 Label(CardDateFormat.pill(due), systemImage: "clock")
-                    .font(.caption)
-                    .foregroundStyle(Palette.secondaryText)
+                    .font(.footnote)
+                    .foregroundStyle(Palette.detailInk3)
             }
             if checklistTotal > 0 {
                 Label("\(checklistDone)/\(checklistTotal)", systemImage: "checklist")
-                    .font(.caption)
-                    .foregroundStyle(Palette.secondaryText)
+                    .font(.footnote)
+                    .foregroundStyle(Palette.detailInk3)
             }
             if let comments = model.detail?.comments, !comments.isEmpty {
                 Label("\(comments.count)", systemImage: "bubble.left")
-                    .font(.caption)
-                    .foregroundStyle(Palette.secondaryText)
+                    .font(.footnote)
+                    .foregroundStyle(Palette.detailInk3)
             }
             Spacer(minLength: 0)
         }
@@ -229,77 +317,118 @@ public struct CardDetailView: View {
 
     // MARK: - 分区
 
-    /// 一个分区：标题在上，卡片在下。
-    private func sectionCard<Content: View>(
+    /// 一个分区：标题在上，内容在下。整块白底。
+    ///
+    /// 区块之间靠留白分隔，不画细线：细线一多，整页看着是一堆横线。
+    /// 留白处露出页面底色，块与块自然分开。细线只留在列表内部
+    /// （评论之间、清单条目之间），那里它是在说「这是同一条列表」。
+    private func section<Accessory: View, Content: View>(
         _ title: String,
+        subtitle: String? = nil,
+        @ViewBuilder accessory: () -> Accessory,
         @ViewBuilder content: () -> Content
     ) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(title)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(Palette.secondaryText)
-                .padding(.horizontal, 4)
-            VStack(alignment: .leading, spacing: 10) {
-                content()
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(title)
+                    .font(.headline)
+                    .foregroundStyle(Palette.detailInk)
+                if let subtitle {
+                    Text(subtitle)
+                        .font(.subheadline)
+                        .foregroundStyle(Palette.detailInk3)
+                }
+                Spacer(minLength: 8)
+                accessory()
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(14)
-            .background(sectionSurface, in: RoundedRectangle(cornerRadius: Metrics.corner))
+            .padding(.horizontal, 16)
+            .padding(.top, 16)
+            .padding(.bottom, 10)
+            content()
+                .padding(.horizontal, 16)
+                .padding(.bottom, 16)
         }
-        .listRowSeparator(.hidden)
+        .whiteBlock(gap: true)
     }
 
-    private var sectionSurface: Color {
-        Color.primary.opacity(0.05)
+    /// 没有右侧动作的分区。
+    private func section<Content: View>(
+        _ title: String,
+        subtitle: String? = nil,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        section(title, subtitle: subtitle, accessory: { EmptyView() }, content: content)
+    }
+
+    /// 分区顶部的一条细线。
+    private var sectionLine: some View {
+        Rectangle()
+            .fill(Palette.detailLine)
+            .frame(height: 1)
     }
 
     /// 位置：看板与列写在一行，「移动」是行末的菜单。
     private var locationRow: some View {
-        sectionCard("位置") {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(model.detail?.boardName ?? "")
-                        .font(.callout.weight(.medium))
-                    Text(model.detail?.columnName ?? "")
-                        .font(.caption)
-                        .foregroundStyle(Palette.secondaryText)
+        section("位置", accessory: {
+            Menu {
+                ForEach(model.columns) { column in
+                    Button(column.name) { model.move(to: column.id) }
                 }
-                Spacer(minLength: 0)
-                Menu {
-                    ForEach(model.columns) { column in
-                        Button(column.name) { model.move(to: column.id) }
-                    }
-                } label: {
-                    Label("移动", systemImage: "arrow.right.circle")
-                        .font(.callout)
-                }
-                .accessibilityIdentifier("move-menu")
+            } label: {
+                Label("移动", systemImage: "arrow.right")
+                    .font(.footnote.weight(.medium))
+            }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .foregroundStyle(Palette.detailInk2)
+            .padding(.horizontal, 12)
+            .frame(height: 30)
+            .background(Capsule().fill(Palette.detailWash))
+            .accessibilityIdentifier("move-menu")
+        }) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(model.detail?.boardName ?? "")
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(Palette.detailInk)
+                Text(model.detail?.columnName ?? "")
+                    .font(.footnote)
+                    .foregroundStyle(Palette.detailInk2)
             }
         }
     }
 
     private var labelsRow: some View {
-        sectionCard("标签") {
+        section("标签", accessory: {
+            Button("添加") { model.createAndAttachLabel() }
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(Palette.detailInk2)
+                .padding(.horizontal, 12)
+                .frame(height: 30)
+                .background(Capsule().fill(Palette.detailWash))
+                .disabled(model.newLabelName.trimmingCharacters(in: .whitespaces).isEmpty)
+        }) {
             let selected = Set((model.detail?.labels ?? []).map(\.id))
             if model.boardLabels.isEmpty {
                 Text("这块看板还没有标签")
                     .font(.footnote)
-                    .foregroundStyle(Palette.secondaryText)
+                    .foregroundStyle(Palette.detailInk3)
             } else {
-                FlowRow(spacing: 6) {
+                FlowRow(spacing: 8) {
                     ForEach(model.boardLabels) { label in
                         Button {
                             model.toggle(label.id)
                         } label: {
                             Text(label.name.isEmpty ? "  " : label.name)
-                                .font(.caption)
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 4)
+                                .font(.footnote)
+                                // 未选中时用正文的颜色，不用次级色：
+                                // 药丸底是标签色压到 20% 透明度，深色下很暗，
+                                // 次级色压在上面读不清。
+                                .foregroundStyle(selected.contains(label.id) ? .white : Palette.detailInk)
+                                .padding(.horizontal, 11)
+                                .frame(height: 26)
                                 .background(
-                                    RoundedRectangle(cornerRadius: 5)
-                                        .fill(Color(hex: label.colorHex).opacity(selected.contains(label.id) ? 1 : 0.25))
+                                    Capsule().fill(Color(hex: label.colorHex).opacity(selected.contains(label.id) ? 1 : 0.2))
                                 )
-                                .foregroundStyle(selected.contains(label.id) ? .white : .primary)
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("label-\(label.name)")
@@ -307,46 +436,62 @@ public struct CardDetailView: View {
                 }
             }
 
-            HStack(spacing: 8) {
+            HStack(spacing: 10) {
                 TextField("新建标签", text: $model.newLabelName)
-                    .textFieldStyle(.roundedBorder)
+                    .textFieldStyle(.plain)
+                    .font(.footnote)
+                    .foregroundStyle(Palette.detailInk)
+                    .padding(.horizontal, 10)
+                    .frame(height: 34)
+                    .background(Palette.detailSurface, in: RoundedRectangle(cornerRadius: 8))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 8)
+                            .strokeBorder(Palette.detailLineStrong, lineWidth: 1)
+                    }
                 ColorPicker("", selection: Binding(
                     get: { Color(hex: model.newLabelColor) },
                     set: { model.newLabelColor = $0.hexString }
                 ))
                 .labelsHidden()
-                Button("添加") { model.createAndAttachLabel() }
-                    .disabled(model.newLabelName.trimmingCharacters(in: .whitespaces).isEmpty)
             }
-            .font(.footnote)
+            .padding(.top, 12)
         }
     }
 
     @ViewBuilder
     private var checklistsRows: some View {
         ForEach(model.detail?.checklists ?? []) { checklist in
-            sectionCard("\(checklist.title)  \(checklist.done)/\(checklist.items.count)") {
-                ForEach(checklist.items) { item in
-                    HStack(spacing: 10) {
+            section("\(checklist.title)", subtitle: "\(checklist.done)/\(checklist.items.count)") {
+                // 清单条目都在同一个 List 行里，List 的分隔线用不上，
+                // 自己画一条。
+                ForEach(Array(checklist.items.enumerated()), id: \.element.id) { index, item in
+                    if index > 0 {
+                        Rectangle()
+                            .fill(Palette.detailLine)
+                            .frame(height: 1)
+                    }
+                    HStack(spacing: 12) {
                         Button {
                             model.toggleItem(item.id)
                         } label: {
                             Image(systemName: item.isCompleted ? "checkmark.square.fill" : "square")
-                                .foregroundStyle(item.isCompleted ? Palette.completion : .secondary)
+                                .foregroundStyle(item.isCompleted ? Palette.completion : Palette.detailInk3)
                         }
                         .buttonStyle(.plain)
                         Text(item.text)
+                            .font(.body)
                             .strikethrough(item.isCompleted)
-                            .foregroundStyle(item.isCompleted ? .secondary : .primary)
+                            .foregroundStyle(item.isCompleted ? Palette.detailInk3 : Palette.detailInk)
                         Spacer()
                         Button {
                             model.deleteItem(item.id)
                         } label: {
                             Image(systemName: "trash")
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Palette.detailInk3)
                         }
                         .buttonStyle(.plain)
                     }
+                    .padding(.vertical, 10)
                 }
                 .onMove { source, destination in
                     model.moveItems(in: checklist.id, from: source, to: destination)
@@ -357,101 +502,204 @@ public struct CardDetailView: View {
                         get: { model.itemDrafts[checklist.id] ?? "" },
                         set: { model.itemDrafts[checklist.id] = $0 }
                     ))
-                    .textFieldStyle(.roundedBorder)
+                    .textFieldStyle(.plain)
+                    .font(.footnote)
+                    .foregroundStyle(Palette.detailInk)
+                    .padding(.horizontal, 10)
+                    .frame(height: 34)
+                    .background(Palette.detailSurface, in: RoundedRectangle(cornerRadius: 8))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 8)
+                            .strokeBorder(Palette.detailLineStrong, lineWidth: 1)
+                    }
                     .onSubmit { model.addItem(to: checklist.id) }
                     Button("加入") { model.addItem(to: checklist.id) }
-                        .font(.footnote)
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(Palette.detailInk2)
+                        .padding(.horizontal, 12)
+                        .frame(height: 30)
+                        .background(Capsule().fill(Palette.detailWash))
                 }
+                .padding(.top, 10)
             }
         }
 
-        sectionCard("") {
+        // 新增清单放在标题右侧：跟参考稿的「子问题 +」一个位置。
+        section("清单", accessory: {
             Button {
                 model.addChecklist()
             } label: {
-                Label("添加清单", systemImage: "checklist")
-                    .font(.callout)
+                Image(systemName: "plus")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Palette.detailAccent)
+                    .frame(width: 30, height: 30)
+                    .overlay(Circle().strokeBorder(Palette.detailAccent, lineWidth: 1.5))
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("添加清单")
             .accessibilityIdentifier("add-checklist")
+        }) {
+            EmptyView()
         }
     }
 
     private var dueDateRow: some View {
-        sectionCard("到期日") {
-            if let due = model.detail?.dueDate {
-                DatePicker("日期", selection: Binding(
-                    get: { due },
-                    set: { model.setDueDate($0) }
-                ), displayedComponents: .date)
-                Button("清除到期日", role: .destructive) { model.setDueDate(nil) }
+        section("到期日", accessory: {
+            if model.detail?.dueDate != nil {
+                Button("清除") { model.setDueDate(nil) }
                     .font(.footnote)
+                    .foregroundStyle(Palette.detailAccent)
+            }
+        }) {
+            if let due = model.detail?.dueDate {
+                HStack(spacing: 12) {
+                    Image(systemName: "calendar")
+                        .foregroundStyle(Palette.detailInk3)
+                    // 日期要能改，所以是真的 DatePicker：把它藏起来只留一行字，
+                    // 日期就点不动了。
+                    DatePicker("", selection: Binding(
+                        get: { due },
+                        set: { model.setDueDate($0) }
+                    ), displayedComponents: .date)
+                    .labelsHidden()
+                    .datePickerStyle(.compact)
+                }
             } else {
                 Button {
                     model.setDueDate(Calendar.current.startOfDay(for: .now))
                 } label: {
                     Label("设置到期日", systemImage: "calendar")
-                        .font(.callout)
+                        .font(.body)
+                        .foregroundStyle(Palette.detailInk2)
                 }
                 .buttonStyle(.plain)
             }
         }
     }
 
+    /// 描述：渲染后的 Markdown，右上角一个编辑入口。
+    ///
+    /// 不用「整块都是按钮」的做法：描述里可能有链接，套在按钮里链接就点不开了。
     private var notesRow: some View {
-        sectionCard("描述") {
-            TextField("添加描述", text: $model.notesDraft, axis: .vertical)
-                .lineLimit(3...8)
-                .onSubmit { model.commitNotes() }
-                .accessibilityIdentifier("card-notes-field")
+        section("描述", accessory: {
+            Button {
+                notesSnapshot = model.detail?.notes ?? ""
+                editingNotes = true
+            } label: {
+                Text("编辑")
+                    .font(.footnote)
+                    .foregroundStyle(Palette.detailAccent)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("编辑描述")
+            .accessibilityIdentifier("card-notes-field")
+        }) {
+            if let notes = model.detail?.notes, !notes.isEmpty {
+                MarkdownView(notes, baseStyle: .callout)
+            } else {
+                Text("添加描述")
+                    .font(.callout)
+                    .foregroundStyle(Palette.detailInk3)
+            }
         }
     }
 
+    /// 评论。每条评论单独一行，这样 List 才能懒加载。
+    ///
+    /// 之前所有评论挤在一个 List 行里，行内的 `ForEach` 不懒加载，
+    /// 五百条评论会一次性全部渲染。
+    ///
+    /// 整个评论区是一块：评论之间用细线分隔，它们是一串对话，
+    /// 块与块之间才留白。
+    @ViewBuilder
     private var commentsRows: some View {
-        sectionCard("评论") {
-            if (model.detail?.comments ?? []).isEmpty {
+        let comments = model.detail?.comments ?? []
+        if comments.isEmpty {
+            section("评论") {
                 Text("还没有评论")
                     .font(.footnote)
-                    .foregroundStyle(Palette.secondaryText)
-            } else {
-                ForEach(model.detail?.comments ?? []) { comment in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(comment.body)
-                            .font(.callout)
-                        HStack(spacing: 6) {
-                            Text(CardDateFormat.relative(comment.createdAt))
-                            if comment.isEdited { Text("已编辑") }
-                        }
-                        .font(.caption2)
-                        .foregroundStyle(Palette.secondaryText)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .swipeActions {
-                        Button("编辑") { model.beginEditingComment(comment) }
-                        Button("删除", role: .destructive) { model.deleteComment(comment.id) }
-                    }
-                    .contextMenu {
-                        Button("编辑") { model.beginEditingComment(comment) }
-                        Button("删除", role: .destructive) { model.deleteComment(comment.id) }
-                    }
-                }
+                    .foregroundStyle(Palette.detailInk3)
+                commentWriteButton
+                    .padding(.top, 10)
             }
-            // 输入框跟在评论后面，不固定在页面底部。
-            commentInput
+        } else {
+            // 「评论」标题独占一行，位置跟其它分区的标题齐。
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("评论")
+                        .font(.headline)
+                        .foregroundStyle(Palette.detailInk)
+                    Text("\(comments.count)")
+                        .font(.subheadline)
+                        .foregroundStyle(Palette.detailInk3)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 16)
+                .padding(.bottom, 4)
+            }
+            .whiteBlock(gap: false)
+
+            ForEach(Array(comments.enumerated()), id: \.element.id) { index, comment in
+                commentRow(comment, isFirst: index == 0)
+            }
+            commentWriteRow
         }
     }
 
-    /// 评论输入行：输入框加发送按钮。
-    private var commentInput: some View {
-        HStack(spacing: 8) {
-            commentField
-                .textFieldStyle(.roundedBorder)
-            Button("发送") { model.addComment() }
-                .font(.footnote.weight(.medium))
-                .disabled(model.newComment.trimmingCharacters(in: .whitespaces).isEmpty)
-                .accessibilityLabel("发送评论")
+    /// 一条评论。
+    private func commentRow(_ comment: CommentSummary, isFirst: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            // 评论之间的细线。第一条上面不画，那是整块的开头。
+            if !isFirst { sectionLine }
+            VStack(alignment: .leading, spacing: 4) {
+                MarkdownView(comment.body, baseStyle: .callout)
+                HStack(spacing: 6) {
+                    Text(CardDateFormat.relative(comment.createdAt))
+                    if comment.isEdited { Text("已编辑") }
+                }
+                .font(.caption2)
+                .foregroundStyle(Palette.detailInk3)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 11)
+            .swipeActions {
+                Button("编辑") { beginEditing(comment) }
+                Button("删除", role: .destructive) { model.deleteComment(comment.id) }
+            }
+            .contextMenu {
+                Button("编辑") { beginEditing(comment) }
+                Button("删除", role: .destructive) { model.deleteComment(comment.id) }
+            }
         }
-        .padding(.top, 4)
+        .whiteBlock(gap: false)
+    }
+
+    /// 写评论的入口。跟在评论列表末尾，不固定在页面底部。
+    private var commentWriteRow: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            sectionLine
+            commentWriteButton
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+        }
+        .whiteBlock(gap: true)
+    }
+
+    /// 写评论的按钮。一个按钮进编辑器。
+    ///
+    /// 评论正文是 Markdown，块级内容在单行输入框里写不了。
+    private var commentWriteButton: some View {
+        Button {
+            editingNewComment = true
+        } label: {
+            Label("写评论", systemImage: "square.and.pencil")
+                .font(.body)
+                .foregroundStyle(Palette.detailInk3)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("comment-field")
     }
 
     /// 封面预览：整页盖住，图片按原始比例放到最大，点任意处关闭。
@@ -529,29 +777,51 @@ public struct CardDetailView: View {
                 dismiss()
             }
         } label: {
-            Image(systemName: "ellipsis.circle")
+            // 系统给菜单按钮画了圆形底与描边（返回按钮也是这个样子），
+            // 这里不再自己描一圈，否则是两层圈。
+            Image(systemName: "ellipsis")
+                .font(.system(size: 15, weight: .semibold))
         }
-        .menuStyle(.borderlessButton)
+        .menuStyle(.button)
+        .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .help("更多")
         .accessibilityIdentifier("card-menu")
     }
 
-    /// 关闭详情：先把草稿写回去。
-    private func close() {
-        model.commitTitle()
-        model.commitNotes()
-        dismiss()
+    /// 开始编辑一条评论。
+    private func beginEditing(_ comment: CommentSummary) {
+        model.beginEditingComment(comment)
+        editingComment = .existing(comment)
     }
+}
 
-    /// 只负责输入框本身。
-    private var commentField: some View {
-        TextField("写评论", text: $model.newComment, axis: .vertical)
-            .lineLimit(1...4)
-            .onSubmit { model.addComment() }
-            .accessibilityIdentifier("comment-field")
+/// 把一块内容画成白底区块，下面留一段空隙。
+///
+/// 留白画在内容里，不靠 List 的行内边距：行内边距那一条露出来的是系统背景，
+/// 不是页面底色（浅色下是白、深色下是黑）。浅色下系统背景跟白底块一样，
+/// 缝就白搭了；深色下碰巧差得开，看着像是对的。
+private extension View {
+    func whiteBlock(gap: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            self
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Palette.detailSurface)
+                // 留白在白底之外，露出的是页面底色。
+                .padding(.bottom, gap ? Metrics.detailBlockGap : 0)
+        }
+        .background(Palette.detailPage)
+        .listRowInsets(EdgeInsets())
+        .listRowSeparator(.hidden)
     }
+}
 
+/// 详情页里量行宽用的偏好键。
+private struct DetailWidthKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
 }
 
 /// 简单的流式布局，用于标签色块换行。

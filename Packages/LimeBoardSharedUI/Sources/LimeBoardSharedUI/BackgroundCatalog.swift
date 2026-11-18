@@ -55,8 +55,26 @@ extension Color {
     }
 }
 
+#if canImport(UIKit)
+extension UIColor {
+    /// 从 `#RRGGBB` 取颜色，解析失败时用中性灰。
+    ///
+    /// `nonisolated` 是必须的：动态颜色的 provider 闭包会跑在后台线程，
+    /// 而这个包默认是主线程隔离的（`defaultIsolation(MainActor.self)`），
+    /// 不标就会在渲染时触发线程断言。
+    nonisolated convenience init(hex: String) {
+        guard let c = ContrastColorBridge.components(hex) else {
+            self.init(white: 0.5, alpha: 1)
+            return
+        }
+        self.init(red: c.r, green: c.g, blue: c.b, alpha: 1)
+    }
+}
+#endif
+
 enum ContrastColorBridge {
-    static func components(_ hex: String) -> (r: Double, g: Double, b: Double)? {
+    /// 纯函数，不碰任何状态。`nonisolated` 的理由同上面的 `UIColor(hex:)`。
+    nonisolated static func components(_ hex: String) -> (r: Double, g: Double, b: Double)? {
         var value = hex.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         if value.hasPrefix("#") { value.removeFirst() }
         if value.count == 3 { value = value.map { "\($0)\($0)" }.joined() }

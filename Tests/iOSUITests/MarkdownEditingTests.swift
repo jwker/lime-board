@@ -1,0 +1,161 @@
+import XCTest
+
+/// 描述与评论的 Markdown 编辑。
+///
+/// 验三件事：编辑器能打开、能写进 Markdown 源文、写回后按 Markdown 渲染。
+final class MarkdownEditingTests: XCTestCase {
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    private func launch() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-syncProfile", "local", "-resetStore", "-seedDemo", "-openFirstBoard"]
+        app.launch()
+        return app
+    }
+
+    /// 打开演示数据里第一张带描述的卡片。
+    private func openCardWithDescription(_ app: XCUIApplication) {
+        let card = app.buttons["card-整理卡片详情页的字段"]
+        XCTAssertTrue(card.waitForExistence(timeout: 20), "演示数据里的卡片应该出现")
+        card.tap()
+    }
+
+    func testDescriptionOpensMarkdownEditor() throws {
+        let app = launch()
+        openCardWithDescription(app)
+
+        let notes = app.descendants(matching: .any)["card-notes-field"]
+        XCTAssertTrue(notes.waitForExistence(timeout: 10), "详情页应该有描述区块")
+        notes.tap()
+
+        // 编辑器是弹窗，里面有工具栏与源文输入框。
+        let toolbar = app.buttons["粗体"]
+        XCTAssertTrue(toolbar.waitForExistence(timeout: 10), "编辑器应该有格式工具栏")
+        XCTAssertTrue(app.textViews.firstMatch.waitForExistence(timeout: 5), "编辑器应该有源文输入框")
+    }
+
+    func testEditingDescriptionWritesBackMarkdown() throws {
+        let app = launch()
+        openCardWithDescription(app)
+
+        let notes = app.descendants(matching: .any)["card-notes-field"]
+        XCTAssertTrue(notes.waitForExistence(timeout: 10))
+        notes.tap()
+
+        let editor = app.textViews.firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 10), "编辑器应该有源文输入框")
+        // 编辑器打开就自动聚焦，光标在文末。这里不再点：点了会把光标挪到中间。
+        // 写一行 Markdown：标题。
+        editor.typeText("\n# 新标题\n\n这是**粗体**。")
+        sleep(1)
+
+        // 完成按钮提交。
+        let done = app.buttons["完成"]
+        XCTAssertTrue(done.waitForExistence(timeout: 5), "编辑器应该有完成按钮")
+        done.tap()
+        sleep(2)
+
+        // 描述区块按 Markdown 渲染：标题成了标题，粗体成了粗体。
+        XCTAssertTrue(app.staticTexts["新标题"].waitForExistence(timeout: 10), "描述里的标题应该被渲染出来")
+        XCTAssertTrue(app.staticTexts["这是粗体。"].exists, "描述里的粗体应该被渲染出来")
+    }
+
+    func testCommentEditorSendsMarkdown() throws {
+        let app = launch()
+        openCardWithDescription(app)
+
+        let write = app.descendants(matching: .any)["comment-field"]
+        XCTAssertTrue(write.waitForExistence(timeout: 10), "详情页应该有写评论的入口")
+        write.tap()
+
+        let editor = app.textViews.firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 10), "评论编辑器应该有源文输入框")
+        // 编辑器打开就自动聚焦，光标在文末。
+        editor.typeText("评论里的**粗体**")
+        sleep(1)
+
+        let send = app.buttons["发送"]
+        XCTAssertTrue(send.waitForExistence(timeout: 5), "评论编辑器应该有发送按钮")
+        send.tap()
+        sleep(2)
+
+        XCTAssertTrue(app.staticTexts["评论里的粗体"].waitForExistence(timeout: 10), "评论应该被渲染出来")
+        // 发送后编辑器收起来，回到详情页。
+        XCTAssertFalse(app.textViews.firstMatch.exists, "发送后编辑器应该关闭")
+    }
+
+    func testToolbarWrapsSelectionWithMarkdown() throws {
+        let app = launch()
+        openCardWithDescription(app)
+
+        let notes = app.descendants(matching: .any)["card-notes-field"]
+        XCTAssertTrue(notes.waitForExistence(timeout: 10))
+        notes.tap()
+
+        let editor = app.textViews.firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 10))
+        // 选中一段文字，再点工具栏的粗体。
+        editor.typeText("\n待加粗的文字")
+        sleep(1)
+        let text = editor.value as? String ?? ""
+        XCTAssertTrue(text.contains("待加粗的文字"), "输入应该进了源文")
+
+        // 全选后点粗体：标记套在选区上。
+        editor.tap()
+        sleep(1)
+        app.buttons["粗体"].tap()
+        sleep(2)
+
+        let after = editor.value as? String ?? ""
+        XCTAssertTrue(after.contains("**"), "点粗体后源文里应该出现标记，实际是 \(after)")
+    }
+
+    func testCancellingDescriptionEditorKeepsContent() throws {
+        let app = launch()
+        openCardWithDescription(app)
+
+        let notes = app.descendants(matching: .any)["card-notes-field"]
+        XCTAssertTrue(notes.waitForExistence(timeout: 10))
+        notes.tap()
+
+        let editor = app.textViews.firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 10))
+        editor.typeText("\n## 不该保存的标题")
+        sleep(1)
+
+        let cancel = app.buttons["取消"]
+        XCTAssertTrue(cancel.waitForExistence(timeout: 5), "编辑器应该有取消按钮")
+        cancel.tap()
+        sleep(2)
+
+        XCTAssertFalse(app.staticTexts["不该保存的标题"].exists, "取消后不该写回描述")
+        // 原来的内容还在。
+        XCTAssertTrue(app.staticTexts["待办"].exists, "取消后描述的原内容应该还在")
+    }
+
+    func testPreviewShowsRenderedMarkdown() throws {
+        let app = launch()
+        openCardWithDescription(app)
+
+        let notes = app.descendants(matching: .any)["card-notes-field"]
+        XCTAssertTrue(notes.waitForExistence(timeout: 10))
+        notes.tap()
+
+        let editor = app.textViews.firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 10))
+        // 编辑器打开就自动聚焦，光标在文末。
+        editor.typeText("\n## 预览标题")
+        sleep(1)
+
+        // 切到预览：源文输入框消失，渲染出来的标题出现。
+        let preview = app.buttons["预览"]
+        XCTAssertTrue(preview.waitForExistence(timeout: 5), "应该有预览分段")
+        preview.tap()
+        sleep(2)
+
+        XCTAssertTrue(app.staticTexts["预览标题"].waitForExistence(timeout: 10), "预览应该显示渲染后的标题")
+        XCTAssertFalse(app.textViews.firstMatch.exists, "预览时不该还显示源文输入框")
+    }
+}

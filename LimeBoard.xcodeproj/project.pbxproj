@@ -18,6 +18,7 @@
 		635B2C047EAD88CC93E4CD2A /* BoardDragTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6E9CC3A0D77A2FD7931BC67 /* BoardDragTests.swift */; };
 		7900AAA7827F53DB0F5BD71F /* PushRegistration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8ECAE59A5C1F86446151B91D /* PushRegistration.swift */; };
 		8A2BA6F2A3C59F4CC41DD90D /* BoardScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CB664AD2BECB079AC9B5BC2 /* BoardScreen.swift */; };
+		AC8A0FC7796B1B3F06920AC9 /* MarkdownEditingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9E90BDE5129662025E59DC6 /* MarkdownEditingTests.swift */; };
 		D95FDFCDEE1738DEE7396DAF /* CardDetailPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0CEB7B5EF2DC6F7572542DB /* CardDetailPage.swift */; };
 /* End PBXBuildFile section */
 
@@ -42,6 +43,7 @@
 		8ECAE59A5C1F86446151B91D /* PushRegistration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushRegistration.swift; sourceTree = "<group>"; };
 		AE979C1E6E00ECD266A5E8C0 /* LimeBoard.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = LimeBoard.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		C44A3B32E669B1AC5AF6BADD /* LimeBoardCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = LimeBoardCore; path = Packages/LimeBoardCore; sourceTree = SOURCE_ROOT; };
+		C9E90BDE5129662025E59DC6 /* MarkdownEditingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkdownEditingTests.swift; sourceTree = "<group>"; };
 		CE713CCDAB349B17F101B670 /* LimeBoardUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = LimeBoardUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		F0CEB7B5EF2DC6F7572542DB /* CardDetailPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardDetailPage.swift; sourceTree = "<group>"; };
 		F305019189308EA0B6B8E4B9 /* AppIcon.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = AppIcon.xcassets; sourceTree = "<group>"; };
@@ -75,6 +77,7 @@
 			children = (
 				F6E9CC3A0D77A2FD7931BC67 /* BoardDragTests.swift */,
 				03C264176E5F489929725223 /* CardDetailEditingTests.swift */,
+				C9E90BDE5129662025E59DC6 /* MarkdownEditingTests.swift */,
 				5961C80500FB4CEA9088023D /* SyncSettingsTests.swift */,
 			);
 			path = iOSUITests;
@@ -257,6 +260,7 @@
 			files = (
 				635B2C047EAD88CC93E4CD2A /* BoardDragTests.swift in Sources */,
 				2544028530CFC4A67B9316A2 /* CardDetailEditingTests.swift in Sources */,
+				AC8A0FC7796B1B3F06920AC9 /* MarkdownEditingTests.swift in Sources */,
 				46DBFD8B4376E18F92A90A03 /* SyncSettingsTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

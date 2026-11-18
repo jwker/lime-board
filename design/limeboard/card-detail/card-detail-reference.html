@@ -1,0 +1,754 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>卡片详情页 · 样式改版设计稿</title>
+<style>
+  :root {
+    /* 底色与线条 */
+    --page: #f6f8fa;
+    --surface: #ffffff;
+    --line: #d0d7de;
+    --line-soft: #e4e8ec;
+    --wash: #f0f2f4;
+
+    /* 文字 */
+    --ink: #1f2328;
+    --ink-2: #59636e;
+    --ink-3: #818b98;
+
+    /* 强调色 */
+    --accent: #0969da;
+    --green: #1f883d;
+    --pink: #bf3989;
+    --amber: #9a6700;
+
+    /* 圆角 */
+    --r-pill: 999px;
+    --r-sheet: 14px;
+    --r-card: 10px;
+    --r-circle: 50%;
+
+    --font: -apple-system, "SF Pro SC", "PingFang SC", "Helvetica Neue", sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; padding: 40px 28px 80px;
+    background: var(--page); color: var(--ink);
+    font-family: var(--font); -webkit-font-smoothing: antialiased;
+  }
+
+  header { max-width: 1240px; margin: 0 auto 28px; }
+  h1 { font-size: 23px; margin: 0 0 10px; letter-spacing: -0.01em; }
+  .lede { margin: 0; color: var(--ink-2); font-size: 14px; line-height: 1.75; max-width: 68ch; }
+  .rules {
+    margin: 22px 0 0; padding: 16px 18px; background: var(--surface);
+    border: 1px solid var(--line); border-radius: var(--r-card);
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px 30px;
+  }
+  .rules p { margin: 0; font-size: 13px; line-height: 1.65; color: var(--ink-2); }
+  .rules b { color: var(--ink); font-weight: 600; }
+
+  .grid {
+    max-width: 1240px; margin: 40px auto 0;
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(390px, 1fr));
+    gap: 44px 32px; align-items: start;
+  }
+  figure { margin: 0; }
+  figcaption { margin-top: 16px; max-width: 390px; }
+  .step { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3); }
+  .title { font-size: 15px; font-weight: 600; margin: 4px 0 6px; }
+  .note { font-size: 13px; line-height: 1.7; color: var(--ink-2); margin: 0; }
+  .note code { font-size: 12px; background: var(--wash); padding: 1px 5px; border-radius: 3px; }
+
+  /* ── 手机框 ─────────────────────────────── */
+  .phone {
+    position: relative; width: 390px; height: 844px; overflow: hidden;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 40px;
+    box-shadow: 0 24px 56px -28px rgba(16, 24, 32, 0.5);
+  }
+
+  .statusbar {
+    height: 47px; display: flex; align-items: center; justify-content: space-between;
+    padding: 0 30px; font-size: 15px; font-weight: 600; color: var(--ink);
+  }
+  .statusbar .sig { display: flex; align-items: center; gap: 6px; font-weight: 500; font-size: 13px; }
+  .bars { display: flex; align-items: flex-end; gap: 2px; }
+  .bars i { display: block; width: 3px; background: var(--ink); border-radius: 1px; }
+  .bars i:nth-child(1) { height: 5px; }
+  .bars i:nth-child(2) { height: 8px; }
+  .bars i:nth-child(3) { height: 11px; }
+  .bars i:nth-child(4) { height: 14px; background: var(--ink-3); }
+  .battery { width: 25px; height: 12px; border: 1.4px solid var(--ink); border-radius: 3px; position: relative; }
+  .battery::after { content: ""; position: absolute; right: -4px; top: 3px; width: 2px; height: 5px; background: var(--ink); border-radius: 0 1px 1px 0; }
+  .battery i { position: absolute; inset: 1.5px; background: var(--ink); border-radius: 1px; }
+
+  /* 导航栏：圆形图标按钮 + 居中标题 */
+  .navbar {
+    height: 52px; display: grid; grid-template-columns: 56px 1fr 56px; align-items: center;
+    padding: 0 10px; background: var(--page);
+  }
+  .navbar .navtitle { text-align: center; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+  .navbar .navtitle small { display: block; font-size: 12px; font-weight: 400; color: var(--ink-3); margin-top: 1px; }
+  .circle-btn {
+    width: 36px; height: 36px; border-radius: var(--r-circle); background: var(--surface);
+    border: 1px solid var(--line); display: grid; place-items: center; color: var(--ink);
+  }
+  .circle-btn svg { width: 19px; height: 19px; }
+  .navbar .right { justify-self: end; }
+
+  /* 内容区 */
+  .content { position: absolute; top: 99px; left: 0; right: 0; bottom: 0; overflow: hidden; background: var(--page); }
+  .scroll { position: absolute; inset: 0; overflow: hidden; }
+
+  .cover {
+    /* 跟列表里的卡片正面同一套比例：宽版 16:9，按比例裁剪铺满 */
+    aspect-ratio: 16 / 9; overflow: hidden; background:
+      radial-gradient(circle at 22% 28%, rgba(255,255,255,.75), transparent 42%),
+      radial-gradient(circle at 78% 68%, rgba(14,74,86,.85), transparent 46%),
+      linear-gradient(135deg, #f2b478 0%, #cfd3a0 46%, #4e8f8a 100%);
+    position: relative;
+  }
+  .cover .covermenu {
+    position: absolute; top: 12px; right: 12px; width: 32px; height: 32px; border-radius: var(--r-circle);
+    background: rgba(255,255,255,.86); display: grid; place-items: center; color: var(--ink-2);
+  }
+  .cover .covermenu svg { width: 16px; height: 16px; }
+
+  .face { background: var(--surface); margin-bottom: 14px; }
+  .cardhead { padding: 14px 16px 16px; background: var(--surface); }
+  .labelbars { display: flex; gap: 5px; margin-bottom: 9px; }
+  .labelbars i { display: block; width: 26px; height: 4px; border-radius: 2px; }
+  .cardtitle { font-size: 21px; font-weight: 700; letter-spacing: -0.015em; line-height: 1.3; margin: 0 0 11px; }
+  .metarow { display: flex; align-items: center; gap: 14px; color: var(--ink-3); font-size: 13px; }
+  .metarow span { display: inline-flex; align-items: center; gap: 5px; }
+  .metarow svg { width: 15px; height: 15px; }
+
+  /* 分区：细线分隔，不用卡片 */
+  .section { border-top: 1px solid var(--line-soft); padding: 16px; }
+  .section:first-child { border-top: none; }
+  .section.flush { padding: 14px 16px 16px; }
+  .sechead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .sechead h3 { font-size: 16px; font-weight: 600; margin: 0; letter-spacing: -0.01em; }
+  .sechead .sub { font-size: 13px; color: var(--ink-3); font-weight: 400; margin-left: 6px; }
+  .secact { display: inline-flex; align-items: center; gap: 8px; }
+  .linkbtn { font-size: 14px; color: var(--accent); background: none; border: 0; padding: 0; }
+  .pluscircle {
+    width: 30px; height: 30px; border-radius: var(--r-circle); border: 1.5px solid var(--accent);
+    color: var(--accent); display: grid; place-items: center; background: var(--surface);
+  }
+  .pluscircle svg { width: 17px; height: 17px; }
+
+  /* 细分隔线 */
+  .rule { height: 1px; background: var(--line-soft); }
+  .rule.indent { margin-left: 16px; }
+
+  /* 区块内的行 */
+  .row { display: flex; align-items: center; gap: 12px; padding: 11px 0; }
+  .row + .row { border-top: 1px solid var(--line-soft); }
+  .row .grow { flex: 1; min-width: 0; }
+  .row .name { font-size: 15px; font-weight: 500; }
+  .row .sub { font-size: 13px; color: var(--ink-2); margin-top: 2px; }
+
+  /* 药丸按钮 */
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px;
+    border-radius: var(--r-pill); font-size: 14px; font-weight: 600; border: 1px solid transparent;
+    background: var(--wash); color: var(--ink-2);
+  }
+  .pill svg { width: 16px; height: 16px; }
+  .pill.green { background: var(--green); color: #fff; }
+  .pill.blue { background: var(--accent); color: #fff; }
+  .pill.ghost { background: var(--surface); border-color: var(--line); color: var(--ink); }
+  .pill.disabled { background: var(--wash); color: #b9bfc6; }
+
+  /* 标签色片 */
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    display: inline-flex; align-items: center; height: 26px; padding: 0 11px; border-radius: var(--r-pill);
+    font-size: 13px; font-weight: 500; color: #fff;
+  }
+  .chip.pink { background: var(--pink); }
+  .chip.blue { background: #1f7ec2; }
+  .chip.amber { background: #c9a227; color: #3a2c00; }
+
+  /* 输入 */
+  .inputrow { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+  .field {
+    flex: 1; height: 36px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface);
+    display: flex; align-items: center; padding: 0 11px; font-size: 14px; color: var(--ink-3);
+  }
+  .swatch { width: 28px; height: 28px; border-radius: var(--r-circle); background: #2f7fd0; }
+
+  /* 评论：整块白底，评论之间细线 */
+  .comment { position: relative; padding: 12px 0 11px; }
+  .comment + .comment { border-top: 1px solid var(--line-soft); }
+  .comment .body { padding-right: 26px; }
+  .comment .meta { display: flex; align-items: center; gap: 8px; margin-bottom: 3px; }
+  .comment .meta .when { font-size: 13px; color: var(--ink-3); }
+  .comment .menu { position: absolute; top: 11px; right: 0; color: var(--ink-3); font-size: 16px; line-height: 1; letter-spacing: 1px; }
+  .badge {
+    font-size: 12px; padding: 1px 9px; border-radius: var(--r-pill);
+    background: var(--wash); border: 1px solid var(--line); color: var(--ink-2);
+  }
+  .dots { color: var(--ink-3); font-size: 17px; line-height: 1; letter-spacing: 1px; }
+  .comment .text { font-size: 15px; line-height: 1.55; }
+  .writebar { display: flex; align-items: center; gap: 8px; padding: 12px 0 2px; color: var(--ink-3); font-size: 15px; }
+  .writebar svg { width: 16px; height: 16px; }
+
+  /* 清单 */
+  .check { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
+  .check + .check { border-top: 1px solid var(--line-soft); }
+  .box { width: 19px; height: 19px; border-radius: 5px; border: 1.5px solid var(--ink-3); flex: none; display: grid; place-items: center; }
+  .box.on { background: var(--accent); border-color: var(--accent); }
+  .box.on svg { width: 12px; height: 12px; color: #fff; }
+  .check .label { flex: 1; font-size: 15px; }
+  .check .label.done { color: var(--ink-3); text-decoration: line-through; }
+  .trash { color: var(--ink-3); }
+  .trash svg { width: 17px; height: 17px; }
+
+  /* ── Markdown 渲染 ───────────────────────── */
+  .md { font-size: 15px; line-height: 1.6; color: var(--ink); }
+  .md h3 { font-size: 17px; font-weight: 700; margin: 0 0 9px; letter-spacing: -0.01em; }
+  .md p { margin: 0 0 9px; }
+  .md a { color: var(--accent); text-decoration: none; }
+  .md .task { display: flex; align-items: flex-start; gap: 9px; margin: 0 0 5px; }
+  .md .task .box { margin-top: 3px; }
+  .md blockquote {
+    margin: 11px 0 0; padding: 2px 0 2px 13px; border-left: 3px solid var(--line);
+    color: var(--ink-2);
+  }
+  .md code { font-family: var(--mono); font-size: 13px; background: var(--wash); padding: 2px 5px; border-radius: 4px; }
+
+  /* ── 编辑器弹窗 ───────────────────────────── */
+  .scrim { position: absolute; inset: 0; background: rgba(31, 35, 40, 0.4); }
+  .sheet {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 640px; background: var(--surface);
+    border-radius: var(--r-sheet) var(--r-sheet) 0 0; box-shadow: 0 -12px 40px -12px rgba(16,24,32,.3);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .sheettop { display: grid; grid-template-columns: 64px 1fr 64px; align-items: center; padding: 12px 12px 10px; }
+  .sheettop .h { text-align: center; font-size: 16px; font-weight: 600; }
+  .sheettop .right { justify-self: end; }
+
+  /* 分段控件：胶囊 */
+  .segment { display: flex; margin: 2px 16px 0; padding: 3px; background: var(--wash); border-radius: 10px; }
+  .segment span {
+    flex: 1; text-align: center; font-size: 14px; padding: 6px 0; border-radius: 7px; color: var(--ink-2);
+  }
+  .segment span.on { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px rgba(16,24,32,.12); }
+
+  .editor {
+    flex: 1; padding: 16px 20px; font-family: var(--mono); font-size: 13.5px; line-height: 1.75;
+    color: var(--ink-2); overflow: hidden;
+  }
+  .editor .cursor { display: inline-block; width: 1.5px; height: 15px; background: var(--accent); vertical-align: -2px; margin-left: 1px; }
+  .editor .kw { color: var(--accent); }
+  .preview { flex: 1; padding: 16px 20px; overflow: hidden; }
+
+  /* 浮动工具栏：胶囊 */
+  .toolbar {
+    margin: 0 16px 14px; padding: 7px 10px; background: #eceef0; border-radius: var(--r-pill);
+    display: flex; align-items: center; justify-content: space-between;
+    box-shadow: 0 2px 10px rgba(16,24,32,.08);
+  }
+  .toolbar .tbtn { width: 38px; height: 38px; border-radius: var(--r-circle); display: grid; place-items: center; color: var(--ink); }
+  .toolbar .tbtn svg { width: 21px; height: 21px; }
+  .toolbar .sep { width: 1px; height: 20px; background: #d6d9dd; }
+
+  /* 键盘 */
+  .keyboard { background: #d1d3d9; padding: 8px 4px 10px; }
+  .kbdrow { display: flex; gap: 5px; justify-content: center; margin-bottom: 6px; }
+  .kbdrow i {
+    display: block; height: 42px; background: #fff; border-radius: 5px; box-shadow: 0 1px 0 rgba(0,0,0,.28);
+  }
+  .kbdrow i.w { flex: 1.6; background: #aeb3bd; }
+  .kbdrow i.s { flex: 1; }
+  .kbdrow i.m { flex: 5; }
+  .kbdsug { display: flex; gap: 8px; padding: 0 6px 8px; font-size: 16px; color: var(--ink); }
+  .kbdsug span { flex: none; }
+
+  /* 底部标签栏（参考图的导航，不属于本应用，放在说明里） */
+  .tabbar {
+    position: absolute; left: 12px; right: 12px; bottom: 10px; height: 62px; background: rgba(255,255,255,.94);
+    border-radius: var(--r-pill); border: 1px solid var(--line-soft); display: flex; align-items: center; justify-content: space-around;
+  }
+  .tabbar div { display: grid; place-items: center; gap: 2px; font-size: 11px; color: var(--ink-2); }
+  .tabbar div.on { color: var(--accent); font-weight: 600; }
+  .tabbar svg { width: 21px; height: 21px; }
+
+  .fabrow {
+    position: absolute; right: 16px; bottom: 86px; display: flex; align-items: center; gap: 10px;
+  }
+
+  /* 色板说明 */
+  .tokens { max-width: 1240px; margin: 56px auto 0; }
+  .tokengrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px 28px; }
+  .token { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); padding: 16px 18px; }
+  .token h4 { margin: 0 0 12px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+  .swatchrow { display: flex; flex-wrap: wrap; gap: 8px; }
+  .sw { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--ink-2); }
+  .sw b { width: 22px; height: 22px; border-radius: 6px; border: 1px solid rgba(16,24,32,.12); }
+  .spec { margin: 10px 0 0; padding: 0; list-style: none; }
+  .spec li { display: flex; gap: 10px; font-size: 13px; color: var(--ink-2); line-height: 1.7; }
+  .spec li b { color: var(--ink); font-weight: 600; min-width: 96px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>卡片详情页 · 样式改版设计稿</h1>
+  <p class="lede">
+    只改样式，不改功能。参考稿给的是一套「白底 + 圆形图标按钮 + 胶囊按钮」的写法，
+    跟现在「浅灰卡片 + 区块间距」的写法是两套语言。这份稿把卡片详情页换成参考稿的语言：
+    分区从独立卡片改成整块白底内容，块之间留白露出底色，按钮统一成圆形与胶囊两种，
+    封面按比例裁剪（跟列表里的卡片正面一致），Markdown 编辑器改成
+    「写入 / 预览」分段 + 底部悬浮胶囊工具栏。内容、顺序、动作一个没动。
+  </p>
+  <div class="rules">
+    <p><b>分区不用卡片</b>：参考稿里 Issue 详情是整页白底。卡片正面保留卡片感（封面加白底卡身），下面的描述、评论、位置、标签、清单、到期日都改成整块白底内容。</p>
+    <p><b>块之间留白，不用细线</b>：细线一多，整页看着是一堆横线。留白处露出页面底色，块与块自然分开。细线只留在列表内部（评论之间、清单条目之间）。留白要画在内容里，不能靠列表的行内边距——那条露出来的是系统背景，浅色下跟白底块一样就看不出缝。</p>
+    <p><b>按钮只有两种</b>：圆形图标按钮（返回、更多、新增）和胶囊文字按钮（移动、发送、写评论）。不再有「图标加文字」的混合按钮。</p>
+    <p><b>区块标题带动作</b>：参考稿的「子问题」右侧是蓝色圆形加号。我们的描述右侧放「编辑」，标签右侧放「添加」，清单右侧放蓝色圆形加号，位置右侧放「移动」。</p>
+    <p><b>封面按比例裁剪</b>：跟列表里的卡片正面同一套规则（宽版 16:9），铺满宽度、超出部分裁掉。要看完整那张，点它开预览。</p>
+    <p><b>编辑器照搬参考稿</b>：顶部圆形叉、居中标题、右侧胶囊「发送」；下方「写入 / 预览」分段控件；底部一排悬浮胶囊工具栏。</p>
+    <p><b>颜色</b>：主色蓝 #0969da、成功绿 #1f883d、标签粉 #bf3989、分割线 #d0d7de、底色 #f6f8fa。页面底色从系统窗口底色换成参考稿的浅灰。</p>
+  </div>
+</header>
+
+<div class="grid">
+
+  <!-- 1. 详情页 · 上半 -->
+  <figure>
+    <div class="phone">
+      <div class="statusbar">
+        <span>9:41</span>
+        <span class="sig">
+          <span class="bars"><i></i><i></i><i></i><i></i></span>
+          <svg viewBox="0 0 16 12" width="16" height="12" fill="none"><path d="M1 4.2a10 10 0 0 1 14 0M3.6 6.8a6.4 6.4 0 0 1 8.8 0" stroke="#1f2328" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="10" r="1.4" fill="#1f2328"/></svg>
+          <span class="battery"><i></i></span>
+        </span>
+      </div>
+
+      <div class="navbar">
+        <!-- 返回按钮用系统的：iOS 27 的系统返回按钮本身就是圆形，
+             与右边的「更多」是同一个长相。自己画会连侧滑返回手势一起丢掉。 -->
+        <button class="circle-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <div class="navtitle">产品看板<small>进行中</small></div>
+        <button class="circle-btn right">
+          <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg>
+        </button>
+      </div>
+
+      <div class="content">
+        <div class="scroll">
+          <!-- 卡片正面：封面与卡身是一块 -->
+          <div class="face">
+          <div class="cover">
+            <span class="covermenu">
+              <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+            </span>
+          </div>
+          <div class="cardhead">
+            <div class="labelbars"><i style="background:#bf3989"></i><i style="background:#1f7ec2"></i><i style="background:#c9a227"></i></div>
+            <h1 class="cardtitle">整理卡片详情页的字段</h1>
+            <div class="metarow">
+              <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>2026/11/20</span>
+              <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h10M4 12h10M4 17h7"/><circle cx="18" cy="9" r="2.4"/></svg>1/2</span>
+              <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16v11H9l-5 4z"/></svg>3</span>
+            </div>
+          </div>
+          </div>
+
+          <!-- 描述 -->
+          <div class="section">
+            <div class="sechead">
+              <h3>描述</h3>
+              <div class="secact"><button class="linkbtn">编辑</button></div>
+            </div>
+            <div class="md">
+              <h3>待办</h3>
+              <div class="task"><span class="box on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l5 5L20 6"/></svg></span><span>封面改用圆角</span></div>
+              <div class="task"><span class="box"></span><span>标签色条宽度等视觉稿</span></div>
+              <div class="task"><span class="box"></span><span>列表项的拖动反馈</span></div>
+              <p>宽度确认后回填，详见 <a>设计稿</a>。</p>
+              <blockquote>视觉稿的条宽是 40 点。</blockquote>
+            </div>
+          </div>
+
+          <!-- 评论 -->
+          <div class="section">
+            <div class="sechead">
+              <h3>评论<span class="sub">3</span></h3>
+            </div>
+            <div class="comment">
+              <span class="menu">···</span>
+              <div class="body">
+                <div class="text">先定色条宽度规则</div>
+                <div class="meta"><span class="when">3 小时前</span></div>
+              </div>
+            </div>
+            <div class="rule"></div>
+            <div class="comment">
+              <span class="menu">···</span>
+              <div class="body">
+                <div class="text">宽度定 40 点，跟列宽一致</div>
+                <div class="meta"><span class="when">1 小时前</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <figcaption>
+      <div class="step">图 1</div>
+      <div class="title">卡片详情 · 正面与描述</div>
+      <p class="note">
+        导航栏换成参考稿的圆形按钮加居中标题，标题下面加一行副标题（当前列）。
+        卡片正面保留封面加白底卡身，是整页里唯一一块「卡片」，封面按 16:9 裁剪铺满，
+        跟列表里的卡片正面一致。
+        描述是整块白底内容，标题右侧的「编辑」是文字按钮——描述是文字内容，
+        不适合用圆形图标按钮。
+      </p>
+    </figcaption>
+  </figure>
+
+  <!-- 2. 详情页 · 下半 -->
+  <figure>
+    <div class="phone">
+      <div class="statusbar">
+        <span>9:41</span>
+        <span class="sig">
+          <span class="bars"><i></i><i></i><i></i><i></i></span>
+          <svg viewBox="0 0 16 12" width="16" height="12" fill="none"><path d="M1 4.2a10 10 0 0 1 14 0M3.6 6.8a6.4 6.4 0 0 1 8.8 0" stroke="#1f2328" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="10" r="1.4" fill="#1f2328"/></svg>
+          <span class="battery"><i></i></span>
+        </span>
+      </div>
+
+      <div class="navbar">
+        <!-- 返回按钮用系统的：iOS 27 的系统返回按钮本身就是圆形，
+             与右边的「更多」是同一个长相。自己画会连侧滑返回手势一起丢掉。 -->
+        <button class="circle-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <div class="navtitle">产品看板<small>进行中</small></div>
+        <button class="circle-btn right">
+          <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg>
+        </button>
+      </div>
+
+      <div class="content">
+        <div class="scroll">
+          <!-- 评论续 -->
+          <div class="section" style="border-top:none">
+            <div class="comment">
+              <span class="menu">···</span>
+              <div class="body">
+                <div class="text">标题的字号要不要也调一下？</div>
+                <div class="meta"><span class="when">刚刚</span></div>
+              </div>
+            </div>
+            <div class="writebar">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17z"/></svg>
+              <span>写评论</span>
+            </div>
+          </div>
+
+          <!-- 位置 -->
+          <div class="section">
+            <div class="sechead">
+              <h3>位置</h3>
+              <div class="secact"><button class="pill ghost">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                移动</button></div>
+            </div>
+            <div class="row">
+              <div class="grow">
+                <div class="name">产品看板</div>
+                <div class="sub">进行中</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 标签 -->
+          <div class="section">
+            <div class="sechead">
+              <h3>标签</h3>
+              <div class="secact"><button class="pill ghost">添加</button></div>
+            </div>
+            <div class="chips">
+              <span class="chip pink">紧急</span>
+              <span class="chip blue">设计</span>
+              <span class="chip amber">调研</span>
+            </div>
+            <div class="inputrow">
+              <div class="field">新建标签</div>
+              <span class="swatch"></span>
+            </div>
+          </div>
+
+          <!-- 清单 -->
+          <div class="section">
+            <div class="sechead">
+              <h3>拆分<span class="sub">1/2</span></h3>
+            </div>
+            <div class="check">
+              <span class="box on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l5 5L20 6"/></svg></span>
+              <span class="label">封面</span>
+              <span class="trash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13"/></svg></span>
+            </div>
+            <div class="rule"></div>
+            <div class="check">
+              <span class="box"></span>
+              <span class="label">标签色条</span>
+              <span class="trash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13"/></svg></span>
+            </div>
+          </div>
+
+          <!-- 新增清单：放在「清单」标题右侧的蓝色圆形加号 -->
+          <div class="section">
+            <div class="sechead">
+              <h3>清单</h3>
+              <div class="secact">
+                <button class="pluscircle">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 到期日 -->
+          <div class="section">
+            <div class="sechead">
+              <h3>到期日</h3>
+              <div class="secact"><button class="linkbtn">清除</button></div>
+            </div>
+            <div class="row">
+              <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="width:17px;height:17px"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>
+              <div class="grow"><div class="name">2026/11/20</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <figcaption>
+      <div class="step">图 2</div>
+      <div class="title">卡片详情 · 评论区下半与属性</div>
+      <p class="note">
+        接上一屏往下滚。位置、标签、清单、到期日都改成整块白底内容，块之间留白露出底色。
+        标签的色片改成参考稿那种实心药丸，「添加」挪到标题右侧成了胶囊按钮。
+        新增清单用蓝色圆形加号，放在「清单」标题右侧，跟参考稿的「子问题 +」一致。
+        移动是胶囊按钮，清除到期日是文字按钮。
+      </p>
+    </figcaption>
+  </figure>
+
+  <!-- 3. 编辑器 · 写入 -->
+  <figure>
+    <div class="phone">
+      <div class="statusbar">
+        <span>9:41</span>
+        <span class="sig">
+          <span class="bars"><i></i><i></i><i></i><i></i></span>
+          <svg viewBox="0 0 16 12" width="16" height="12" fill="none"><path d="M1 4.2a10 10 0 0 1 14 0M3.6 6.8a6.4 6.4 0 0 1 8.8 0" stroke="#1f2328" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="10" r="1.4" fill="#1f2328"/></svg>
+          <span class="battery"><i></i></span>
+        </span>
+      </div>
+
+      <div class="content" style="background:var(--page)"></div>
+
+      <div class="scrim"></div>
+      <div class="sheet" style="height:744px">
+        <div class="sheettop">
+          <button class="circle-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+          <div class="h">添加评论</div>
+          <div class="right"><button class="pill disabled">发送</button></div>
+        </div>
+
+        <div class="segment"><span class="on">写入</span><span>预览</span></div>
+
+        <div class="editor">
+          以 <span class="kw">@jwker</span> 身份留言评论<span class="cursor"></span>
+        </div>
+
+        <div class="toolbar">
+          <span class="tbtn" title="粗体"><svg viewBox="0 0 24 24"><text x="12" y="18.5" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="20" font-weight="700" fill="currentColor">B</text></svg></span>
+          <span class="tbtn" title="斜体"><svg viewBox="0 0 24 24"><text x="12" y="18.5" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="20" font-style="italic" fill="currentColor">I</text></svg></span>
+          <span class="tbtn" title="行内代码"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l-4 6 4 6M15 6l4 6-4 6"/></svg></span>
+          <span class="tbtn" title="链接"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg></span>
+          <span class="tbtn" title="无序列表"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.4" fill="currentColor"/><circle cx="4.5" cy="12" r="1.4" fill="currentColor"/><circle cx="4.5" cy="18" r="1.4" fill="currentColor"/></svg></span>
+          <span class="tbtn" title="有序列表"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 6h10M10 12h10M10 18h10"/><path d="M3.5 5.6h1.3V9M3.5 11.4h1.7L3.6 13.1h1.7M3.7 15.6c0-1 1.7-1.1 1.7 0 0 .9-1.7 1.5-1.7 2.6h1.8" stroke-width="1.6"/></svg></span>
+          <span class="tbtn" title="引用"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M9.6 5.5C6.8 6.6 5 9 5 12v6.5h6.2V12H8c0-1.9.8-3.3 2.3-4.1zM19 5.5c-2.8 1.1-4.6 3.5-4.6 6.5v6.5h6.2V12h-3.2c0-1.9.8-3.3 2.3-4.1z"/></svg></span>
+        </div>
+
+        <div class="keyboard">
+          <div class="kbdsug"><span>我</span><span>你</span><span>不</span><span>那</span><span>这</span><span>他</span><span>是</span><span>在</span><span>嗯</span></div>
+          <div class="kbdrow"><i class="s"></i><i class="s"></i><i class="s"></i><i class="s"></i><i class="s"></i><i class="s"></i><i class="s"></i><i class="s"></i><i class="s"></i><i class="s"></i></div>
+          <div class="kbdrow"><i class="s"></i><i class="s"></i><i class="s"></i><i class="s"></i><i class="s"></i><i class="s"></i><i class="s"></i><i class="s"></i><i class="s"></i></div>
+          <div class="kbdrow"><i class="s"></i><i class="s"></i><i class="s"></i><i class="s"></i><i class="s"></i><i class="s"></i><i class="s"></i><i class="m"></i><i class="s"></i></div>
+          <div class="kbdrow"><i class="s"></i><i class="s"></i><i class="w"></i><i class="s"></i><i class="s"></i><i class="s"></i><i class="m"></i></div>
+        </div>
+      </div>
+    </div>
+    <figcaption>
+      <div class="step">图 3</div>
+      <div class="title">Markdown 编辑器 · 写入</div>
+      <p class="note">
+        照搬参考稿的编辑器：顶部圆形叉、居中标题、右侧胶囊按钮（空内容时置灰），
+        下面是「写入 / 预览」分段控件，工具栏改成底部一条悬浮胶囊。
+        工具栏图标与现在一致：粗体、斜体、链接、行内代码、无序列表、有序列表、引用。
+      </p>
+    </figcaption>
+  </figure>
+
+  <!-- 4. 编辑器 · 预览 -->
+  <figure>
+    <div class="phone">
+      <div class="statusbar">
+        <span>9:41</span>
+        <span class="sig">
+          <span class="bars"><i></i><i></i><i></i><i></i></span>
+          <svg viewBox="0 0 16 12" width="16" height="12" fill="none"><path d="M1 4.2a10 10 0 0 1 14 0M3.6 6.8a6.4 6.4 0 0 1 8.8 0" stroke="#1f2328" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="10" r="1.4" fill="#1f2328"/></svg>
+          <span class="battery"><i></i></span>
+        </span>
+      </div>
+
+      <div class="content" style="background:var(--page)"></div>
+
+      <div class="scrim"></div>
+      <div class="sheet" style="height:744px">
+        <div class="sheettop">
+          <button class="circle-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+          <div class="h">描述</div>
+          <div class="right"><button class="pill green">完成</button></div>
+        </div>
+
+        <div class="segment"><span>写入</span><span class="on">预览</span></div>
+
+        <div class="preview">
+          <div class="md">
+            <h3>待办</h3>
+            <div class="task"><span class="box on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l5 5L20 6"/></svg></span><span>封面改用圆角</span></div>
+            <div class="task"><span class="box"></span><span>标签色条宽度等视觉稿</span></div>
+            <div class="task"><span class="box"></span><span>列表项的拖动反馈</span></div>
+            <p>宽度确认后回填，详见 <a>设计稿</a>。</p>
+            <blockquote>视觉稿的条宽是 40 点。</blockquote>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <span class="tbtn" title="粗体"><svg viewBox="0 0 24 24"><text x="12" y="18.5" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="20" font-weight="700" fill="currentColor">B</text></svg></span>
+          <span class="tbtn" title="斜体"><svg viewBox="0 0 24 24"><text x="12" y="18.5" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="20" font-style="italic" fill="currentColor">I</text></svg></span>
+          <span class="tbtn" title="行内代码"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l-4 6 4 6M15 6l4 6-4 6"/></svg></span>
+          <span class="tbtn" title="链接"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg></span>
+          <span class="tbtn" title="无序列表"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.4" fill="currentColor"/><circle cx="4.5" cy="12" r="1.4" fill="currentColor"/><circle cx="4.5" cy="18" r="1.4" fill="currentColor"/></svg></span>
+          <span class="tbtn" title="有序列表"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 6h10M10 12h10M10 18h10"/><path d="M3.5 5.6h1.3V9M3.5 11.4h1.7L3.6 13.1h1.7M3.7 15.6c0-1 1.7-1.1 1.7 0 0 .9-1.7 1.5-1.7 2.6h1.8" stroke-width="1.6"/></svg></span>
+          <span class="tbtn" title="引用"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M9.6 5.5C6.8 6.6 5 9 5 12v6.5h6.2V12H8c0-1.9.8-3.3 2.3-4.1zM19 5.5c-2.8 1.1-4.6 3.5-4.6 6.5v6.5h6.2V12h-3.2c0-1.9.8-3.3 2.3-4.1z"/></svg></span>
+        </div>
+      </div>
+    </div>
+    <figcaption>
+      <div class="step">图 4</div>
+      <div class="title">Markdown 编辑器 · 预览</div>
+      <p class="note">
+        预览态沿用详情页的渲染样式，两边一致：标题、任务列表、链接、引用
+        在编辑器里和详情页里长得一样。工具栏在预览态也留着，
+        切回「写入」继续改。
+      </p>
+    </figcaption>
+  </figure>
+</div>
+
+<section class="tokens">
+  <h1 style="font-size:19px;margin:0 0 6px">样式对照</h1>
+  <p class="lede" style="margin-bottom:22px">改的是样式，落到代码里是下面这些值。现有功能一个不动。</p>
+  <div class="tokengrid">
+
+    <div class="token">
+      <h4>颜色</h4>
+      <div class="swatchrow">
+        <span class="sw"><b style="background:#0969da"></b>主蓝</span>
+        <span class="sw"><b style="background:#1f883d"></b>成功绿</span>
+        <span class="sw"><b style="background:#bf3989"></b>标签粉</span>
+        <span class="sw"><b style="background:#f6f8fa"></b>底色</span>
+        <span class="sw"><b style="background:#d0d7de"></b>分割线</span>
+        <span class="sw"><b style="background:#f0f2f4"></b>浅灰块</span>
+      </div>
+      <ul class="spec">
+        <li><b>正文</b><span>#1f2328</span></li>
+        <li><b>次级文字</b><span>#59636e</span></li>
+        <li><b>弱化文字</b><span>#818b98</span></li>
+      </ul>
+    </div>
+
+    <div class="token">
+      <h4>圆角</h4>
+      <ul class="spec">
+        <li><b>胶囊</b><span>999px，标签、按钮、分段控件、工具栏</span></li>
+        <li><b>圆形</b><span>50%，图标按钮、头像、色片</span></li>
+        <li><b>区块</b><span>10px，卡片正面与弹窗</span></li>
+        <li><b>输入框</b><span>8px</span></li>
+        <li><b>弹窗上沿</b><span>14px</span></li>
+      </ul>
+    </div>
+
+    <div class="token">
+      <h4>按钮排布</h4>
+      <ul class="spec">
+        <li><b>圆形图标</b><span>36×36，白底 1px 描边，返回与更多</span></li>
+        <li><b>圆形加号</b><span>30×30，蓝色描边，标签新增</span></li>
+        <li><b>胶囊按钮</b><span>高 32，左右 14，写评论与移动</span></li>
+        <li><b>文字按钮</b><span>蓝色 14px，编辑与清除到期日</span></li>
+        <li><b>置灰胶囊</b><span>编辑器发送，内容为空时</span></li>
+      </ul>
+    </div>
+
+    <div class="token">
+      <h4>分区与分割</h4>
+      <ul class="spec">
+        <li><b>分区</b><span>整块白底，上下 16 内边距</span></li>
+        <li><b>块间距</b><span>14 点，露页面底色</span></li>
+        <li><b>列表线</b><span>#e4e8ec，1px，缩进 16</span></li>
+        <li><b>区块标题</b><span>16px 半粗，右侧放动作</span></li>
+        <li><b>卡片正面</b><span>封面 + 白底卡身，唯一保留卡片感的块</span></li>
+        <li><b>封面</b><span>宽版 16:9，按比例裁剪铺满</span></li>
+      </ul>
+    </div>
+
+    <div class="token">
+      <h4>编辑器</h4>
+      <ul class="spec">
+        <li><b>分段控件</b><span>灰底 10px 圆角，选中项白底 7px</span></li>
+        <li><b>源文字体</b><span>等宽 13.5px，行高 1.75</span></li>
+        <li><b>工具栏</b><span>底部悬浮胶囊，图标 21px</span></li>
+        <li><b>光标</b><span>落在源文末尾，打开即可接着写</span></li>
+      </ul>
+    </div>
+
+    <div class="token">
+      <h4>功能对照</h4>
+      <ul class="spec">
+        <li><b>不动</b><span>字段、顺序、动作、Markdown 渲染规则</span></li>
+        <li><b>不动</b><span>评论拆分线与懒加载的行结构</span></li>
+        <li><b>不动</b><span>编辑器打开即聚焦、光标在末尾</span></li>
+        <li><b>不动</b><span>发送评论后关闭编辑器</span></li>
+        <li><b>新增</b><span>导航栏副标题显示当前列名</span></li>
+        <li><b>移位</b><span>「添加清单」从行内挪到「清单」标题右侧</span></li>
+        <li><b>用系统的</b><span>返回按钮：自己画会丢侧滑返回手势</span></li>
+      </ul>
+    </div>
+
+  </div>
+</section>
+
+</body>
+</html>
