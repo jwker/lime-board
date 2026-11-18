@@ -73,9 +73,29 @@ struct SpaceExportTests {
         #expect(text.contains("# 产品看板"))
         #expect(text.contains("## 要做"))
         #expect(text.contains("### 把分区补上"))
-        #expect(text.contains("> 描述在这里"))
+        // 描述存的是 Markdown 源文，直接写出去，不逐行包引用。
+        #expect(text.contains("描述在这里"))
         #expect(text.contains("- [x] 封面"))
         #expect(text.contains("先定规则"))
+    }
+
+    @Test("导出的 Markdown 保留描述里的块级结构")
+    func markdownKeepsBlockStructure() throws {
+        let transfer = try makeTransferFixture()
+        let spaceID = try transfer.repository.spaceList().first!.id
+        let boardID = try transfer.repository.boards(in: spaceID).first!.id
+        let cardID = try transfer.repository.cards(inColumn: transfer.repository.columns(in: boardID).first!.id).first!.id
+        try transfer.repository.setNotes(
+            "## 小标题\n\n- [x] 已完成\n\n> 引用",
+            of: cardID
+        )
+
+        let payload = try transfer.exportSpace(spaceID)
+        let text = String(decoding: payload.markdowns[0].data, as: UTF8.self)
+        // 结构原样出去：标题、任务列表、引用都还在。
+        #expect(text.contains("## 小标题"))
+        #expect(text.contains("- [x] 已完成"))
+        #expect(text.contains("> 引用"))
     }
 
     @Test("导出的文件夹里有 JSON、Markdown 与图片目录")

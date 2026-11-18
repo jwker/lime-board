@@ -7,9 +7,16 @@ let package = Package(
     products: [
         .library(name: "LimeBoardCore", targets: ["LimeBoardCore"])
     ],
+    dependencies: [
+        // Markdown 解析。Apple 官方包，见 docs/adr/0014-描述与评论存-Markdown-源文.md。
+        .package(url: "https://github.com/swiftlang/swift-markdown", from: "0.9.0")
+    ],
     targets: [
         .target(
             name: "LimeBoardCore",
+            dependencies: [
+                .product(name: "Markdown", package: "swift-markdown")
+            ],
             swiftSettings: [.defaultIsolation(MainActor.self)]
         ),
         .testTarget(

@@ -32,6 +32,22 @@ struct SearchTests {
         #expect(byItem.first?.columnName == "要做")
     }
 
+    @Test("描述是 Markdown 时按渲染后的纯文本匹配")
+    func matchesMarkdownDescription() throws {
+        let fixture = try Fixture()
+        let repository = fixture.repository
+        try repository.setNotes("## 待办\n\n- [x] 买**咖啡豆**", of: fixture.cards[0])
+
+        // 记号不在词里，但词在纯文本里：要能搜到。
+        let byWord = try repository.search("咖啡豆", in: fixture.boardID)
+        #expect(byWord.map(\.cardID) == [fixture.cards[0]])
+        // 片段是纯文本，不带 Markdown 记号。
+        #expect(byWord.first?.snippet.contains("**") == false)
+
+        // 搜记号本身搜不到：它不是渲染出来的内容。
+        #expect(try repository.search("**", in: fixture.boardID).isEmpty)
+    }
+
     @Test("评论不参与匹配")
     func commentsExcluded() throws {
         let (fixture, _) = try prepared()

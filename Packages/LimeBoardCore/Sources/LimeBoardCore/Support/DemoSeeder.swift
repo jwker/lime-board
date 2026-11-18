@@ -39,7 +39,17 @@ public enum DemoSeeder {
         let secondItem = try repository.addItem(to: checklist, text: "标签色条")
         try repository.toggleItem(secondItem)
         _ = try repository.addComment(to: firstCardID, body: "先定色条宽度规则")
-        try repository.setNotes("等视觉稿确认条宽后回填。", of: firstCardID)
+        try repository.setNotes("""
+        ## 待办
+
+        - [x] 封面改用圆角
+        - [ ] 标签色条宽度等视觉稿
+        - [ ] 列表项的拖动反馈
+
+        宽度确认后回填，详见 [设计稿](https://example.com)。
+
+        > 视觉稿的条宽是 40 点。
+        """, of: firstCardID)
 
         let secondCardID = try repository.createCard(title: "看板背景的模糊底图", in: doingID)
         try repository.toggleLabel(design, on: secondCardID)

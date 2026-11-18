@@ -834,7 +834,14 @@ public final class SwiftDataBoardRepository: BoardRepository {
                     hits.append(SearchHit(cardID: card.id, title: card.title, columnName: column.name, snippet: snippet))
                     continue
                 }
-                if let snippet = snippet(in: card.notes, matching: query) {
+                // 描述存的是 Markdown 源文，匹配与片段都按渲染后的纯文本走，
+                // 免得 `**` 这类记号进结果。
+                //
+                // 先在源文里找一遍：渲染后的纯文本是源文的子集，
+                // 源文里没有的词，纯文本里也不会有。先过这一道，
+                // 解析就只花在真正可能命中的卡片上。
+                if card.notes.localizedStandardContains(query),
+                   let snippet = snippet(in: MarkdownParser.plainText(of: card.notes), matching: query) {
                     hits.append(SearchHit(cardID: card.id, title: card.title, columnName: column.name, snippet: snippet))
                     continue
                 }

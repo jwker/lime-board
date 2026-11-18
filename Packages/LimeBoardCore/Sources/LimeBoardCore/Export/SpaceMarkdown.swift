@@ -74,9 +74,9 @@ public nonisolated enum SpaceMarkdownRenderer {
         if !card.notes.isEmpty {
             lines.append("描述：")
             lines.append("")
-            for line in card.notes.components(separatedBy: "\n") {
-                lines.append("> \(line)")
-            }
+            // 描述存的是 Markdown 源文，直接写出去。
+            // 逐行包引用会破坏嵌套结构，块级内容也就看不出层级了。
+            lines.append(card.notes)
             lines.append("")
         }
 
@@ -97,7 +97,14 @@ public nonisolated enum SpaceMarkdownRenderer {
             lines.append("")
             for comment in card.comments {
                 let edited = comment.isEdited ? "（已编辑）" : ""
-                lines.append("- \(Self.stampFormatter.string(from: comment.createdAt))\(edited)：\(comment.body)")
+                // 评论正文也是 Markdown 源文。多行内容接在列表项后面时要缩进，
+                // 否则下一行会被当成新的列表项。
+                let body = comment.body
+                    .components(separatedBy: "\n")
+                    .enumerated()
+                    .map { index, line in index == 0 ? line : "  \(line)" }
+                    .joined(separator: "\n")
+                lines.append("- \(Self.stampFormatter.string(from: comment.createdAt))\(edited)：\(body)")
             }
             lines.append("")
         }
