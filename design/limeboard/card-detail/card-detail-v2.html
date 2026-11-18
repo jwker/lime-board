@@ -1,0 +1,546 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<title>卡片详情页 · 第二版设计稿</title>
+<style>
+  :root {
+    --page: #f6f8fa;
+    --surface: #ffffff;
+    --line: #e4e8ec;
+    --line-strong: #d0d7de;
+    --wash: #f0f2f4;
+    --ink: #1f2328;
+    --ink-2: #59636e;
+    --ink-3: #818b98;
+    --accent: #0969da;
+    --green: #1f883d;
+    --pink: #bf3989;
+    --amber: #c9a227;
+    --r-pill: 999px;
+    --r-card: 10px;
+    --font: -apple-system, "SF Pro SC", "PingFang SC", "Helvetica Neue", sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 40px 28px 80px;
+    background: var(--page); color: var(--ink);
+    font-family: var(--font); -webkit-font-smoothing: antialiased;
+  }
+  header { max-width: 1240px; margin: 0 auto 28px; }
+  h1 { font-size: 23px; margin: 0 0 10px; letter-spacing: -0.01em; }
+  .lede { margin: 0; color: var(--ink-2); font-size: 14px; line-height: 1.75; max-width: 72ch; }
+  .rules {
+    margin: 22px 0 0; padding: 16px 18px; background: var(--surface);
+    border: 1px solid var(--line); border-radius: var(--r-card);
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px 30px;
+  }
+  .rules p { margin: 0; font-size: 13px; line-height: 1.65; color: var(--ink-2); }
+  .rules b { color: var(--ink); font-weight: 600; }
+
+  .grid {
+    max-width: 1240px; margin: 40px auto 0;
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(390px, 1fr));
+    gap: 44px 32px; align-items: start;
+  }
+  figure { margin: 0; }
+  figcaption { margin-top: 16px; max-width: 390px; }
+  .step { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3); }
+  .title { font-size: 15px; font-weight: 600; margin: 4px 0 6px; }
+  .note { font-size: 13px; line-height: 1.7; color: var(--ink-2); margin: 0 0 8px; }
+  .note code { font-size: 12px; background: var(--wash); padding: 1px 5px; border-radius: 3px; }
+
+  /* ── 手机框 ─────────────────────────────── */
+  .phone {
+    position: relative; width: 390px; height: 844px; overflow: hidden;
+    background: var(--page); border: 1px solid var(--line); border-radius: 40px;
+    box-shadow: 0 24px 56px -28px rgba(16, 24, 32, 0.5);
+  }
+  .statusbar {
+    height: 47px; display: flex; align-items: center; justify-content: space-between;
+    padding: 0 30px; font-size: 15px; font-weight: 600; color: var(--ink);
+  }
+  .statusbar .sig { display: flex; align-items: center; gap: 6px; font-weight: 500; font-size: 13px; }
+  .bars { display: flex; align-items: flex-end; gap: 2px; }
+  .bars i { display: block; width: 3px; background: var(--ink); border-radius: 1px; }
+  .bars i:nth-child(1) { height: 5px; }
+  .bars i:nth-child(2) { height: 8px; }
+  .bars i:nth-child(3) { height: 11px; }
+  .bars i:nth-child(4) { height: 14px; background: var(--ink-3); }
+  .battery { width: 25px; height: 12px; border: 1.4px solid var(--ink); border-radius: 3px; position: relative; }
+  .battery::after { content: ""; position: absolute; right: -4px; top: 3px; width: 2px; height: 5px; background: var(--ink); border-radius: 0 1px 1px 0; }
+  .battery i { position: absolute; inset: 1.5px; background: var(--ink); border-radius: 1px; }
+
+  .navbar {
+    height: 52px; display: grid; grid-template-columns: 56px 1fr 56px; align-items: center;
+    padding: 0 10px;
+  }
+  .navbar .navtitle { text-align: center; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+  .navbar .navtitle small { display: block; font-size: 12px; font-weight: 400; color: var(--ink-3); margin-top: 1px; }
+  .circle-btn {
+    width: 36px; height: 36px; border-radius: var(--r-pill); background: var(--surface);
+    border: 1px solid var(--line-strong); display: grid; place-items: center; color: var(--ink);
+  }
+  .circle-btn svg { width: 19px; height: 19px; }
+  .navbar .right { justify-self: end; }
+
+  .content { position: absolute; top: 99px; left: 0; right: 0; bottom: 0; overflow: hidden; background: var(--page); }
+
+  /* ── 封面 ─────────────────────────────── */
+  .cover {
+    aspect-ratio: 16 / 9; overflow: hidden; position: relative;
+    background:
+      radial-gradient(circle at 22% 28%, rgba(255,255,255,.75), transparent 42%),
+      radial-gradient(circle at 78% 68%, rgba(14,74,86,.85), transparent 46%),
+      linear-gradient(135deg, #f2b478 0%, #cfd3a0 46%, #4e8f8a 100%);
+  }
+  /* 封面右上角的菜单：只有图标。
+     44×44 是点击区（不是画出来的圆），看得见的只有图标本身。 */
+  .covermenu {
+    position: absolute; top: 8px; right: 8px;
+    width: 44px; height: 44px;
+    display: grid; place-items: center; color: #16191d;
+  }
+  .covermenu svg { width: 20px; height: 20px; }
+
+  /* ── 卡片正面 ─────────────────────────── */
+  .face { background: var(--surface); margin-bottom: 14px; }
+  .cardhead { padding: 14px 16px 16px; }
+  .labelbars { display: flex; gap: 5px; margin-bottom: 9px; }
+  .labelbars i { display: block; width: 26px; height: 4px; border-radius: 2px; }
+  .cardtitle { font-size: 21px; font-weight: 700; letter-spacing: -0.015em; line-height: 1.3; margin: 0 0 11px; }
+  .metarow { display: flex; align-items: center; gap: 14px; color: var(--ink-3); font-size: 13px; }
+  .metarow span { display: inline-flex; align-items: center; gap: 5px; }
+  .metarow svg { width: 15px; height: 15px; }
+
+  /* ── 白底块 ───────────────────────────── */
+  /* 描述与评论不设标题，靠样式统一；块之间留同样的间隙 */
+  .block {
+    background: var(--surface); margin-bottom: 14px; padding: 14px 16px;
+    position: relative;
+  }
+  .block .dots {
+    position: absolute; top: 10px; right: 10px;
+    width: 32px; height: 32px; border-radius: var(--r-pill);
+    display: grid; place-items: center; color: var(--ink-3);
+  }
+  .block .dots svg { width: 17px; height: 17px; }
+  .block .text { font-size: 15px; line-height: 1.6; }
+  /* 给右上角的「⋯」让出位置，别压到第一行 */
+  .block .md, .block .text { padding-right: 34px; }
+  .block .when { font-size: 12px; color: var(--ink-3); margin-top: 6px; }
+
+  .md { font-size: 15px; line-height: 1.6; color: var(--ink); }
+  .md h3 { font-size: 17px; font-weight: 700; margin: 0 0 9px; letter-spacing: -0.01em; }
+  .md p { margin: 0 0 9px; }
+  .md a { color: var(--accent); text-decoration: none; }
+  .md .task { display: flex; align-items: flex-start; gap: 9px; margin: 0 0 5px; }
+  .md .task .box { margin-top: 3px; }
+  .md blockquote { margin: 11px 0 0; padding: 2px 0 2px 13px; border-left: 3px solid var(--line-strong); color: var(--ink-2); }
+  .md code { font-family: var(--mono); font-size: 13px; background: var(--wash); padding: 2px 5px; border-radius: 4px; }
+  .box { width: 19px; height: 19px; border-radius: 5px; border: 1.5px solid var(--ink-3); flex: none; display: grid; place-items: center; }
+  .box.on { background: var(--accent); border-color: var(--accent); }
+  .box.on svg { width: 12px; height: 12px; color: #fff; }
+
+  /* ── 底部按钮区（液态玻璃） ───────────── */
+  .actionbar {
+    position: absolute; left: 16px; right: 16px; bottom: 16px;
+    display: flex; align-items: center; justify-content: flex-end; gap: 10px;
+  }
+  /* 玻璃：半透明 + 背景模糊 + 细边 + 阴影 */
+  .glass {
+    background: rgba(255,255,255,.62);
+    -webkit-backdrop-filter: blur(18px) saturate(180%);
+    backdrop-filter: blur(18px) saturate(180%);
+    border: 1px solid rgba(255,255,255,.9);
+    box-shadow: 0 6px 20px rgba(16,24,32,.16);
+  }
+  .glass-pill {
+    display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 20px;
+    border-radius: var(--r-pill); font-size: 15px; font-weight: 600; color: var(--ink);
+  }
+  .glass-circle {
+    width: 44px; height: 44px; border-radius: var(--r-pill);
+    display: grid; place-items: center; color: var(--ink);
+  }
+  .glass-pill svg, .glass-circle svg { width: 21px; height: 21px; }
+
+  /* ── 弹层 ─────────────────────────────── */
+  .scrim { position: absolute; inset: 0; background: rgba(31,35,40,.35); }
+  .sheet {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 560px; background: var(--surface);
+    border-radius: 16px 16px 0 0; box-shadow: 0 -12px 40px -12px rgba(16,24,32,.3);
+    overflow: hidden;
+  }
+  .sheettop { display: grid; grid-template-columns: 64px 1fr 64px; align-items: center; padding: 14px 14px 10px; }
+  .sheettop .h { text-align: center; font-size: 16px; font-weight: 600; }
+  .sheettop .right { justify-self: end; }
+  /* 弹层左上角的叉：系统工具栏按钮自带的玻璃圆底，就一层描边。
+     自己再画一层就成了两圈。 */
+  .glass-x {
+    width: 38px; height: 38px; border-radius: var(--r-pill);
+    display: grid; place-items: center; color: var(--ink);
+    background: rgba(255,255,255,.55);
+    -webkit-backdrop-filter: blur(18px) saturate(180%);
+    backdrop-filter: blur(18px) saturate(180%);
+    border: 1px solid rgba(255,255,255,.85);
+  }
+  .glass-x svg { width: 18px; height: 18px; }
+  .sheettop .done {
+    width: 36px; height: 36px; border-radius: var(--r-pill); background: #3a4149; color: #fff;
+    display: grid; place-items: center;
+  }
+  .sheettop .done svg { width: 20px; height: 20px; }
+
+  /* 属性列表 */
+  .proplist { padding: 6px 16px 20px; }
+  .proprow {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 0; border-bottom: 1px solid var(--line);
+  }
+  .proprow .name { font-size: 16px; color: var(--ink); }
+  .proprow .edit { font-size: 15px; color: var(--accent); }
+
+  /* 编辑弹层 */
+  .searchfield {
+    margin: 4px 16px 12px; height: 38px; border-radius: 10px; background: var(--wash);
+    display: flex; align-items: center; gap: 8px; padding: 0 12px; color: var(--ink-3); font-size: 15px;
+  }
+  .searchfield svg { width: 17px; height: 17px; }
+  .grouphead {
+    font-size: 14px; color: var(--ink-2); padding: 10px 16px 8px; background: var(--wash);
+  }
+  .grouprow {
+    display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line);
+  }
+  .grouprow .name { flex: 1; font-size: 15px; }
+  .pluscircle {
+    width: 28px; height: 28px; border-radius: var(--r-pill); border: 1.5px solid var(--accent);
+    color: var(--accent); display: grid; place-items: center;
+  }
+  .pluscircle svg { width: 16px; height: 16px; }
+  .grouprow .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .grouprow .check { color: var(--ink-3); }
+  .grouprow .check svg { width: 17px; height: 17px; }
+
+  /* 编辑器 */
+  .segment { display: flex; margin: 2px 16px 0; padding: 3px; background: var(--wash); border-radius: 10px; }
+  .segment span { flex: 1; text-align: center; font-size: 14px; padding: 6px 0; border-radius: 7px; color: var(--ink-2); }
+  .segment span.on { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px rgba(16,24,32,.12); }
+  .editor { padding: 16px 20px; font-family: var(--mono); font-size: 13.5px; line-height: 1.75; color: var(--ink-2); }
+  .toolbar {
+    margin: 0 16px 14px; padding: 7px 10px; background: rgba(236,238,240,.92);
+    -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+    border-radius: var(--r-pill); display: flex; align-items: center; justify-content: space-between;
+    box-shadow: 0 2px 10px rgba(16,24,32,.08);
+  }
+  .toolbar .tbtn { width: 38px; height: 38px; border-radius: var(--r-pill); display: grid; place-items: center; color: var(--ink); }
+  .toolbar .tbtn svg { width: 21px; height: 21px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>卡片详情页 · 第二版设计稿</h1>
+  <p class="lede">
+    详情页只留三个模块：卡片正面、描述、评论。位置、标签、清单、到期日收进底部按钮区的
+    「ⓘ」里，点进去是一张属性列表，每项右侧「编辑」，再点才进具体操作。
+    描述与评论都去掉标题，样式统一，块之间留同样的间隙，各自右上角一个「⋯」菜单。
+    底部按钮区用液态玻璃，「评论」按钮点开就是原来的 Markdown 编辑器。
+  </p>
+  <div class="rules">
+    <p><b>封面菜单要点得到</b>：原来的「⋯」按钮实际只有 14×5 点（字形本身的尺寸），手指点不中。改成 44×44 的圆形玻璃按钮，图标换成「滑杆三横」，比三个点更认得出来。</p>
+    <p><b>描述与评论无标题</b>：靠内容本身区分。两者的样式统一：白底块、相同内边距、相同块间距；每条右上角一个「⋯」。描述的菜单只有「编辑」，评论的菜单有「编辑」和「删除」。</p>
+    <p><b>块间距统一</b>：描述与评论之间、每条评论之间都是同一段留白，14 点，露出页面底色。评论是一串对话，视觉上连续，不另起标题。</p>
+    <p><b>属性收进「ⓘ」</b>：位置、标签、清单、到期日四项，每行右侧「编辑」。点「编辑」再开一层，做具体操作。</p>
+    <p><b>底部按钮区</b>：「评论」胶囊 +「ⓘ」圆形，液态玻璃（半透明 + 背景模糊 + 细边）。浮在内容之上，不占固定位置。</p>
+    <p><b>评论顺序</b>：后评论的在下方（原来是最新的在最上）。跟聊天记录一致，读起来是从上往下。</p>
+    <p><b>评论不再有滑动操作</b>：编辑与删除都走右上角的「⋯」菜单，一条路就够。</p>
+    <p><b>标签编辑不用搜索框</b>：已选与可选两组，各自带一个动作。</p>
+  </div>
+</header>
+
+<div class="grid">
+
+  <!-- 1. 详情页 -->
+  <figure>
+    <div class="phone">
+      <div class="statusbar">
+        <span>9:41</span>
+        <span class="sig">
+          <span class="bars"><i></i><i></i><i></i><i></i></span>
+          <svg viewBox="0 0 16 12" width="16" height="12" fill="none"><path d="M1 4.2a10 10 0 0 1 14 0M3.6 6.8a6.4 6.4 0 0 1 8.8 0" stroke="#1f2328" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="10" r="1.4" fill="#1f2328"/></svg>
+          <span class="battery"><i></i></span>
+        </span>
+      </div>
+
+      <div class="navbar">
+        <button class="circle-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <div class="navtitle">产品看板<small>进行中</small></div>
+        <button class="circle-btn right">
+          <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg>
+        </button>
+      </div>
+
+      <div class="content">
+        <!-- 卡片正面 -->
+        <div class="face">
+          <div class="cover">
+            <span class="covermenu">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <path d="M4 8h10M18 8h2M4 16h2M10 16h10"/><circle cx="16" cy="8" r="2.2"/><circle cx="8" cy="16" r="2.2"/>
+              </svg>
+            </span>
+          </div>
+          <div class="cardhead">
+            <div class="labelbars"><i style="background:#bf3989"></i><i style="background:#1f7ec2"></i><i style="background:#c9a227"></i></div>
+            <h1 class="cardtitle">整理卡片详情页的字段</h1>
+            <div class="metarow">
+              <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>2026/11/20</span>
+              <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h10M4 12h10M4 17h7"/><circle cx="18" cy="9" r="2.4"/></svg>1/2</span>
+              <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16v11H9l-5 4z"/></svg>3</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 描述：无标题，右上角「⋯」 -->
+        <div class="block">
+          <span class="dots">
+            <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg>
+          </span>
+          <div class="md">
+            <h3>待办</h3>
+            <div class="task"><span class="box on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l5 5L20 6"/></svg></span><span>封面改用圆角</span></div>
+            <div class="task"><span class="box"></span><span>标签色条宽度等视觉稿</span></div>
+            <div class="task"><span class="box"></span><span>列表项的拖动反馈</span></div>
+            <p>宽度确认后回填，详见 <a>设计稿</a>。</p>
+            <blockquote>视觉稿的条宽是 40 点。</blockquote>
+          </div>
+        </div>
+
+        <!-- 评论：无标题，每条右上角「⋯」 -->
+        <div class="block">
+          <span class="dots">
+            <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg>
+          </span>
+          <div class="text">宽度定 40 点，跟列宽一致</div>
+          <div class="when">3 小时前</div>
+        </div>
+
+        <div class="block">
+          <span class="dots">
+            <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg>
+          </span>
+          <div class="text">标题的字号要不要也调一下？</div>
+          <div class="when">刚刚</div>
+        </div>
+
+        <!-- 底部按钮区：液态玻璃 -->
+        <div class="actionbar">
+          <span class="glass glass-pill">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 5h16v11H9l-5 4z"/></svg>
+            评论
+          </span>
+          <span class="glass glass-circle">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+          </span>
+        </div>
+      </div>
+    </div>
+    <figcaption>
+      <div class="step">图 1</div>
+      <div class="title">卡片详情页</div>
+      <p class="note">
+        只剩三个模块：卡片正面、描述、评论。位置、标签、清单、到期日收进底部「ⓘ」。
+        描述与评论都是无标题的白底块，样式一致，块之间留同样的间隙，各自右上角一个「⋯」。
+        封面右上角的菜单做成 44×44 的圆形玻璃按钮，点击区够大。
+      </p>
+    </figcaption>
+  </figure>
+
+  <!-- 2. 属性列表 -->
+  <figure>
+    <div class="phone">
+      <div class="statusbar">
+        <span>9:41</span>
+        <span class="sig">
+          <span class="bars"><i></i><i></i><i></i><i></i></span>
+          <svg viewBox="0 0 16 12" width="16" height="12" fill="none"><path d="M1 4.2a10 10 0 0 1 14 0M3.6 6.8a6.4 6.4 0 0 1 8.8 0" stroke="#1f2328" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="10" r="1.4" fill="#1f2328"/></svg>
+          <span class="battery"><i></i></span>
+        </span>
+      </div>
+      <div class="navbar">
+        <button class="circle-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <div class="navtitle">产品看板<small>进行中</small></div>
+        <button class="circle-btn right">
+          <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg>
+        </button>
+      </div>
+      <div class="content"></div>
+      <div class="scrim"></div>
+      <div class="sheet">
+        <div class="sheettop">
+          <span class="glass-x"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></span>
+          <div class="h"></div>
+          <div class="right"></div>
+        </div>
+        <div class="proplist">
+          <div class="proprow"><span class="name">位置</span><span class="edit">编辑</span></div>
+          <div class="proprow"><span class="name">标签</span><span class="edit">编辑</span></div>
+          <div class="proprow"><span class="name">清单</span><span class="edit">编辑</span></div>
+          <div class="proprow"><span class="name">到期日</span><span class="edit">编辑</span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption>
+      <div class="step">图 2</div>
+      <div class="title">属性列表</div>
+      <p class="note">
+        「ⓘ」打开的弹层。每一项一行，右侧「编辑」。跟参考稿一样：属性名在左，动作在右。
+        位置、标签、清单、到期日四项都在这里。
+      </p>
+    </figcaption>
+  </figure>
+
+  <!-- 3. 属性编辑 -->
+  <figure>
+    <div class="phone">
+      <div class="statusbar">
+        <span>9:41</span>
+        <span class="sig">
+          <span class="bars"><i></i><i></i><i></i><i></i></span>
+          <svg viewBox="0 0 16 12" width="16" height="12" fill="none"><path d="M1 4.2a10 10 0 0 1 14 0M3.6 6.8a6.4 6.4 0 0 1 8.8 0" stroke="#1f2328" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="10" r="1.4" fill="#1f2328"/></svg>
+          <span class="battery"><i></i></span>
+        </span>
+      </div>
+      <div class="content"></div>
+      <div class="scrim"></div>
+      <div class="sheet" style="height:520px">
+        <div class="sheettop">
+          <span class="glass-x"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></span>
+          <div class="h">选择位置</div>
+          <div class="right">
+            <span class="done">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l5 5L20 6"/></svg>
+            </span>
+          </div>
+        </div>
+        <div class="grouphead">当前位置</div>
+        <div class="grouprow"><span class="name">产品看板 / 进行中</span></div>
+        <div class="grouphead">选择位置</div>
+        <div class="grouprow"><span class="name">要做</span><span class="pluscircle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></div>
+        <div class="grouprow"><span class="name">进行中</span><span class="pluscircle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></div>
+        <div class="grouprow"><span class="name">完成</span><span class="pluscircle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></div>
+      </div>
+    </div>
+    <figcaption>
+      <div class="step">图 3</div>
+      <div class="title">属性的编辑弹层</div>
+      <p class="note">
+        点「编辑」后再开一层。圆形 X + 中间标题 + 右上角圆形勾，下面是分组列表。
+        选位置、选标签、改清单条目、改到期日都是这个形态，都不设搜索框：
+        这几项的内容都很少，搜不出什么。
+      </p>
+    </figcaption>
+  </figure>
+
+  <!-- 4. 标签编辑 -->
+  <figure>
+    <div class="phone">
+      <div class="statusbar">
+        <span>9:41</span>
+        <span class="sig">
+          <span class="bars"><i></i><i></i><i></i><i></i></span>
+          <svg viewBox="0 0 16 12" width="16" height="12" fill="none"><path d="M1 4.2a10 10 0 0 1 14 0M3.6 6.8a6.4 6.4 0 0 1 8.8 0" stroke="#1f2328" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="10" r="1.4" fill="#1f2328"/></svg>
+          <span class="battery"><i></i></span>
+        </span>
+      </div>
+      <div class="content"></div>
+      <div class="scrim"></div>
+      <div class="sheet" style="height:520px">
+        <div class="sheettop">
+          <span class="glass-x"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></span>
+          <div class="h">标签</div>
+          <div class="right"></div>
+        </div>
+        <div class="grouphead">已选标签</div>
+        <div class="grouprow">
+          <span class="dot" style="background:#bf3989"></span>
+          <span class="name">紧急</span>
+          <span class="check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L19 7"/></svg></span>
+        </div>
+        <div class="grouprow">
+          <span class="dot" style="background:#1f7ec2"></span>
+          <span class="name">设计</span>
+          <span class="check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L19 7"/></svg></span>
+        </div>
+        <div class="grouphead">可选标签</div>
+        <div class="grouprow">
+          <span class="dot" style="background:#c9a227"></span>
+          <span class="name">调研</span>
+          <span class="pluscircle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>
+        </div>
+      </div>
+    </div>
+    <figcaption>
+      <div class="step">图 4</div>
+      <div class="title">标签编辑</div>
+      <p class="note">
+        「已选标签 + 可选标签」两组。已选的打勾、点了取消选中；可选的右侧是加号，
+        点了加上去。不用搜索框：这块看板的标签就那么几个，搜不出什么。
+      </p>
+    </figcaption>
+  </figure>
+
+  <!-- 5. 评论编辑 -->
+  <figure>
+    <div class="phone">
+      <div class="statusbar">
+        <span>9:41</span>
+        <span class="sig">
+          <span class="bars"><i></i><i></i><i></i><i></i></span>
+          <svg viewBox="0 0 16 12" width="16" height="12" fill="none"><path d="M1 4.2a10 10 0 0 1 14 0M3.6 6.8a6.4 6.4 0 0 1 8.8 0" stroke="#1f2328" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="10" r="1.4" fill="#1f2328"/></svg>
+          <span class="battery"><i></i></span>
+        </span>
+      </div>
+      <div class="content"></div>
+      <div class="scrim"></div>
+      <div class="sheet" style="height:640px">
+        <div class="sheettop">
+          <span class="glass-x"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></span>
+          <div class="h">写评论</div>
+          <div class="right">
+            <span class="glass glass-pill" style="height:32px;padding:0 16px;font-size:14px">发送</span>
+          </div>
+        </div>
+        <div class="segment"><span class="on">写入</span><span>预览</span></div>
+        <div class="editor">以 @jwker 身份留言评论</div>
+        <div class="toolbar">
+          <span class="tbtn"><svg viewBox="0 0 24 24"><text x="12" y="18.5" text-anchor="middle" font-family="Georgia, serif" font-size="20" font-weight="700" fill="currentColor">B</text></svg></span>
+          <span class="tbtn"><svg viewBox="0 0 24 24"><text x="12" y="18.5" text-anchor="middle" font-family="Georgia, serif" font-size="20" font-style="italic" fill="currentColor">I</text></svg></span>
+          <span class="tbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l-4 6 4 6M15 6l4 6-4 6"/></svg></span>
+          <span class="tbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg></span>
+          <span class="tbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.4" fill="currentColor"/><circle cx="4.5" cy="12" r="1.4" fill="currentColor"/><circle cx="4.5" cy="18" r="1.4" fill="currentColor"/></svg></span>
+          <span class="tbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 6h10M10 12h10M10 18h10"/><path d="M3.5 5.6h1.3V9M3.5 11.4h1.7L3.6 13.1h1.7M3.7 15.6c0-1 1.7-1.1 1.7 0 0 .9-1.7 1.5-1.7 2.6h1.8" stroke-width="1.6"/></svg></span>
+          <span class="tbtn"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M9.6 5.5C6.8 6.6 5 9 5 12v6.5h6.2V12H8c0-1.9.8-3.3 2.3-4.1zM19 5.5c-2.8 1.1-4.6 3.5-4.6 6.5v6.5h6.2V12h-3.2c0-1.9.8-3.3 2.3-4.1z"/></svg></span>
+        </div>
+      </div>
+    </div>
+    <figcaption>
+      <div class="step">图 5</div>
+      <div class="title">评论编辑</div>
+      <p class="note">
+        底部「评论」按钮点开的弹层，跟描述用的是同一个 Markdown 编辑器。
+        源文加「写入 / 预览」分段，底部一条悬浮胶囊工具栏。
+      </p>
+    </figcaption>
+  </figure>
+</div>
+
+</body>
+</html>

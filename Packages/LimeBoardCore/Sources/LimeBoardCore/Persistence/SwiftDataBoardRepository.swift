@@ -502,8 +502,9 @@ public final class SwiftDataBoardRepository: BoardRepository {
                             .map { ChecklistItemSummary(id: $0.id, text: $0.text, isCompleted: $0.isCompleted) }
                     )
                 },
+            // 后评论的在下方（跟聊天记录一致，从上往下读）。
             comments: (card.comments ?? [])
-                .sorted { $0.createdAt > $1.createdAt }
+                .sorted { $0.createdAt < $1.createdAt }
                 .map {
                     CommentSummary(
                         id: $0.id,

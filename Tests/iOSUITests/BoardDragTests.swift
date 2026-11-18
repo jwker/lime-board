@@ -183,8 +183,10 @@ final class CardDetailTests: XCTestCase {
             app.swipeUp()
         }
         XCTAssertTrue(commentField.waitForExistence(timeout: 5), "滚到底应该有评论输入框")
-        XCTAssertTrue(app.buttons["add-checklist"].exists || app.staticTexts["标签"].exists,
-                      "详情页应该包含标签与清单区块")
+        // 位置、标签、清单、到期日收在底部「ⓘ」打开的属性弹层里，
+        // 详情页本身只剩卡片正面、描述与评论。
+        XCTAssertTrue(app.descendants(matching: .any)["properties-button"].exists,
+                      "详情页应该有属性按钮")
     }
 }
 

@@ -26,9 +26,10 @@ final class MarkdownEditingTests: XCTestCase {
         let app = launch()
         openCardWithDescription(app)
 
-        let notes = app.descendants(matching: .any)["card-notes-field"]
-        XCTAssertTrue(notes.waitForExistence(timeout: 10), "详情页应该有描述区块")
+        let notes = app.descendants(matching: .any)["notes-menu"]
+        XCTAssertTrue(notes.waitForExistence(timeout: 10))
         notes.tap()
+        app.buttons["编辑"].tap()
 
         // 编辑器是弹窗，里面有工具栏与源文输入框。
         let toolbar = app.buttons["粗体"]
@@ -40,9 +41,10 @@ final class MarkdownEditingTests: XCTestCase {
         let app = launch()
         openCardWithDescription(app)
 
-        let notes = app.descendants(matching: .any)["card-notes-field"]
+        let notes = app.descendants(matching: .any)["notes-menu"]
         XCTAssertTrue(notes.waitForExistence(timeout: 10))
         notes.tap()
+        app.buttons["编辑"].tap()
 
         let editor = app.textViews.firstMatch
         XCTAssertTrue(editor.waitForExistence(timeout: 10), "编辑器应该有源文输入框")
@@ -90,9 +92,10 @@ final class MarkdownEditingTests: XCTestCase {
         let app = launch()
         openCardWithDescription(app)
 
-        let notes = app.descendants(matching: .any)["card-notes-field"]
+        let notes = app.descendants(matching: .any)["notes-menu"]
         XCTAssertTrue(notes.waitForExistence(timeout: 10))
         notes.tap()
+        app.buttons["编辑"].tap()
 
         let editor = app.textViews.firstMatch
         XCTAssertTrue(editor.waitForExistence(timeout: 10))
@@ -112,13 +115,30 @@ final class MarkdownEditingTests: XCTestCase {
         XCTAssertTrue(after.contains("**"), "点粗体后源文里应该出现标记，实际是 \(after)")
     }
 
+    func testCoverMenuTappable() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-syncProfile", "local", "-resetStore", "-seedDemo", "-seedImages", "-openFirstBoard"]
+        app.launch()
+        let card = app.buttons["card-整理卡片详情页的字段"]
+        XCTAssertTrue(card.waitForExistence(timeout: 20))
+        card.tap()
+
+        let menu = app.descendants(matching: .any)["cover-menu"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 15), "封面右上角应该有菜单按钮")
+        // 点击区要够大，否则手指点不中（之前只有 14×5 点）。
+        XCTAssertTrue(menu.frame.height >= 40, "菜单按钮的点击区至少 40 点高，实际 \(menu.frame.height)")
+        menu.tap()
+        XCTAssertTrue(app.buttons["宽版（16:9）"].waitForExistence(timeout: 5), "点开菜单应该出现菜单项")
+    }
+
     func testCancellingDescriptionEditorKeepsContent() throws {
         let app = launch()
         openCardWithDescription(app)
 
-        let notes = app.descendants(matching: .any)["card-notes-field"]
+        let notes = app.descendants(matching: .any)["notes-menu"]
         XCTAssertTrue(notes.waitForExistence(timeout: 10))
         notes.tap()
+        app.buttons["编辑"].tap()
 
         let editor = app.textViews.firstMatch
         XCTAssertTrue(editor.waitForExistence(timeout: 10))
@@ -139,9 +159,10 @@ final class MarkdownEditingTests: XCTestCase {
         let app = launch()
         openCardWithDescription(app)
 
-        let notes = app.descendants(matching: .any)["card-notes-field"]
+        let notes = app.descendants(matching: .any)["notes-menu"]
         XCTAssertTrue(notes.waitForExistence(timeout: 10))
         notes.tap()
+        app.buttons["编辑"].tap()
 
         let editor = app.textViews.firstMatch
         XCTAssertTrue(editor.waitForExistence(timeout: 10))

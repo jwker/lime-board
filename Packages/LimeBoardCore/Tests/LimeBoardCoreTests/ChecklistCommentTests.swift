@@ -71,7 +71,7 @@ struct ChecklistTests {
 @Suite("评论")
 struct CommentTests {
 
-    @Test("评论按时间倒序返回，编辑后标记已编辑")
+    @Test("评论按时间正序返回，后评论的在下方，编辑后标记已编辑")
     func comments() throws {
         let fixture = try Fixture()
         let repository = fixture.repository
@@ -82,9 +82,9 @@ struct CommentTests {
 
         let comments = try #require(try repository.cardDetail(cardID)).comments
         #expect(comments.count == 2)
-        #expect(comments.first?.body == "第二条")
-        #expect(comments.last?.body == "第一条（改）")
-        #expect(comments.last?.isEdited == true)
+        #expect(comments.first?.body == "第一条（改）")
+        #expect(comments.last?.body == "第二条")
+        #expect(comments.first?.isEdited == true)
     }
 
     @Test("评论可以删除，不进归档")

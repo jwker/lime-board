@@ -20,6 +20,7 @@
 		8A2BA6F2A3C59F4CC41DD90D /* BoardScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CB664AD2BECB079AC9B5BC2 /* BoardScreen.swift */; };
 		AC8A0FC7796B1B3F06920AC9 /* MarkdownEditingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9E90BDE5129662025E59DC6 /* MarkdownEditingTests.swift */; };
 		D95FDFCDEE1738DEE7396DAF /* CardDetailPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0CEB7B5EF2DC6F7572542DB /* CardDetailPage.swift */; };
+		E1EA2B6CD1051C85EFB4BB48 /* CardDetailPropertiesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82C64C3983FB297D5015BD93 /* CardDetailPropertiesTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -38,13 +39,14 @@
 		5961C80500FB4CEA9088023D /* SyncSettingsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncSettingsTests.swift; sourceTree = "<group>"; };
 		70A638EB7DB877B4F4961965 /* LimeBoardSharedUI */ = {isa = PBXFileReference; lastKnownFileType = folder; name = LimeBoardSharedUI; path = Packages/LimeBoardSharedUI; sourceTree = SOURCE_ROOT; };
 		7EFF5C964233C89032E652AF /* DragHarnessView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DragHarnessView.swift; sourceTree = "<group>"; };
+		82C64C3983FB297D5015BD93 /* CardDetailPropertiesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardDetailPropertiesTests.swift; sourceTree = "<group>"; };
 		858EC04FC17E1FF0714FF2F6 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		89F410A11569B785F8548D5E /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
 		8ECAE59A5C1F86446151B91D /* PushRegistration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushRegistration.swift; sourceTree = "<group>"; };
-		AE979C1E6E00ECD266A5E8C0 /* LimeBoard.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = LimeBoard.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		AE979C1E6E00ECD266A5E8C0 /* LimeBoard.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LimeBoard.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		C44A3B32E669B1AC5AF6BADD /* LimeBoardCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = LimeBoardCore; path = Packages/LimeBoardCore; sourceTree = SOURCE_ROOT; };
 		C9E90BDE5129662025E59DC6 /* MarkdownEditingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkdownEditingTests.swift; sourceTree = "<group>"; };
-		CE713CCDAB349B17F101B670 /* LimeBoardUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = LimeBoardUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		CE713CCDAB349B17F101B670 /* LimeBoardUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LimeBoardUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		F0CEB7B5EF2DC6F7572542DB /* CardDetailPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardDetailPage.swift; sourceTree = "<group>"; };
 		F305019189308EA0B6B8E4B9 /* AppIcon.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = AppIcon.xcassets; sourceTree = "<group>"; };
 		F6E9CC3A0D77A2FD7931BC67 /* BoardDragTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardDragTests.swift; sourceTree = "<group>"; };
@@ -77,6 +79,7 @@
 			children = (
 				F6E9CC3A0D77A2FD7931BC67 /* BoardDragTests.swift */,
 				03C264176E5F489929725223 /* CardDetailEditingTests.swift */,
+				82C64C3983FB297D5015BD93 /* CardDetailPropertiesTests.swift */,
 				C9E90BDE5129662025E59DC6 /* MarkdownEditingTests.swift */,
 				5961C80500FB4CEA9088023D /* SyncSettingsTests.swift */,
 			);
@@ -260,6 +263,7 @@
 			files = (
 				635B2C047EAD88CC93E4CD2A /* BoardDragTests.swift in Sources */,
 				2544028530CFC4A67B9316A2 /* CardDetailEditingTests.swift in Sources */,
+				E1EA2B6CD1051C85EFB4BB48 /* CardDetailPropertiesTests.swift in Sources */,
 				AC8A0FC7796B1B3F06920AC9 /* MarkdownEditingTests.swift in Sources */,
 				46DBFD8B4376E18F92A90A03 /* SyncSettingsTests.swift in Sources */,
 			);
@@ -296,7 +300,7 @@
 				CODE_SIGN_ENTITLEMENTS = Apps/iOS/LimeBoard.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "看板";
+				INFOPLIST_KEY_CFBundleDisplayName = LimeBoard;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UIBackgroundModes = "remote-notification";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -305,6 +309,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				MARKETING_VERSION = 0.1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.jiangweiku.limeboard;
 				PRODUCT_NAME = LimeBoard;
 				SDKROOT = iphoneos;
@@ -483,7 +488,7 @@
 				CODE_SIGN_ENTITLEMENTS = "Apps/iOS/LimeBoard-dev.entitlements";
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "看板";
+				INFOPLIST_KEY_CFBundleDisplayName = LimeBoard;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UIBackgroundModes = "remote-notification";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -492,6 +497,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				MARKETING_VERSION = 0.1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.jiangweiku.limeboard;
 				PRODUCT_NAME = LimeBoard;
 				SDKROOT = iphoneos;
