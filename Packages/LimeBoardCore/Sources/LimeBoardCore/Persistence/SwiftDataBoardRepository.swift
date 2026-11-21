@@ -276,13 +276,6 @@ public final class SwiftDataBoardRepository: BoardRepository {
         try save()
     }
 
-    public func openBoard(_ boardID: UUID) throws {
-        let board = try boardModel(boardID)
-        board.lastOpenedAt = now
-        board.updatedAt = now
-        try save()
-    }
-
     public func setLastOpened(_ date: Date?, for boardID: UUID) throws {
         let board = try boardModel(boardID)
         board.lastOpenedAt = date

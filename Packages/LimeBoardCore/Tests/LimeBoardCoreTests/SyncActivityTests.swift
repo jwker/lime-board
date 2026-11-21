@@ -41,4 +41,26 @@ struct SyncActivityTests {
 
         #expect(activity.generation > before)
     }
+
+    /// 重读路径只读。读里再写库会让「重读 → 写入 → 再重读」自激下去，
+    /// 界面停在那一动不动时也会每秒写几十次（见 ADR-0018）。
+    @Test("仓储的读方法不产生写事务")
+    func readsDoNotWrite() async throws {
+        let container = try ModelContainerFactory.inMemory()
+        let activity = SyncActivity(container: container)
+        let repository = SwiftDataBoardRepository(container: container)
+        let fixture = try Fixture(repository: repository)
+        // 建库那批事务先落地，否则会被算进下面的读数。
+        try await Task.sleep(for: .milliseconds(300))
+
+        let before = activity.generation
+        _ = try repository.spaceList()
+        _ = try repository.board(fixture.boardID)
+        for column in try repository.columns(in: fixture.boardID) {
+            _ = try repository.cards(inColumn: column.id)
+        }
+        try await Task.sleep(for: .milliseconds(300))
+
+        #expect(activity.generation == before)
+    }
 }

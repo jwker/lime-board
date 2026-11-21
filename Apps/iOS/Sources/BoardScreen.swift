@@ -326,8 +326,8 @@ struct BoardScreen: View {
         if undoPrompt == nil {
             undoPrompt = UndoPrompt(center: UndoCenter(repository: repository))
         }
-        // 打开看板即更新「最近查看」。
-        try? repository.openBoard(boardID)
+        // 这里只读，不写。重读由数据变化触发，如果重读里再写库，写入又会触发重读，
+        // 页面会以每秒几十次的频率自激下去（见 ADR-0018）。
         board = try? repository.board(boardID)
         columns = (try? repository.columns(in: boardID)) ?? []
         var map: [UUID: [CardSummary]] = [:]

@@ -173,8 +173,10 @@ public protocol BoardRepository: AnyObject {
     func moveBoard(_ id: UUID, to index: Int) throws
     func setBackground(_ background: BoardBackground, for boardID: UUID) throws
     func toggleStar(_ boardID: UUID) throws
-    func openBoard(_ boardID: UUID) throws
     /// 直接写「最近打开」时间。导入时用它还原被导入看板的位置。
+    ///
+    /// 没有「打开看板」那一个动作：打开是读，不能在读路径里写库。
+    /// 「最近查看」分区取消之后界面不再读这个字段，理由见 ADR-0018。
     func setLastOpened(_ date: Date?, for boardID: UUID) throws
     func archiveBoard(_ id: UUID) throws
 
