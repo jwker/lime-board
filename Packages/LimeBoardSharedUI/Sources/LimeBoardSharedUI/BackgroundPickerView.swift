@@ -72,6 +72,9 @@ public struct BackgroundPickerView: View {
     private var solids: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("纯色").font(.subheadline.weight(.medium))
+            // 没有换成 `Picker` + `.pickerStyle(.palette)`：在 iOS 27 SDK 上实测，
+            // 这个样式只会画出一条空的分段条，色块不渲染（Color、带尺寸的形状、
+            // SF Symbol 三种标签都试过），所以纯色仍自己画。
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 5), spacing: 10) {
                 ForEach(BackgroundCatalog.solids, id: \.self) { hex in
                     Button {

@@ -23,7 +23,8 @@ public struct SearchResultsView: View {
                     systemImage: "magnifyingglass"
                 )
             } else if hits.isEmpty {
-                EmptyStateView(title: "没有匹配", message: "换个词试试，匹配范围是标题、描述与清单条目。")
+                // 系统的搜索空状态：文案与图标随系统语言走，不需要自己拼。
+                ContentUnavailableView.search(text: query)
             } else {
                 List(hits) { hit in
                     // 用 Button 的 borderless 样式：List 行里 .plain 会吞掉点击，
