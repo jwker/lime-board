@@ -342,6 +342,32 @@ final class NamingTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["验收"].waitForExistence(timeout: 10), "应创建出名为「验收」的列")
     }
 
+    func testRenameColumnFromMenu() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-resetStore", "-seedDemo", "-openFirstBoard", "-boardColumnsMode", "expanded"]
+        app.launch()
+
+        let menu = app.descendants(matching: .any)["menu-要做"].firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout: 20), "列头应有「⋯」菜单")
+        menu.tap()
+
+        let rename = app.buttons["重命名"].firstMatch
+        XCTAssertTrue(rename.waitForExistence(timeout: 5), "菜单里应有「重命名」")
+        rename.tap()
+
+        // 列名改成内联输入：输入框预填当前列名，删掉再写新的。
+        let inline = app.textFields["rename-column-field"].firstMatch
+        XCTAssertTrue(inline.waitForExistence(timeout: 5), "点「重命名」后应出现内联输入")
+        XCTAssertEqual(inline.value as? String, "要做", "输入框应预填当前列名")
+        inline.tap()
+        inline.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 8))
+        inline.typeText("进行中")
+        inline.typeText("\n")
+
+        XCTAssertTrue(app.staticTexts["进行中"].waitForExistence(timeout: 10), "列名应改成「进行中」")
+        XCTAssertFalse(app.staticTexts["要做"].exists, "旧列名不应还在")
+    }
+
     func testNewBoardDialogTakesName() {
         let app = XCUIApplication()
         app.launchArguments = ["-resetStore", "-seedDemo"]

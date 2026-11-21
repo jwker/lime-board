@@ -149,6 +149,23 @@ public struct ColumnView: View {
 
     @ViewBuilder
     private var header: some View {
+        if isRenaming {
+            InlineNameField(
+                text: $nameDraft,
+                placeholder: "列名",
+                submitTitle: "保存",
+                onSubmit: submitRename,
+                onCancel: cancelRename
+            )
+            .padding(.horizontal, Metrics.cardPadding)
+            .padding(.vertical, 8)
+            .accessibilityIdentifier("rename-column-field")
+        } else {
+            headerRow
+        }
+    }
+
+    private var headerRow: some View {
         HStack(spacing: 8) {
             Text(column.name)
                 .font(.subheadline.weight(.semibold))
@@ -207,6 +224,25 @@ public struct ColumnView: View {
         } else {
             footerRow
         }
+    }
+
+    /// 改名提交。先收起输入框再写库：写库会让父视图重读并重建这一列，
+    /// 输入框留着会把草稿和回读到的旧名字混在一起。
+    ///
+    /// `isRenaming` 在这里也当「已经提交过」的标记用：输入框消失时会失去焦点，
+    /// 那个回调会再走一次提交，没有这道闸就会写两遍。
+    private func submitRename() {
+        guard isRenaming else { return }
+        isRenaming = false
+        let name = nameDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        nameDraft = ""
+        guard !name.isEmpty, name != column.name else { return }
+        onRename?(name)
+    }
+
+    private func cancelRename() {
+        isRenaming = false
+        nameDraft = ""
     }
 
     private func submitCard() {
