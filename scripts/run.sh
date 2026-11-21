@@ -142,6 +142,27 @@ cmd_device() {
   echo "已装到真机 ${udid}（${config}，开发环境）"
 }
 
+# 打开模拟器界面。
+# Xcode 27 的界面应用叫 DeviceHub（`Contents/Applications/DeviceHub.app`），
+# 老路径 `Contents/Developer/Applications/Simulator.app` 不存在，
+# 所以 `open -a Simulator` 会报 "Unable to find application named 'Simulator'"。
+# DeviceHub 里选一台设备就能看到画面与操作。
+cmd_sim_open() {
+  local dev; dev=$(xcode-select -p)
+  local app
+  for app in "$dev/../Applications/DeviceHub.app" "$dev/Applications/Simulator.app"; do
+    if [[ -d "$app" ]]; then
+      open "$app"
+      echo "已打开 $(basename "$app")"
+      return
+    fi
+  done
+  echo "没找到模拟器界面。找过：" >&2
+  echo "  $dev/../Applications/DeviceHub.app" >&2
+  echo "  $dev/Applications/Simulator.app" >&2
+  return 1
+}
+
 cmd_test() {
   local udid; udid=$(python3 scripts/pick_sim.py | head -1)
   [[ -n "$udid" ]] && xcrun simctl boot "$udid" >/dev/null 2>&1 || true
@@ -172,7 +193,7 @@ cmd_list() {
 case "${1:-}" in
   sim) shift; cmd_sim "$@" ;;
   device) shift; cmd_device Debug "$@" ;;
-  sim-open) open -a Simulator ;;
+  sim-open) cmd_sim_open ;;
   test) cmd_test ;;
   build) cmd_build ;;
   list) cmd_list ;;
