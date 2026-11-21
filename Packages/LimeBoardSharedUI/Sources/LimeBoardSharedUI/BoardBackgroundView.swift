@@ -62,21 +62,27 @@ public struct BoardBackgroundView<Content: View>: View {
 public enum BackgroundStyle {
     static let fallbackHex = "#3E8E68"
 
-    /// 压在看板背景上的文字颜色。图片背景因为叠了遮罩，固定用浅色。
-    public static func titleColor(for background: BoardBackground) -> Color {
+    /// 压在背景上的文字该用深色还是浅色。图片背景因为叠了暗角，固定用浅色。
+    public static func prefersDarkText(for background: BoardBackground) -> Bool {
         switch background.kind {
         case .image:
-            return .white
+            return false
         case .solid:
-            return Color(hex: ContrastColor.textColor(onHex: background.colorHex ?? fallbackHex))
+            return ContrastColor.prefersDarkText(onHex: background.colorHex ?? fallbackHex)
         case .gradient:
             guard let preset = BackgroundCatalog.preset(id: background.gradientID ?? "") else {
-                return Color(hex: ContrastColor.textColor(onHex: fallbackHex))
+                return ContrastColor.prefersDarkText(onHex: fallbackHex)
             }
-            // 渐变取上下两个端点的平均亮度判断，够用且不引入额外计算。
-            let dark = ContrastColor.prefersDarkText(onHex: preset.top)
-            let darkBottom = ContrastColor.prefersDarkText(onHex: preset.bottom)
-            return dark && darkBottom ? Color(hex: ContrastColor.darkText) : Color(hex: ContrastColor.lightText)
+            // 渐变取上下两个端点的亮度判断，够用且不引入额外计算。
+            return ContrastColor.prefersDarkText(onHex: preset.top)
+                && ContrastColor.prefersDarkText(onHex: preset.bottom)
         }
+    }
+
+    /// 压在看板背景上的文字颜色。
+    public static func titleColor(for background: BoardBackground) -> Color {
+        prefersDarkText(for: background)
+            ? Color(hex: ContrastColor.darkText)
+            : Color(hex: ContrastColor.lightText)
     }
 }

@@ -30,7 +30,6 @@ struct CardDetailPage: View {
                 ProgressView()
             }
         }
-        .toolbar(.visible, for: .navigationBar)
         .photosPicker(isPresented: $showsCoverPicker, selection: $coverPickItem, matching: .images)
         .onChange(of: coverPickItem) { _, item in
             guard let item, let detailModel else { return }

@@ -29,7 +29,6 @@ struct BoardScreen: View {
     let onOpenCard: (UUID) -> Void
 
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
     @State private var board: BoardSummary?
     @State private var columns: [ColumnSummary] = []
     @State private var cardsByColumn: [UUID: [CardSummary]] = [:]
@@ -114,10 +113,7 @@ struct BoardScreen: View {
                     background: board.background,
                     backgroundImage: board.background.imageName.flatMap(model.images.backgroundImage(named:))
                 ) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        headerRow(board)
-                        content
-                    }
+                    content
                 }
                 .safeAreaInset(edge: .bottom) {
                     bottomBar
@@ -131,16 +127,17 @@ struct BoardScreen: View {
                 EmptyStateView(title: "看板不存在", message: "它可能已被归档。")
             }
         }
-        .navigationTitle("")
+        // 标题与返回入口都交给系统导航栏：左侧是系统返回按钮，
+        // 页面边缘的左滑返回是导航栈自带的手势；导航栏背景隐藏，看板背景整片透上来。
+        .navigationTitle(board?.name ?? "")
         .navigationBarTitleDisplayMode(.inline)
-        .navigationBarBackButtonHidden(true)
+        .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
+        .scrollEdgeEffectHidden(true, for: .top)
+        .toolbarColorScheme(chromeColorScheme, for: .navigationBar)
         .undoToast(undoPrompt, bottomInset: bottomBarHeight) { outcome in
             if case .restored = outcome { reload() }
         }
         .onPreferenceChange(BottomBarHeightKey.self) { bottomBarHeight = $0 }
-        // 系统导航栏整个隐藏，顶栏自己画：叉和标题在同一行紧挨着，
-        // 这样标题不会被工具栏的宽度限制挤成胶囊或截断。
-        .toolbar(.hidden, for: .navigationBar)
         .sheet(item: $sheet) { target in
             switch target {
             case .search:
@@ -271,40 +268,16 @@ struct BoardScreen: View {
         .padding(.bottom, 8)
     }
 
-    /// 压在顶栏上的文字颜色：按看板背景亮度选深浅，跟首页卡片同一套规则。
+    /// 压在背景上的控件颜色：按看板背景亮度选深浅，跟首页卡片同一套规则。
+    /// 底部胶囊工具栏与页码点用它；导航栏内容用 `chromeColorScheme` 表达同一件事。
     private var chromeColor: Color {
         BackgroundStyle.titleColor(for: board?.background ?? .defaultSolid)
     }
 
-    /// 自绘顶栏：关闭按钮在左，标题紧挨在右侧，颜色跟随背景亮度。
-    private func headerRow(_ board: BoardSummary) -> some View {
-        HStack(spacing: 10) {
-            Button {
-                undoPrompt?.clear()
-                dismiss()
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(chromeColor)
-                    .frame(width: 38, height: 38)
-                    .contentShape(Circle())
-            }
-            .buttonStyle(.plain)
-            .glassEffect(.regular.interactive(), in: Circle())
-            .accessibilityIdentifier("board-close")
-            .accessibilityLabel("关闭看板")
-
-            Text(board.name)
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(chromeColor)
-                .lineLimit(1)
-                .accessibilityIdentifier("board-title")
-
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, Metrics.boardHorizontalPadding)
-        .padding(.top, 2)
-        .padding(.bottom, 4)
+    /// 导航栏内容的配色。背景深就给浅色内容，背景浅就给深色内容。
+    /// 导航栏背景隐藏后，标题与返回箭头直接压在背景上，不取色会看不清。
+    private var chromeColorScheme: ColorScheme {
+        BackgroundStyle.prefersDarkText(for: board?.background ?? .defaultSolid) ? .light : .dark
     }
 
     /// 打开详情：先建好模型并留在 `@State` 上，再驱动 cover。

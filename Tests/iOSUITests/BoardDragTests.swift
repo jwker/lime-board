@@ -354,10 +354,9 @@ final class NamingTests: XCTestCase {
         field.typeText("产品迭代")
         app.buttons["board-create"].firstMatch.tap()
 
-        // 创建后直接进入看板页（标题现在在内容区顶部而非导航栏）
-        let title = app.staticTexts["board-title"].firstMatch
+        // 创建后直接进入看板页，标题在系统导航栏里。
+        let title = app.navigationBars.staticTexts["产品迭代"].firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: 10), "创建后应进入看板页")
-        XCTAssertEqual(title.label, "产品迭代")
     }
 
     func testNewBoardDialogNeedsName() {
@@ -421,5 +420,26 @@ final class InlineInputLayoutTests: XCTestCase {
         XCTAssertEqual(field.value as? String, "验收", "列名应可见可编辑")
         field.typeText("\n")
         XCTAssertTrue(app.staticTexts["验收"].waitForExistence(timeout: 5), "回车应创建列")
+    }
+}
+
+/// 看板页的返回：页面边缘的左滑要能回到首页。
+///
+/// 返回按钮换成系统按钮之后，左滑返回是导航栈自带的手势。这条测试把它钉住：
+/// 看板内容区是横向分页的 ScrollView，要确认它不会吃掉边缘手势。
+final class BoardBackNavigationTests: XCTestCase {
+    func testEdgeSwipeGoesBackToHome() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-syncProfile", "local", "-resetStore", "-seedDemo", "-openFirstBoard"]
+        app.launch()
+
+        XCTAssertTrue(app.navigationBars.staticTexts["产品看板"].waitForExistence(timeout: 20), "应进入看板页")
+
+        // 从屏幕最左缘往右拖：起点落在页面边缘，终点过半个屏宽。
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.004, dy: 0.5))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: end)
+
+        XCTAssertTrue(app.staticTexts["加星标"].waitForExistence(timeout: 10), "左滑应回到首页")
     }
 }
