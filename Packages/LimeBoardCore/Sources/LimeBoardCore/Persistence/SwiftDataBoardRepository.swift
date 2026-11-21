@@ -8,14 +8,14 @@ public final class SwiftDataBoardRepository: BoardRepository {
     private let container: ModelContainer
     private let context: ModelContext
     private let clock: @Sendable () -> Date
-    /// 每次成功落盘后调用，用来把「本机有改动」告诉SYNC状态。
-    private let onWrite: (@MainActor () -> Void)?
+    /// 每次成功落盘后调用，把这次改动的对象交给待上传账本。
+    private let onWrite: (@MainActor ([SyncChange]) -> Void)?
 
     /// 时间来源可以注入，测试里用固定值获得可断言的顺序与时间戳。
     public init(
         container: ModelContainer,
         clock: @escaping @Sendable () -> Date = { .now },
-        onWrite: (@MainActor () -> Void)? = nil
+        onWrite: (@MainActor ([SyncChange]) -> Void)? = nil
     ) {
         self.container = container
         context = container.mainContext
@@ -28,10 +28,37 @@ public final class SwiftDataBoardRepository: BoardRepository {
     // MARK: - 存取基础
 
     private func save() throws {
-        if context.hasChanges {
-            try context.save()
-            onWrite?()
+        guard context.hasChanges else { return }
+        // 改动清单必须在保存之前取：保存之后 insertedModelsArray 这些队列就清空了。
+        let changes = Self.changes(
+            inserted: context.insertedModelsArray,
+            changed: context.changedModelsArray,
+            deleted: context.deletedModelsArray,
+            at: now
+        )
+        try context.save()
+        guard !changes.isEmpty else { return }
+        onWrite?(changes)
+    }
+
+    /// 把一次保存里的改动汇总成账本条目。同一个对象只留一条，删除优先：
+    /// 一次保存里既改过又删掉的对象，按删除记。
+    nonisolated static func changes(
+        inserted: [any PersistentModel],
+        changed: [any PersistentModel],
+        deleted: [any PersistentModel],
+        at date: Date
+    ) -> [SyncChange] {
+        var byIdentity: [String: SyncChange] = [:]
+        func add(_ model: any PersistentModel, isDeletion: Bool) {
+            guard let change = SyncChange(model: model, changedAt: date, isDeletion: isDeletion) else { return }
+            if let existing = byIdentity[change.identity], existing.isDeletion, !isDeletion { return }
+            byIdentity[change.identity] = change
         }
+        inserted.forEach { add($0, isDeletion: false) }
+        changed.forEach { add($0, isDeletion: false) }
+        deleted.forEach { add($0, isDeletion: true) }
+        return Array(byIdentity.values)
     }
 
     private func validatedName(_ name: String) throws -> String {
@@ -945,7 +972,12 @@ public final class SwiftDataBoardRepository: BoardRepository {
     }
 
     public func exportBoard(_ boardID: UUID, at date: Date) throws -> Data {
-        let board = try boardModel(boardID)
+        try BoardExporter.encode(exportDocument(for: try boardModel(boardID), at: date))
+    }
+
+    /// 单独拿出来：备份要导出已归档的看板，不能走只收 id 的那条路（那条会找
+    /// 不到已归档的看板）。
+    private func exportDocument(for board: Board, at date: Date) -> BoardExportDocument {
         let labels = (board.labels ?? [])
             .sorted { $0.sortIdentity < $1.sortIdentity }
             .map { ExportLabel(id: $0.id, name: $0.name, colorHex: $0.colorHex) }
@@ -1003,6 +1035,52 @@ public final class SwiftDataBoardRepository: BoardRepository {
                 columns: columns
             )
         )
-        return try BoardExporter.encode(document)
+        return document
+    }
+
+    // MARK: - 待上传清单
+
+    /// 待上传清单里的一行名字。对象已经不在了就返回 `nil`，由界面换一句说明。
+    public func syncDisplayTitle(for kind: SyncObjectKind, id: UUID) -> String? {
+        switch kind {
+        case .space:
+            return lookup(FetchDescriptor<Space>(predicate: #Predicate { $0.id == id }))?.name
+        case .board:
+            return lookup(FetchDescriptor<Board>(predicate: #Predicate { $0.id == id }))?.name
+        case .column:
+            return lookup(FetchDescriptor<BoardColumn>(predicate: #Predicate { $0.id == id }))?.name
+        case .card:
+            return lookup(FetchDescriptor<Card>(predicate: #Predicate { $0.id == id }))?.title
+        case .label:
+            return lookup(FetchDescriptor<Label>(predicate: #Predicate { $0.id == id }))?.name
+        case .checklist:
+            return lookup(FetchDescriptor<Checklist>(predicate: #Predicate { $0.id == id }))?.title
+        case .checklistItem:
+            return lookup(FetchDescriptor<ChecklistItem>(predicate: #Predicate { $0.id == id }))?.text
+        case .comment:
+            guard let body = lookup(FetchDescriptor<Comment>(predicate: #Predicate { $0.id == id }))?.body else {
+                return nil
+            }
+            let trimmed = body.trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed.isEmpty ? "（空白评论）" : String(trimmed.prefix(20))
+        }
+    }
+
+    /// 只取一条。_per-kind 的 `FetchDescriptor` 由调用方给好，泛型这里不碰具体字段。
+    private func lookup<Model: PersistentModel>(_ descriptor: FetchDescriptor<Model>) -> Model? {
+        var descriptor = descriptor
+        descriptor.fetchLimit = 1
+        return try? context.fetch(descriptor).first
+    }
+
+    /// 备份用：所有空间下所有看板的导出结果，已归档的一并带上。
+    public func backupDocuments(at date: Date) throws -> [BoardExportDocument] {
+        var documents: [BoardExportDocument] = []
+        for space in try context.fetch(FetchDescriptor<Space>()).sorted(by: { $0.sortIdentity < $1.sortIdentity }) {
+            for board in (space.boards ?? []).sorted(by: { $0.sortIdentity < $1.sortIdentity }) {
+                documents.append(exportDocument(for: board, at: date))
+            }
+        }
+        return documents
     }
 }

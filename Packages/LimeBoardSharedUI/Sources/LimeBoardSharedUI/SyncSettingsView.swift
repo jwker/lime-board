@@ -23,10 +23,18 @@ public struct SyncSettingsView: View {
         public var accountText: String
         /// 开关改了但当前这次运行还没按新值打开数据库。
         public var syncChangePendingRestart: Bool
-        /// 正在做一次性动作（传图片），此时按钮置灰。
+        /// 正在做一次性动作（立即同步），此时按钮置灰。
         public var isBusy: Bool
         /// 当前这次运行是不是连着云端。清空本机数据时用它决定提醒的话怎么写。
         public var syncIsActive: Bool
+        /// 待上传的对象。空数组就是没有待上传的改动。
+        public var pendingUploads: [PendingUploadItem]
+        /// 账本里的总条数。清单只列前若干条时用它说明。
+        public var pendingUploadTotal: Int
+        /// 「立即同步」这一次的结果。
+        public var uploadAttempt: SyncAttempt
+        /// 上一次失败的原因，带时间。成功之后为空。
+        public var lastFailureText: String?
         /// 切换开关。
         public var onSyncEnabledChanged: (Bool) -> Void
         /// 立即同步。
@@ -42,6 +50,10 @@ public struct SyncSettingsView: View {
             syncChangePendingRestart: Bool = false,
             isBusy: Bool = false,
             syncIsActive: Bool = false,
+            pendingUploads: [PendingUploadItem] = [],
+            pendingUploadTotal: Int = 0,
+            uploadAttempt: SyncAttempt = .idle,
+            lastFailureText: String? = nil,
             onSyncEnabledChanged: @escaping (Bool) -> Void = { _ in },
             onSyncNow: @escaping () -> Void = {},
             onClearLocalData: @escaping () -> Void = {}
@@ -53,6 +65,10 @@ public struct SyncSettingsView: View {
             self.syncChangePendingRestart = syncChangePendingRestart
             self.isBusy = isBusy
             self.syncIsActive = syncIsActive
+            self.pendingUploads = pendingUploads
+            self.pendingUploadTotal = pendingUploadTotal
+            self.uploadAttempt = uploadAttempt
+            self.lastFailureText = lastFailureText
             self.onSyncEnabledChanged = onSyncEnabledChanged
             self.onSyncNow = onSyncNow
             self.onClearLocalData = onClearLocalData
@@ -104,8 +120,23 @@ public struct SyncSettingsView: View {
                 LabeledContent("状态") {
                     Text(sync.statusText.isEmpty ? "—" : sync.statusText)
                 }
+                if let failure = sync.lastFailureText {
+                    LabeledContent("上次失败") {
+                        Text(failure)
+                            .foregroundStyle(.red)
+                    }
+                }
                 LabeledContent("账号") {
                     Text(sync.accountText.isEmpty ? "—" : sync.accountText)
+                }
+                if sync.syncIsActive {
+                    NavigationLink {
+                        PendingUploadsView(items: sync.pendingUploads, totalCount: sync.pendingUploadTotal)
+                    } label: {
+                        LabeledContent("待上传") {
+                            Text(sync.pendingUploadTotal == 0 ? "没有" : "\(sync.pendingUploadTotal) 项")
+                        }
+                    }
                 }
                 if sync.canToggleSync {
                     Toggle("同步到 iCloud", isOn: Binding(
@@ -128,6 +159,12 @@ public struct SyncSettingsView: View {
                     }
                     .disabled(sync.isBusy)
                     .accessibilityIdentifier("sync-now")
+                    if let attempt = sync.uploadAttempt.displayText {
+                        Text(attempt)
+                            .font(.footnote)
+                            .foregroundStyle(sync.uploadAttempt.isFailure ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
+                            .accessibilityIdentifier("sync-attempt-result")
+                    }
                 }
             }
             Section("本机数据") {

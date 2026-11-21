@@ -84,6 +84,15 @@ public nonisolated enum SyncProfile: String, CaseIterable, Sendable {
         }
     }
 
+    /// 待上传账本文件名。`local` 返回 `nil`：它不连 CloudKit，账本只放在内存里。
+    public var pendingFileName: String? {
+        switch self {
+        case .local: nil
+        case .developer: "LimeBoard-pending-dev.json"
+        case .production: "LimeBoard-pending.json"
+        }
+    }
+
     /// 从启动参数里读配置覆盖，形如 `-syncProfile local`。没写或取值不认识时返回 `nil`。
     ///
     /// 只认 `local`：CloudKit 环境由 entitlements 写死，跟构建配置绑定，启动参数改不了。

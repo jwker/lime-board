@@ -46,7 +46,12 @@ struct SettingsView: View {
                     canToggleSync: model.canToggleSync,
                     accountText: model.accountText,
                     syncChangePendingRestart: model.syncChangePendingRestart,
-                    syncIsActive: model.isSyncEnabled,
+                    isBusy: model.syncAttempt.isRunning,
+                    syncIsActive: model.syncIsActiveThisRun,
+                    pendingUploads: model.pendingUploads,
+                    pendingUploadTotal: model.pendingUploadCount,
+                    uploadAttempt: model.syncAttempt,
+                    lastFailureText: model.lastFailureText,
                     onSyncEnabledChanged: { model.setSyncEnabled($0) },
                     onSyncNow: { Task { await model.syncNow() } },
                     onClearLocalData: { model.clearLocalData() }
@@ -76,6 +81,9 @@ struct SyncDiagnosticsSheet: View {
                         diagnostics: diagnostics,
                         statusText: model.syncStatusText,
                         statusSource: model.syncStatusSource,
+                        pendingText: model.pendingUploadText,
+                        lastUploadText: model.lastSyncedText,
+                        failureText: model.lastFailureText,
                         mediaStatus: model.mediaStatusText
                     ) {
                         Task { await model.refreshSyncDiagnostics() }
@@ -123,6 +131,10 @@ struct HomeView: View {
     @State private var sheet: HomeSheet?
     /// 撤销提示：首页只归档空间这一类动作。
     @State private var undoPrompt: UndoPrompt?
+    /// 应用前后台状态。回到前台时重算同步状态并向云端拉一次。
+    @Environment(\.scenePhase) private var scenePhase
+    /// 「改用当前账号」的二次确认。
+    @State private var showsAccountSwitchConfirmation = false
 
     private var sections: HomeBoardSections {
         HomeBoardSections(spaces: spaces, boardsBySpace: boards)
@@ -135,7 +147,12 @@ struct HomeView: View {
                     ProgressView("正在读取本机数据…")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if model.repository != nil {
-                    content
+                    VStack(spacing: 0) {
+                        if let conflict = model.accountConflict {
+                            accountConflictBanner(conflict)
+                        }
+                        content
+                    }
                 } else {
                     EmptyStateView(title: "无法打开数据", message: "本地数据未能加载，请重启应用后再试。")
                 }
@@ -209,7 +226,7 @@ struct HomeView: View {
             if case .restored = outcome { reload() }
         }
         .alert(
-            "iCloud 账号已变化",
+            "iCloud 账号",
             isPresented: Binding(
                 get: { model.accountNotice != nil },
                 set: { if !$0 { model.clearAccountNotice() } }
@@ -230,6 +247,31 @@ struct HomeView: View {
         } message: {
             Text(model.mediaNotice ?? "")
         }
+        .alert(
+            "数据可能被清掉过",
+            isPresented: Binding(
+                get: { model.missedDataNotice != nil },
+                set: { if !$0 { model.clearMissedDataNotice() } }
+            )
+        ) {
+            Button("知道了") { model.clearMissedDataNotice() }
+        } message: {
+            Text(model.missedDataNotice ?? "")
+        }
+        .onChange(of: scenePhase) { _, phase in
+            // 回到前台：事件通知丢了也靠这一次重算，否则「等待上传」会一直挂着。
+            if phase == .active { model.noteForeground() }
+        }
+        .confirmationDialog(
+            "改用当前 iCloud 账号？",
+            isPresented: $showsAccountSwitchConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button("改用当前账号", role: .destructive) { model.requestAccountSwitch() }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("下次启动应用时会先把整库复制一份，再清空本机数据，然后从当前账号重新同步。没上传过的改动只能从备份里找回来。")
+        }
         .onChange(of: model.dataGeneration) { openLaunchTargetIfNeeded() }
         .onChange(of: model.generation) { reload() }
         .onChange(of: path.count) { _, newCount in
@@ -247,7 +289,44 @@ struct HomeView: View {
                 try? await Task.sleep(for: .milliseconds(300))
                 sheet = .archive
             }
+            if ProcessInfo.processInfo.arguments.contains("-openSettings") {
+                try? await Task.sleep(for: .milliseconds(300))
+                sheet = .settings
+            }
+            if ProcessInfo.processInfo.arguments.contains("-openSyncDiagnostics") {
+                try? await Task.sleep(for: .milliseconds(300))
+                sheet = .syncDiagnostics
+            }
         }
+    }
+
+    /// 本机数据属于另一个 iCloud 账号时的常驻提醒。两个动作都要人能看懂后果。
+    private func accountConflictBanner(_ message: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label("iCloud 账号不一致", systemImage: "exclamationmark.triangle.fill")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.orange)
+            Text(message)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            HStack(spacing: 12) {
+                Button("导出本机数据") {
+                    if let file = model.exportLocalData() {
+                        sheet = .shareExport(file)
+                    } else {
+                        exportError = "没能把本机数据导出来，请重试。"
+                    }
+                }
+                .buttonStyle(.bordered)
+                Button("改用当前账号…") { showsAccountSwitchConfirmation = true }
+                    .buttonStyle(.bordered)
+            }
+            .font(.footnote)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.orange.opacity(0.12))
+        .accessibilityIdentifier("account-conflict-banner")
     }
 
     @ViewBuilder

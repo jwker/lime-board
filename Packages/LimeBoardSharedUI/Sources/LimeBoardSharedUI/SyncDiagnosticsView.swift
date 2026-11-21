@@ -39,6 +39,11 @@ public struct SyncDiagnosticsView: View {
     public let onRefresh: (@MainActor () -> Void)?
     public let statusText: String
     public let statusSource: String
+    /// 待上传的对象个数与最近一次成功上传的时间。
+    public let pendingText: String?
+    public let lastUploadText: String?
+    /// 最近一次失败的原因，带时间。
+    public let failureText: String?
     /// 图片同步的状态：还有多少张没传上去、上次为什么失败。
     public let mediaStatus: String?
 
@@ -46,12 +51,18 @@ public struct SyncDiagnosticsView: View {
         diagnostics: SyncDiagnostics,
         statusText: String = "",
         statusSource: String = "",
+        pendingText: String? = nil,
+        lastUploadText: String? = nil,
+        failureText: String? = nil,
         mediaStatus: String? = nil,
         onRefresh: (@MainActor () -> Void)? = nil
     ) {
         self.diagnostics = diagnostics
         self.statusText = statusText
         self.statusSource = statusSource
+        self.pendingText = pendingText
+        self.lastUploadText = lastUploadText
+        self.failureText = failureText
         self.mediaStatus = mediaStatus
         self.onRefresh = onRefresh
     }
@@ -64,6 +75,15 @@ public struct SyncDiagnosticsView: View {
             DiagnosticsFact(label: "当前", value: statusText.isEmpty ? "—" : statusText),
             DiagnosticsFact(label: "来源", value: statusSource.isEmpty ? "—" : statusSource)
         ]
+        if let pendingText, !pendingText.isEmpty {
+            status.append(DiagnosticsFact(label: "待上传", value: pendingText))
+        }
+        if let lastUploadText, !lastUploadText.isEmpty {
+            status.append(DiagnosticsFact(label: "上次上传", value: lastUploadText))
+        }
+        if let failureText, !failureText.isEmpty {
+            status.append(DiagnosticsFact(label: "上次失败", value: failureText))
+        }
         if let mediaStatus, !mediaStatus.isEmpty {
             status.append(DiagnosticsFact(label: "图片", value: mediaStatus))
         }
@@ -92,6 +112,11 @@ public struct SyncDiagnosticsView: View {
         if let file = diagnostics.accountFileURL {
             ownership.append(DiagnosticsFact(label: "文件", value: file.path, isMonospaced: true))
         }
+        if let backup = diagnostics.latestBackupPath {
+            ownership.append(DiagnosticsFact(label: "整库副本", value: backup, isMonospaced: true))
+        } else {
+            ownership.append(DiagnosticsFact(label: "整库副本", value: "还没有"))
+        }
         result.append(DiagnosticsSection(title: "账号归属", facts: ownership))
 
         return result
@@ -99,37 +124,16 @@ public struct SyncDiagnosticsView: View {
 
     public var body: some View {
         List {
-            Section("同步状态") {
-                row("当前", statusText.isEmpty ? "—" : statusText)
-                row("来源", statusSource.isEmpty ? "—" : statusSource)
-                if let mediaStatus, !mediaStatus.isEmpty {
-                    row("图片", mediaStatus)
-                }
-            }
-
-            Section("同步配置") {
-                row("配置", diagnostics.profile.rawValue)
-                row("容器", diagnostics.containerIdentifier ?? "无")
-                row("环境", diagnostics.environmentNote)
-                row("账号", diagnostics.accountStatus.displayText)
-            }
-
-            Section("本机数据") {
-                row("数据库", diagnostics.databasePath)
-                row("大小", diagnostics.databaseSizeText)
-                row("图片目录", diagnostics.mediaPath)
-                row("图片占用", diagnostics.mediaSizeText)
-            }
-
-            Section("账号归属") {
-                if let recorded = diagnostics.recordedAccountID {
-                    row("记录", recorded)
-                } else {
-                    Text("尚未记录")
-                        .foregroundStyle(.secondary)
-                }
-                if let file = diagnostics.accountFileURL {
-                    row("文件", file.path)
+            // 分组与取值都来自 `sections`：界面上看到的和这份数据只有一处定义。
+            ForEach(sections) { section in
+                Section(section.title) {
+                    ForEach(section.facts) { fact in
+                        LabeledContent(fact.label) {
+                            Text(fact.value)
+                                .monospaced(fact.isMonospaced)
+                        }
+                        .textSelection(.enabled)
+                    }
                 }
             }
             Section {
@@ -147,18 +151,6 @@ public struct SyncDiagnosticsView: View {
                 }
             }
         }
-    }
-
-    private func row(_ title: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            Text(value)
-                .font(.callout)
-                .textSelection(.enabled)
-        }
-        .accessibilityElement(children: .combine)
     }
 }
 

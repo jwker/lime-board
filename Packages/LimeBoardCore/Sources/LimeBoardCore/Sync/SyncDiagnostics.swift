@@ -15,6 +15,8 @@ public nonisolated struct SyncDiagnostics: Equatable, Sendable {
     public var accountStatus: CloudAccountStatus
     public var recordedAccountID: String?
     public var accountFileURL: URL?
+    /// 最新一份整库副本。清空或换账号前会自动留一份，出问题时能回滚。
+    public var latestBackupPath: String?
 
     /// CloudKit 环境。`local` 不连云端，没有环境。
     public var environmentNote: String { environment?.displayText ?? "不连 CloudKit" }
@@ -52,7 +54,8 @@ public nonisolated enum SyncDiagnosticsBuilder {
             mediaSize: directorySize(at: media, fileManager: fileManager),
             accountStatus: accountStatus,
             recordedAccountID: AccountOwnershipStore.load(for: profile, in: base)?.userRecordID,
-            accountFileURL: AccountOwnershipStore.fileURL(for: profile, in: base)
+            accountFileURL: AccountOwnershipStore.fileURL(for: profile, in: base),
+            latestBackupPath: StoreBackups.copies(for: profile, in: base, fileManager: fileManager).last?.path
         )
     }
 

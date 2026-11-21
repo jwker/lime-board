@@ -246,6 +246,12 @@ public protocol BoardRepository: AnyObject {
     // 导出
     func exportBoard(_ boardID: UUID, at date: Date) throws -> Data
 
+    /// 备份用：所有空间（含已归档）下所有看板（含已归档）的导出结果。
+    ///
+    /// 与 `exportBoard` 的区别就是不筛归档：备份的目的是把本机的东西都留下，
+    /// 已归档的也是用户的数据。
+    func backupDocuments(at date: Date) throws -> [BoardExportDocument]
+
     // 图片
     /// 数据库里被引用的图片：卡片封面与看板背景的原图。待传集合按这个算。
     func referencedMedia() throws -> [ReferencedMedia]

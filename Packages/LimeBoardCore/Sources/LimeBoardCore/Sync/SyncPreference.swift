@@ -6,6 +6,7 @@ import Foundation
 /// CloudKit，开关对它没有意义。
 public nonisolated enum SyncPreference {
     private static let key = "syncEnabled"
+    private static let switchKey = "pendingAccountSwitch"
 
     /// 是否同步到 iCloud。没写过这个键时默认开。
     public static var isEnabled: Bool {
@@ -16,6 +17,14 @@ public nonisolated enum SyncPreference {
         set {
             UserDefaults.standard.set(newValue, forKey: key)
         }
+    }
+
+    /// 用户确认过「改用当前 iCloud 账号」。下次启动执行：先备份整库，再清空、换归属。
+    ///
+    /// 只记账不立即执行：清空是破坏性动作，执行时不能有容器正开着这个库。
+    public static var pendingAccountSwitch: Bool {
+        get { UserDefaults.standard.bool(forKey: switchKey) }
+        set { UserDefaults.standard.set(newValue, forKey: switchKey) }
     }
 }
 

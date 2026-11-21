@@ -80,6 +80,55 @@ public nonisolated enum ModelContainerFactory {
         try? FileManager.default.removeItem(at: ImageStore.root(for: profile, in: base))
     }
 
+    /// 破坏性操作之前把数据库整份复制一份，返回复制出来的主文件路径。
+    ///
+    /// 三个文件一起复制：只拿主文件会丢掉 `-wal` 里还没合并的改动。备份留在同
+    /// 一个目录，文件名带时间戳，不会被后续启动覆盖。
+    @discardableResult
+    public static func copyStoreAside(
+        for profile: SyncProfile,
+        in base: URL,
+        at date: Date = .now,
+        fileManager: FileManager = .default
+    ) throws -> URL {
+        let source = storeURL(for: profile, in: base)
+        let stamp = backupFormatter.string(from: date)
+        var copiedMain: URL?
+        for fileSuffix in ["", "-wal", "-shm"] {
+            let from = URL(filePath: source.path + fileSuffix)
+            guard fileManager.fileExists(atPath: from.path) else { continue }
+            let to = URL(filePath: source.path + ".bak-\(stamp)" + fileSuffix)
+            try? fileManager.removeItem(at: to)
+            try fileManager.copyItem(at: from, to: to)
+            if fileSuffix.isEmpty { copiedMain = to }
+        }
+        guard let copiedMain else { throw RepositoryError.notFound("数据库文件") }
+        return copiedMain
+    }
+
+    @discardableResult
+    public static func copyStoreAside(
+        for profile: SyncProfile,
+        at date: Date = .now,
+        fileManager: FileManager = .default
+    ) throws -> URL {
+        try copyStoreAside(
+            for: profile,
+            in: try AppStorage.applicationSupport(fileManager: fileManager),
+            at: date,
+            fileManager: fileManager
+        )
+    }
+
+    /// 备份文件名里的时间戳。与 `SyncBackup` 一样用 UTC 与 POSIX 区域。
+    static let backupFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.dateFormat = "yyyyMMdd-HHmmss"
+        return formatter
+    }()
+
     public static func eraseStore(for profile: SyncProfile, fileManager: FileManager = .default) throws {
         try eraseStore(for: profile, in: AppStorage.applicationSupport(fileManager: fileManager))
     }
