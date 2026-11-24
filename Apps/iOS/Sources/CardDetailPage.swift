@@ -21,11 +21,16 @@ struct CardDetailPage: View {
     var body: some View {
         Group {
             if let detailModel {
-                CardDetailView(model: detailModel, refreshToken: model.generation) {
-                    // 选封面：先记下是哪张卡片，选完再写回。
-                    coverPickItem = nil
-                    showsCoverPicker = true
-                }
+                CardDetailView(
+                    model: detailModel,
+                    refreshToken: model.generation,
+                    pickCover: {
+                        // 选封面：先记下是哪张卡片，选完再写回。
+                        coverPickItem = nil
+                        showsCoverPicker = true
+                    },
+                    attachments: attachments
+                )
             } else {
                 ProgressView()
             }
@@ -45,6 +50,31 @@ struct CardDetailPage: View {
                 undoPrompt: undoPrompt
             )
         }
+    }
+
+    /// 存进附件目录时用的能力。界面测试把相册那一步换成一张生成的图。
+    private var attachments: MarkdownAttachments {
+        MarkdownAttachments(
+            store: { data in await storeAttachment(data) },
+            pick: stubbedImagePick ? { [SampleImage.makeJPEG()] } : nil
+        )
+    }
+
+    /// 界面测试用：系统选图界面点不稳（靠模拟器相册里有没有照片），换掉选图那一步。
+    private var stubbedImagePick: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains("-fakeImagePick")
+        #else
+        false
+        #endif
+    }
+
+    /// 把编辑器里选的图存进附件目录，并排一次上传。上传失败不影响本机显示。
+    private func storeAttachment(_ data: Data) async -> String? {
+        guard let store = model.imageStore,
+              let original = try? store.saveOriginal(data, in: .attachments) else { return nil }
+        await model.mediaQueue?.uploadNow(name: original.name, folder: .attachments)
+        return original.name
     }
 
     private func applyCover(from item: PhotosPickerItem, to detailModel: CardDetailModel) async {

@@ -17,6 +17,8 @@ public struct MarkdownEditorSheet: View {
     @Binding public var text: String
     /// 点了确认。
     public var onConfirm: () -> Void
+    /// 插图的选图与存图能力。没提供时不显示「插入图片」。
+    public var attachments: MarkdownAttachments?
 
     @Environment(\.dismiss) private var dismiss
 
@@ -24,18 +26,20 @@ public struct MarkdownEditorSheet: View {
         title: String,
         confirmTitle: String = "完成",
         text: Binding<String>,
+        attachments: MarkdownAttachments? = nil,
         onConfirm: @escaping () -> Void
     ) {
         self.title = title
         self.confirmTitle = confirmTitle
         self._text = text
+        self.attachments = attachments
         self.onConfirm = onConfirm
     }
 
     public var body: some View {
         VStack(spacing: 0) {
             topBar
-            MarkdownEditor(text: $text)
+            MarkdownEditor(text: $text, attachments: attachments)
         }
         .background(Palette.detailSurface)
     }

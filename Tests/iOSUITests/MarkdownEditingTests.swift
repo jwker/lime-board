@@ -113,6 +113,47 @@ final class MarkdownEditingTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["图片未同步"].exists, "占位块上应该写着图片未同步")
     }
 
+    /// 点工具栏的「插入图片」之后，源文里出现一段图片引用，预览里画出图片。
+    ///
+    /// 系统相册在测试里点不稳（靠模拟器相册里有没有照片），所以用 `-fakeImagePick`
+    /// 把选图换成一张生成的图。按钮之后「存图 → 插入 → 渲染」这一段都是真跑的。
+    func testInsertImageAddsReference() throws {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-syncProfile", "local", "-resetStore", "-seedDemo", "-openFirstBoard", "-fakeImagePick"
+        ]
+        app.launch()
+        openCardWithDescription(app)
+
+        let notes = app.descendants(matching: .any)["notes-menu"]
+        XCTAssertTrue(notes.waitForExistence(timeout: 10))
+        notes.tap()
+        app.buttons["编辑"].tap()
+
+        let editor = app.textViews.firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 10), "编辑器应该有源文输入框")
+        let before = editor.value as? String ?? ""
+
+        let insert = app.buttons["插入图片"]
+        XCTAssertTrue(insert.waitForExistence(timeout: 5), "编辑器工具栏应该有「插入图片」")
+        insert.tap()
+        sleep(4)
+
+        let after = editor.value as? String ?? ""
+        XCTAssertTrue(after.contains("![图]("), "插入之后源文里应该有图片引用，实际是 \(after)")
+        XCTAssertTrue(after.contains(".jpg)"), "引用里应该是存进附件目录的文件名，实际是 \(after)")
+        XCTAssertNotEqual(after, before, "源文应该变了")
+
+        // 切到预览：刚存进去的图能取到并渲染成图片块。
+        app.buttons["预览"].tap()
+        let image = app.descendants(matching: .any)["markdown-image"]
+        XCTAssertTrue(image.waitForExistence(timeout: 10), "预览里应该画出刚插的图")
+        XCTAssertFalse(
+            app.descendants(matching: .any)["markdown-image-missing"].exists,
+            "图已经存进附件目录，不该显示占位块"
+        )
+    }
+
     func testToolbarWrapsSelectionWithMarkdown() throws {
         let app = launch()
         openCardWithDescription(app)

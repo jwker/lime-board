@@ -13,6 +13,8 @@ public struct CardDetailView: View {
     /// 由调用方提供选图能力（iOS 相册）。
     /// 调用方负责把图片落盘，回来后用 `onCoverStored` 把文件名交给模型。
     private let pickCover: () -> Void
+    /// 编辑器里插图的选图与存图能力。相册与附件目录都在应用层。
+    private let attachments: MarkdownAttachments?
     /// 远端变化计数。变化时保留草稿地重读。
     private let refreshToken: Int
     /// 封面放大预览是否打开。
@@ -54,10 +56,16 @@ public struct CardDetailView: View {
         }
     }
 
-    public init(model: CardDetailModel, refreshToken: Int = 0, pickCover: @escaping () -> Void) {
+    public init(
+        model: CardDetailModel,
+        refreshToken: Int = 0,
+        pickCover: @escaping () -> Void,
+        attachments: MarkdownAttachments? = nil
+    ) {
         self.model = model
         self.refreshToken = refreshToken
         self.pickCover = pickCover
+        self.attachments = attachments
     }
 
     public var body: some View {
@@ -137,6 +145,7 @@ public struct CardDetailView: View {
             MarkdownEditorSheet(
                 title: "描述",
                 text: $model.notesDraft,
+                attachments: attachments,
                 onConfirm: {
                     notesCommitted = true
                     model.commitNotes()
@@ -155,6 +164,7 @@ public struct CardDetailView: View {
                 title: "写评论",
                 confirmTitle: "发送",
                 text: $model.newComment,
+                attachments: attachments,
                 onConfirm: { model.addComment() }
             )
             // 取消时丢掉写了半截的草稿。
@@ -169,6 +179,7 @@ public struct CardDetailView: View {
                 MarkdownEditorSheet(
                     title: "编辑评论",
                     text: $model.editingCommentBody,
+                    attachments: attachments,
                     onConfirm: { model.commitEditingComment() }
                 )
                 // 取消时清掉编辑状态：否则下次编辑别的评论时会带着这次的草稿。

@@ -1,10 +1,14 @@
+import Foundation
+import LimeBoardCore
+import PhotosUI
 import SwiftUI
 
 /// Markdown 编辑器。
 ///
 /// 上半是「写入 / 预览」分段，下面要么是源文要么是渲染结果，
-/// 底部一条悬浮胶囊工具栏。工具栏上的动作包住选区：
+/// 底部一条悬浮胶囊工具栏。工具栏上的格式动作包住选区：
 /// 有选区就套上标记，没有选区就插入占位文字并把它选中。
+/// 另有「插入图片」：从相册选图，存进附件目录后把引用插到光标处。
 ///
 /// 不做所见即所得：那样要维护富文本与源文的双向映射，
 /// 光标位置、撤销栈、输入法行为都会因此出问题。
@@ -17,9 +21,16 @@ public struct MarkdownEditor: View {
     @State private var selection: TextSelection?
     /// 输入框是否在前台。
     @FocusState private var isFocused: Bool
+    /// 插图的选图与存图能力。没提供时不显示「插入图片」。
+    private let attachments: MarkdownAttachments?
+    /// 相册选图面板是否打开。
+    @State private var showsImagePicker = false
+    /// 从相册选中的图。选完立刻清空，否则第二次选同一张不会再触发。
+    @State private var pickedImageItems: [PhotosPickerItem] = []
 
-    public init(text: Binding<String>) {
+    public init(text: Binding<String>, attachments: MarkdownAttachments? = nil) {
         self._text = text
+        self.attachments = attachments
     }
 
     public var body: some View {
@@ -31,6 +42,19 @@ public struct MarkdownEditor: View {
                 source
             }
             toolbar
+        }
+        .photosPicker(
+            isPresented: $showsImagePicker,
+            selection: $pickedImageItems,
+            matching: .images
+        )
+        .onChange(of: pickedImageItems) { _, items in
+            guard !items.isEmpty else { return }
+            pickedImageItems = []
+            Task {
+                let data = await loadImages(from: items)
+                await insertPickedImages(data)
+            }
         }
     }
 
@@ -120,12 +144,73 @@ public struct MarkdownEditor: View {
                 .help(format.title)
                 .accessibilityLabel(format.title)
             }
+            if attachments != nil {
+                imageButton
+            }
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
         .background(Palette.detailWash, in: Capsule())
         .padding(.horizontal, 16)
         .padding(.bottom, 12)
+    }
+
+    // MARK: - 插图
+
+    /// 工具栏上的「插入图片」：从相册选一张或多张，插到光标处。
+    private var imageButton: some View {
+        Button {
+            if let pick = attachments?.pick {
+                Task { await insertPickedImages(await pick()) }
+            } else {
+                showsImagePicker = true
+            }
+        } label: {
+            Image(systemName: "photo")
+                .font(.system(size: 17))
+                .foregroundStyle(Palette.detailInk)
+                .frame(width: 42, height: 42)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("插入图片")
+        .accessibilityLabel("插入图片")
+    }
+
+    /// 把选中的图读成数据。读不出来的那几张跳过。
+    private func loadImages(from items: [PhotosPickerItem]) async -> [Data] {
+        var result: [Data] = []
+        for item in items {
+            if let data = try? await item.loadTransferable(type: Data.self) {
+                result.append(data)
+            }
+        }
+        return result
+    }
+
+    /// 相册里选完图：先落盘拿文件名，再按顺序插到光标处。
+    ///
+    /// 存失败的那一张直接跳过：源文里留下指向不存在文件的引用，比少一张图更难查。
+    private func insertPickedImages(_ data: [Data]) async {
+        guard let store = attachments?.store else { return }
+        var names: [String] = []
+        for image in data {
+            if let name = await store(image) {
+                names.append(name)
+            }
+        }
+        insertImages(names)
+    }
+
+    /// 把引用插到光标处。整段选中时插到文末，与格式动作的处理一致。
+    private func insertImages(_ names: [String]) {
+        guard !names.isEmpty else { return }
+        let target = selectedRange(in: text)
+        let wholeTextSelected = target == text.startIndex..<text.endIndex
+        let at = wholeTextSelected ? text.endIndex : target.lowerBound
+        let result = MarkdownImageInsert.insert(names, into: text, at: at)
+        text = result.source
+        selection = TextSelection(insertionPoint: result.cursor)
     }
 
     // MARK: - 应用格式
@@ -200,6 +285,23 @@ public struct MarkdownEditor: View {
             return
         }
         selection = TextSelection(range: start)
+    }
+}
+
+/// 编辑器插图的选图与存图能力。两项都由应用层提供：附件目录与上传队列在那边。
+///
+/// 界面只负责把它递到编辑器里，不关心图存到哪个目录、要不上传。
+public struct MarkdownAttachments {
+    /// 把图存进附件目录，返回文件名；存不进去返回 `nil`。
+    public var store: (Data) async -> String?
+    /// 取一组图片数据。`nil` 表示走系统相册。
+    ///
+    /// 界面测试把它换成一张生成的图：系统选图界面在测试里点不稳（靠模拟器相册里有没有照片）。
+    public var pick: (() async -> [Data])?
+
+    public init(store: @escaping (Data) async -> String?, pick: (() async -> [Data])? = nil) {
+        self.store = store
+        self.pick = pick
     }
 }
 
