@@ -2,6 +2,7 @@ import Foundation
 import LimeBoardCore
 import PhotosUI
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Markdown 编辑器。
 ///
@@ -18,15 +19,17 @@ public struct MarkdownEditor: View {
     /// 当前是否显示渲染预览。
     @State private var showsPreview = false
     /// 选区。工具栏的动作靠它知道包哪一段。
-    @State private var selection: TextSelection?
-    /// 输入框是否在前台。
-    @FocusState private var isFocused: Bool
+    @State private var selection: NSRange?
     /// 插图的选图与存图能力。没提供时不显示「插入图片」。
     private let attachments: MarkdownAttachments?
     /// 相册选图面板是否打开。
     @State private var showsImagePicker = false
     /// 从相册选中的图。选完立刻清空，否则第二次选同一张不会再触发。
     @State private var pickedImageItems: [PhotosPickerItem] = []
+    /// 剪贴板里有没有图。粘贴入口靠它决定可不可用。
+    @State private var hasClipboardImage = false
+    /// 回到前台时重看一眼剪贴板：用户可能刚在别的应用里复制的图。
+    @Environment(\.scenePhase) private var scenePhase
 
     public init(text: Binding<String>, attachments: MarkdownAttachments? = nil) {
         self._text = text
@@ -48,6 +51,10 @@ public struct MarkdownEditor: View {
             selection: $pickedImageItems,
             matching: .images
         )
+        .onAppear { refreshClipboardImage() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { refreshClipboardImage() }
+        }
         .onChange(of: pickedImageItems) { _, items in
             guard !items.isEmpty else { return }
             pickedImageItems = []
@@ -94,27 +101,12 @@ public struct MarkdownEditor: View {
     // MARK: - 编辑与预览
 
     private var source: some View {
-        TextEditor(text: $text, selection: $selection)
-            .scrollContentBackground(.hidden)
-            .font(.system(.body, design: .monospaced))
-            .foregroundStyle(Palette.detailInk)
-            .focused($isFocused)
-            .padding(.horizontal, 16)
-            .padding(.bottom, 8)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .task {
-                // 光标落在文末：接着写就行，要重写就自己全选。
-                //
-                // 不设的话光标默认落在源文中间，输入会插到旧内容中间，
-                // 用户想加一句却变成两段混在一起。
-                //
-                // 先聚焦再设选区：输入框没有焦点时会自己接管光标位置，
-                // 把程序化设的选区覆盖掉。
-                isFocused = true
-                guard !text.isEmpty else { return }
-                try? await Task.sleep(for: .milliseconds(50))
-                selection = TextSelection(insertionPoint: text.endIndex)
-            }
+        MarkdownSourceTextView(text: $text, selection: $selection) {
+            pasteImageIfAny()
+        }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var preview: some View {
@@ -128,24 +120,20 @@ public struct MarkdownEditor: View {
     // MARK: - 工具栏
 
     /// 底部一条悬浮胶囊工具栏。
+    ///
+    /// 按钮宽度按最窄的 iPhone 算：九个按钮加两侧留白要一次排下，否则右边几个会被裁掉。
+    private static let toolbarButtonWidth: CGFloat = 36
+
     private var toolbar: some View {
         HStack(spacing: 0) {
             ForEach(MarkdownFormat.all) { format in
-                Button {
+                toolbarButton(symbol: format.symbol, title: format.title) {
                     apply(format)
-                } label: {
-                    Image(systemName: format.symbol)
-                        .font(.system(size: 17))
-                        .foregroundStyle(Palette.detailInk)
-                        .frame(width: 42, height: 42)
-                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .help(format.title)
-                .accessibilityLabel(format.title)
             }
             if attachments != nil {
-                imageButton
+                toolbarButton(symbol: "photo", title: "插入图片") { pickImage() }
+                pasteButton
             }
         }
         .padding(.horizontal, 8)
@@ -155,26 +143,95 @@ public struct MarkdownEditor: View {
         .padding(.bottom, 12)
     }
 
-    // MARK: - 插图
-
-    /// 工具栏上的「插入图片」：从相册选一张或多张，插到光标处。
-    private var imageButton: some View {
-        Button {
-            if let pick = attachments?.pick {
-                Task { await insertPickedImages(await pick()) }
-            } else {
-                showsImagePicker = true
-            }
-        } label: {
-            Image(systemName: "photo")
+    /// 工具栏上的一个图标按钮。
+    private func toolbarButton(
+        symbol: String,
+        title: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
                 .font(.system(size: 17))
                 .foregroundStyle(Palette.detailInk)
-                .frame(width: 42, height: 42)
+                .frame(width: Self.toolbarButtonWidth, height: 42)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help("插入图片")
-        .accessibilityLabel("插入图片")
+        .help(title)
+        .accessibilityLabel(title)
+    }
+
+    // MARK: - 插图
+
+    /// 「插入图片」：从相册选一张或多张，插到光标处。
+    private func pickImage() {
+        if let pick = attachments?.pick {
+            Task { await insertPickedImages(await pick()) }
+        } else {
+            showsImagePicker = true
+        }
+    }
+
+    /// 「粘贴」：剪贴板里有图时可用，按下就把图存进附件目录再插到光标处。
+    ///
+    /// 用系统的粘贴控件而不是自己读剪贴板：iOS 对程序化读剪贴板会弹一次授权，
+    /// 系统控件由系统代读，不弹。可用状态自己看一眼 `hasImages`：系统控件的状态
+    /// 不一定会随剪贴板变化及时更新（实测清空剪贴板后它照样能点）。
+    private var pasteButton: some View {
+        PasteButton(supportedContentTypes: [.image]) { providers in
+            Task { await insertPastedImages(providers) }
+        }
+        .disabled(!hasClipboardImage)
+        .labelStyle(.iconOnly)
+        .frame(width: Self.toolbarButtonWidth, height: 42)
+        .contentShape(Rectangle())
+        .help("粘贴图片")
+        .accessibilityLabel("粘贴图片")
+        .accessibilityIdentifier("paste-image")
+    }
+
+    /// `hasImages` 只看类型，不读内容，不会触发系统的粘贴授权提示。
+    private func refreshClipboardImage() {
+        hasClipboardImage = UIPasteboard.general.hasImages
+    }
+
+    /// 剪贴板里有图时把它接走：返回真表示这一下粘贴已经处理掉，文字不要进源文。
+    ///
+    /// 用户自己按的粘贴（编辑菜单或 ⌘V）算明确意图，读剪贴板不会触发系统的粘贴授权提示。
+    private func pasteImageIfAny() -> Bool {
+        let pasteboard = UIPasteboard.general
+        guard pasteboard.hasImages else { return false }
+        let providers = pasteboard.itemProviders
+        Task { await insertPastedImages(providers) }
+        return true
+    }
+
+    /// 粘贴：把剪贴板里的图读到内存，走与相册选图同一条落盘与插入。
+    private func insertPastedImages(_ providers: [NSItemProvider]) async {
+        var data: [Data] = []
+        for provider in providers {
+            if let image = await imageData(from: provider) {
+                data.append(image)
+            }
+        }
+        await insertPickedImages(data)
+    }
+
+    /// 从剪贴板项目里取图片数据。
+    ///
+    /// 同一张图可能以 PNG、JPEG、TIFF 几种类型出现，按项目里注册的类型逐个试，
+    /// 取第一个拿得到的。
+    private func imageData(from provider: NSItemProvider) async -> Data? {
+        for identifier in provider.registeredTypeIdentifiers {
+            guard UTType(identifier)?.conforms(to: .image) == true else { continue }
+            let data = await withCheckedContinuation { continuation in
+                provider.loadDataRepresentation(forTypeIdentifier: identifier) { data, _ in
+                    continuation.resume(returning: data)
+                }
+            }
+            if let data { return data }
+        }
+        return nil
     }
 
     /// 把选中的图读成数据。读不出来的那几张跳过。
@@ -188,7 +245,7 @@ public struct MarkdownEditor: View {
         return result
     }
 
-    /// 相册里选完图：先落盘拿文件名，再按顺序插到光标处。
+    /// 相册里选完图或粘贴到图：先落盘拿文件名，再按顺序插到光标处。
     ///
     /// 存失败的那一张直接跳过：源文里留下指向不存在文件的引用，比少一张图更难查。
     private func insertPickedImages(_ data: [Data]) async {
@@ -210,7 +267,7 @@ public struct MarkdownEditor: View {
         let at = wholeTextSelected ? text.endIndex : target.lowerBound
         let result = MarkdownImageInsert.insert(names, into: text, at: at)
         text = result.source
-        selection = TextSelection(insertionPoint: result.cursor)
+        selection = caret(result.cursor, in: result.source)
     }
 
     // MARK: - 应用格式
@@ -252,11 +309,15 @@ public struct MarkdownEditor: View {
 
     /// 选区范围。没有选区时取光标处，长度为零。
     private func selectedRange(in current: String) -> Range<String.Index> {
-        guard let selection, case .selection(let range) = selection.indices else {
-            let end = current.endIndex
-            return end..<end
+        guard let selection, let range = Range(selection, in: current) else {
+            return current.endIndex..<current.endIndex
         }
         return range
+    }
+
+    /// 光标位置转成输入框用的 `NSRange`。
+    private func caret(_ index: String.Index, in source: String) -> NSRange {
+        NSRange(location: source.utf16.distance(from: source.startIndex, to: index), length: 0)
     }
 
     /// 在光标处插入一段文字。
@@ -266,9 +327,9 @@ public struct MarkdownEditor: View {
         updated.insert(contentsOf: content, at: cursor)
         text = updated
         if !selected.isEmpty, let range = updated.range(of: selected, range: cursor..<updated.endIndex) {
-            selection = TextSelection(range: range)
+            selection = NSRange(range, in: updated)
         } else {
-            selection = TextSelection(insertionPoint: cursor)
+            selection = caret(cursor, in: updated)
         }
     }
 
@@ -281,10 +342,10 @@ public struct MarkdownEditor: View {
         guard !selected.isEmpty, let start = updated.range(of: selected, range: range.lowerBound..<updated.endIndex) else {
             // 没有可选中的内容时，把光标放到替换内容的末尾。
             let end = updated.index(range.lowerBound, offsetBy: replacement.count)
-            selection = TextSelection(insertionPoint: end)
+            selection = caret(end, in: updated)
             return
         }
-        selection = TextSelection(range: start)
+        selection = NSRange(start, in: updated)
     }
 }
 

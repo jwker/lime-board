@@ -1,3 +1,5 @@
+import UniformTypeIdentifiers
+import UIKit
 import XCTest
 
 /// 描述与评论的 Markdown 编辑。
@@ -20,6 +22,35 @@ final class MarkdownEditingTests: XCTestCase {
         let card = app.buttons["card-整理卡片详情页的字段"]
         XCTAssertTrue(card.waitForExistence(timeout: 20), "演示数据里的卡片应该出现")
         card.tap()
+    }
+
+    /// 打开描述编辑器，返回源文输入框。
+    private func openDescriptionEditor(_ app: XCUIApplication) -> XCUIElement {
+        openCardWithDescription(app)
+        let notes = app.descendants(matching: .any)["notes-menu"]
+        XCTAssertTrue(notes.waitForExistence(timeout: 10))
+        notes.tap()
+        app.buttons["编辑"].tap()
+        let editor = app.textViews.firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 10), "编辑器应该有源文输入框")
+        return editor
+    }
+
+    /// 往剪贴板里放一张纯色图。测试进程与应用在同一个模拟器上，共用系统剪贴板。
+    private func putImageOnPasteboard(withText text: String? = nil) {
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 60, height: 40)).image { context in
+            UIColor.systemTeal.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 60, height: 40))
+        }
+        guard let text else {
+            UIPasteboard.general.image = image
+            return
+        }
+        var item: [String: Any] = [
+            UTType.png.identifier: image.pngData() ?? Data()
+        ]
+        item[UTType.utf8PlainText.identifier] = text
+        UIPasteboard.general.items = [item]
     }
 
     func testDescriptionOpensMarkdownEditor() throws {
@@ -152,6 +183,95 @@ final class MarkdownEditingTests: XCTestCase {
             app.descendants(matching: .any)["markdown-image-missing"].exists,
             "图已经存进附件目录，不该显示占位块"
         )
+    }
+
+
+    // MARK: - 粘贴
+
+    /// 长按源文，在弹出的编辑菜单里点「粘贴」。
+    ///
+    /// 键盘 ⌘V 在无图形界面的模拟器里送不到文本框，菜单这条路走的是同一个 `paste(_:)`。
+    private func pasteFromEditMenu(_ app: XCUIApplication, _ editor: XCUIElement) {
+        // 编辑菜单是系统的，跟随模拟器语言（英文或中文都算）。
+        let item = NSPredicate(format: "label == 'Paste' OR label == '粘贴'")
+        editor.press(forDuration: 1.5)
+        let paste = app.menuItems.matching(item).firstMatch
+        XCTAssertTrue(paste.waitForExistence(timeout: 5), "编辑器里长按应该有「粘贴」")
+        paste.tap()
+    }
+
+    /// 编辑菜单里点「粘贴」：剪贴板里是图就把图插进来。
+    func testPasteImageFromEditMenu() throws {
+        putImageOnPasteboard()
+        let app = launch()
+        let editor = openDescriptionEditor(app)
+        let before = editor.value as? String ?? ""
+
+        pasteFromEditMenu(app, editor)
+        sleep(5)
+
+        let after = editor.value as? String ?? ""
+        XCTAssertTrue(after.contains("![图]("), "粘贴的图应该变成引用，\u{5b9e}\u{9645}\u{662f} \(after)")
+        XCTAssertNotEqual(after, before)
+    }
+
+    /// 剪贴板里只有文字时，粘贴行为与以前一样：文字进源文，不出现图片语法。
+    func testPastePlainTextStillWorks() throws {
+        UIPasteboard.general.string = "粘贴进来的文字"
+        let app = launch()
+        let editor = openDescriptionEditor(app)
+
+        pasteFromEditMenu(app, editor)
+        sleep(2)
+
+        let after = editor.value as? String ?? ""
+        XCTAssertTrue(after.contains("粘贴进来的文字"), "纯文字粘贴应该照常灌进源文，实际是 \(after)")
+        XCTAssertFalse(after.contains("![图]"), "纯文字粘贴不该掺图片语法，实际是 \(after)")
+    }
+
+    /// 图文同时在剪贴板里时插图、文字不进源文。
+    func testPasteImageIgnoresText() throws {
+        putImageOnPasteboard(withText: "不该进源文的文字")
+        let app = launch()
+        let editor = openDescriptionEditor(app)
+
+        pasteFromEditMenu(app, editor)
+        sleep(5)
+
+        let after = editor.value as? String ?? ""
+        XCTAssertTrue(after.contains("![图]("), "图文同时存在时应该插图，实际是 \(after)")
+        XCTAssertFalse(after.contains("不该进源文的文字"), "文字不该跟着图一起进来，实际是 \(after)")
+    }
+
+    /// 连贴两次同一张图：两条引用指向同一个文件名，磁盘上只有一份。
+    func testPastingSameImageTwiceUsesOneFile() throws {
+        putImageOnPasteboard()
+        let app = launch()
+        let editor = openDescriptionEditor(app)
+
+        pasteFromEditMenu(app, editor)
+        sleep(5)
+        pasteFromEditMenu(app, editor)
+        sleep(5)
+
+        let after = editor.value as? String ?? ""
+        let names = after.components(separatedBy: "![图](")
+            .dropFirst()
+            .compactMap { $0.components(separatedBy: ")").first }
+        XCTAssertEqual(names.count, 2, "应该插了两条引用，实际是 \(after)")
+        XCTAssertEqual(names.first, names.last, "同一张图两次应该指向同一个文件名，实际是 \(names)")
+    }
+
+    /// 剪贴板里没有图时，工具栏的粘贴入口不可用。
+    func testPasteButtonDisabledWithoutImage() throws {
+        UIPasteboard.general.items = []
+        let app = launch()
+        _ = openDescriptionEditor(app)
+
+        XCTAssertFalse(UIPasteboard.general.hasImages, "测试开始前剪贴板里不该有图")
+        let button = app.descendants(matching: .any)["paste-image"]
+        XCTAssertTrue(button.waitForExistence(timeout: 5), "工具栏应该有粘贴入口")
+        XCTAssertFalse(button.isEnabled, "剪贴板里没图时粘贴入口应该不可用")
     }
 
     func testToolbarWrapsSelectionWithMarkdown() throws {
