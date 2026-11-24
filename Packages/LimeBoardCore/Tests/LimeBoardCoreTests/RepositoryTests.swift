@@ -292,3 +292,46 @@ struct ArchiveTests {
         #expect(try repository.spaceList().map(\.name) == ["旧的"])
     }
 }
+
+
+@Suite("被引用的图片")
+struct ReferencedMediaTests {
+
+    @Test("评论与描述里的附件算被引用，同一张只出现一次")
+    func attachmentsIncluded() throws {
+        let fixture = try Fixture()
+        let repository = fixture.repository
+        try repository.setNotes("看这张\n\n![图](shared1.jpg)\n\n还有 ![图](notes.jpg)", of: fixture.cards[0])
+        _ = try repository.addComment(to: fixture.cards[0], body: "![图](shared1.jpg)")
+        _ = try repository.addComment(to: fixture.cards[1], body: "![图](comment.jpg)")
+
+        let referenced = try repository.referencedMedia()
+        let names = referenced.map(\.name)
+        #expect(names.contains("shared1.jpg"))
+        #expect(names.contains("notes.jpg"))
+        #expect(names.contains("comment.jpg"))
+        #expect(names.filter { $0 == "shared1.jpg" }.count == 1)
+        #expect(referenced.filter { $0.name == "notes.jpg" }.map(\.folder) == [.attachments])
+    }
+
+    @Test("孤儿清理保留被评论引用的附件，删掉没人引用的")
+    func orphanKeepsReferencedAttachment() throws {
+        let fixture = try Fixture()
+        let store = makeTemporaryImageStore()
+        defer { try? FileManager.default.removeItem(at: store.root) }
+
+        let keep = try store.saveOriginal(makeTestImageData(width: 400, height: 300), in: .attachments)
+        let drop = try store.saveOriginal(
+            makeTestImageData(width: 400, height: 300, red: 0.9, green: 0.1, blue: 0.2),
+            in: .attachments
+        )
+        _ = try fixture.repository.addComment(to: fixture.cards[0], body: "![图](\(keep.name))")
+
+        let referenced = Set(try fixture.repository.referencedMedia().map(\.name))
+        let removed = try store.removeOrphans(referenced: referenced, olderThan: 0)
+
+        #expect(removed == 1)
+        #expect(store.exists(keep.name, in: .attachments))
+        #expect(!store.exists(drop.name, in: .attachments))
+    }
+}

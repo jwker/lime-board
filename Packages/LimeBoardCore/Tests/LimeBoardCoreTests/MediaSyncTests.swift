@@ -27,6 +27,18 @@ struct MediaSyncTests {
         #expect(pending.count == 1)
     }
 
+    @Test("附件也走这条待传集合：传过的不再传")
+    func attachmentsPending() {
+        let media = [
+            ReferencedMedia(name: "a1b2c3d4.jpg", folder: .attachments),
+            ReferencedMedia(name: "e5f6a7b8.jpg", folder: .attachments)
+        ]
+        #expect(MediaUploadQueue.pending(media: media, uploaded: []).map(\.name)
+            == ["a1b2c3d4.jpg", "e5f6a7b8.jpg"])
+        #expect(MediaUploadQueue.pending(media: media, uploaded: ["a1b2c3d4.jpg"]).map(\.name)
+            == ["e5f6a7b8.jpg"])
+    }
+
     @Test("已上传名单能写能读能清空")
     func ledgerRoundTrip() throws {
         let root = FileManager.default.temporaryDirectory
@@ -92,5 +104,45 @@ struct MediaSyncTests {
         #expect(MediaUploadPolicy.batchSize(for: 1) == 10)
         #expect(MediaUploadPolicy.batchSize(for: 5) == 1)
         #expect(MediaUploadPolicy.batchSize(for: 9) == 1)
+    }
+}
+
+
+@Suite("缺图冷却")
+struct MissingMediaCooldownTests {
+
+    @Test("没记过缺图的名字不冷却")
+    func freshName() {
+        let cooldown = MissingMediaCooldown()
+        #expect(!cooldown.isCoolingDown("a.jpg"))
+    }
+
+    @Test("记下缺图之后冷却 60 秒")
+    func coolingDown() {
+        var cooldown = MissingMediaCooldown()
+        let now = Date()
+        cooldown.markMissing("a.jpg", now: now)
+
+        #expect(cooldown.isCoolingDown("a.jpg", now: now.addingTimeInterval(1)))
+        #expect(cooldown.isCoolingDown("a.jpg", now: now.addingTimeInterval(59)))
+        #expect(!cooldown.isCoolingDown("a.jpg", now: now.addingTimeInterval(61)))
+    }
+
+    @Test("补上之后立刻解除冷却")
+    func resolve() {
+        var cooldown = MissingMediaCooldown()
+        cooldown.markMissing("a.jpg")
+        cooldown.resolve("a.jpg")
+        #expect(!cooldown.isCoolingDown("a.jpg"))
+    }
+
+    @Test("全部解除后每个名字都能重试")
+    func clearAll() {
+        var cooldown = MissingMediaCooldown()
+        cooldown.markMissing("a.jpg")
+        cooldown.markMissing("b.jpg")
+        cooldown.clear()
+        #expect(!cooldown.isCoolingDown("a.jpg"))
+        #expect(!cooldown.isCoolingDown("b.jpg"))
     }
 }

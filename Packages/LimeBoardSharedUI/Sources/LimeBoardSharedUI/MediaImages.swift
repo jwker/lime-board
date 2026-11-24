@@ -23,6 +23,8 @@ public final class MediaImages {
     private let store: ImageStore
     private let log = Logger(subsystem: "com.jwker.limeboard", category: "images")
     private var cache: [String: PlatformImage] = [:]
+    /// 取不到的名字与它们的冷却期。滚动时同一个缺失名字会被反复求值，冷却期内不再请求。
+    private var missingCooldown = MissingMediaCooldown()
     private var pending: Set<String> = []
 
     public init(store: ImageStore? = nil) {
@@ -62,6 +64,7 @@ public final class MediaImages {
         _ = revision
         let key = "\(folder.rawValue)/\(name)"
         if let cached = cache[key] { return Image(platformImage: cached) }
+        guard !missingCooldown.isCoolingDown(name) else { return nil }
         load(name: name, folder: folder, key: key)
         return nil
     }
@@ -77,8 +80,10 @@ public final class MediaImages {
                 self.pending.remove(key)
                 if let decoded {
                     self.cache[key] = decoded
+                    self.missingCooldown.resolve(name)
                     self.revision += 1
                 } else {
+                    self.missingCooldown.markMissing(name)
                     self.log.debug("图片缺失或无法解码：\(key, privacy: .public)")
                     // 原图缺失才需要去云端取；派生图缺失是原图还没下来。
                     if folder != .thumbnails {
@@ -90,7 +95,10 @@ public final class MediaImages {
     }
 
     /// 让依赖图片的视图重新求值。图片补齐后调一次。
+    ///
+    /// 顺手清掉缺图冷却：补齐的那张图正好在冷却里时，不清就还得等到冷却结束才显示。
     public func invalidate() {
+        missingCooldown.clear()
         revision += 1
     }
 }

@@ -61,6 +61,31 @@ public nonisolated enum MarkdownParser {
         return name
     }
 
+    /// 源文里引用的附件文件名，按出现顺序。不认识的写法（外部地址、带目录的路径）不出现。
+    ///
+    /// 先看源文里有没有图片引用的起始标记，没有就直接返回：启动扫描要对每条评论、
+    /// 每张卡片的描述各调一次，逐条解析的代价付不起。
+    ///
+    /// 同一张图引用两次会返回两次，去重交给调用方：「被引用的图片」那一层按名字去重。
+    public static func attachmentNames(in source: String) -> [String] {
+        guard source.contains("![") else { return [] }
+        var walker = AttachmentWalker()
+        walker.visit(Document(parsing: source, options: [.disableSmartOpts]))
+        return walker.names
+    }
+
+    /// 找出源文里所有图片节点的附件名。
+    private struct AttachmentWalker: MarkupWalker {
+        var names: [String] = []
+
+        mutating func visitImage(_ image: Image) {
+            if let name = attachmentName(from: image.source ?? "") {
+                names.append(name)
+            }
+            descendInto(image)
+        }
+    }
+
     // MARK: - 块
 
     /// 把一个子节点转成块。行内节点在这个层级不会出现。

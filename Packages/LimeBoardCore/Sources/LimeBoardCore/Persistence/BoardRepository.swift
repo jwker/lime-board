@@ -255,7 +255,8 @@ public protocol BoardRepository: AnyObject {
     func backupDocuments(at date: Date) throws -> [BoardExportDocument]
 
     // 图片
-    /// 数据库里被引用的图片：卡片封面与看板背景的原图。待传集合按这个算。
+    /// 数据库里被引用的图片：卡片封面、看板背景的原图，以及描述与评论里引用的附件。
+    /// 待传集合与孤儿清理都按这个算。
     func referencedMedia() throws -> [ReferencedMedia]
 }
 

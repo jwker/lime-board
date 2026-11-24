@@ -825,12 +825,22 @@ public final class SwiftDataBoardRepository: BoardRepository {
         var result: [ReferencedMedia] = []
         var seen = Set<String>()
         for card in try context.fetch(FetchDescriptor<Card>()) {
-            guard let name = card.coverImageName, seen.insert(name).inserted else { continue }
-            result.append(ReferencedMedia(name: name, folder: .covers))
+            if let name = card.coverImageName, seen.insert(name).inserted {
+                result.append(ReferencedMedia(name: name, folder: .covers))
+            }
+            for name in MarkdownParser.attachmentNames(in: card.notes ?? "") where seen.insert(name).inserted {
+                result.append(ReferencedMedia(name: name, folder: .attachments))
+            }
         }
         for board in try context.fetch(FetchDescriptor<Board>()) {
-            guard let name = board.backgroundImageName, seen.insert(name).inserted else { continue }
-            result.append(ReferencedMedia(name: name, folder: .backgrounds))
+            if let name = board.backgroundImageName, seen.insert(name).inserted {
+                result.append(ReferencedMedia(name: name, folder: .backgrounds))
+            }
+        }
+        for comment in try context.fetch(FetchDescriptor<Comment>()) {
+            for name in MarkdownParser.attachmentNames(in: comment.body) where seen.insert(name).inserted {
+                result.append(ReferencedMedia(name: name, folder: .attachments))
+            }
         }
         return result
     }

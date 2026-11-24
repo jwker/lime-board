@@ -271,6 +271,44 @@ struct MarkdownImageBlockTests {
     }
 }
 
+@Suite("Markdown 附件引用")
+struct MarkdownAttachmentReferenceTests {
+
+    @Test("源文里的附件文件名按出现顺序取出")
+    func namesInOrder() {
+        let source = """
+        先看这张
+
+        ![图](a1b2c3d4.jpg)
+
+        还有 ![图](e5f6a7b8.jpg) 这一张
+        """
+        #expect(MarkdownParser.attachmentNames(in: source) == ["a1b2c3d4.jpg", "e5f6a7b8.jpg"])
+    }
+
+    @Test("没有图片引用的源文取不到任何名字")
+    func noImageReferences() {
+        #expect(MarkdownParser.attachmentNames(in: "只是一段文字").isEmpty)
+        #expect(MarkdownParser.attachmentNames(in: "").isEmpty)
+    }
+
+    @Test("外部地址与带目录的路径不算附件")
+    func nonAttachments() {
+        let source = """
+        ![图](https://example.com/a.png)
+
+        ![图](images/b.jpg)
+        """
+        #expect(MarkdownParser.attachmentNames(in: source).isEmpty)
+    }
+
+    @Test("同一张图引用两次各算一次，去重交给上层")
+    func repeatedReferences() {
+        let source = "![图](a1b2c3d4.jpg)\n\n![图](a1b2c3d4.jpg)"
+        #expect(MarkdownParser.attachmentNames(in: source) == ["a1b2c3d4.jpg", "a1b2c3d4.jpg"])
+    }
+}
+
 @Suite("Markdown 纯文本")
 struct MarkdownPlainTextTests {
 
