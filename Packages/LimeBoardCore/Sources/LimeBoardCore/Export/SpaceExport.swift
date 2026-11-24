@@ -109,17 +109,40 @@ public nonisolated enum SpaceExporter {
         return try decoder.decode(SpaceExportDocument.self, from: data)
     }
 
-    /// 导出物里出现的图片文件名清单，导入时用来核对缺哪些图。
-    public static func imageNames(in document: SpaceExportDocument) -> [String] {
-        var names: Set<String> = []
+    /// 导出物里出现的图片，带各自该去的目录：封面进 covers，背景进 backgrounds，
+    /// 描述与评论里的图进 attachments。
+    ///
+    /// 按「名字 + 目录」去重：同一张图既是封面又被评论引用时，两个目录各要一份，
+    /// 导入后两边的引用才都找得到文件。
+    static func imageReferences(in document: SpaceExportDocument) -> [ReferencedMedia] {
+        var result: [ReferencedMedia] = []
+        var seen: Set<ReferencedMedia> = []
+        func append(_ name: String, _ folder: ImageStore.Folder) {
+            let reference = ReferencedMedia(name: name, folder: folder)
+            guard seen.insert(reference).inserted else { return }
+            result.append(reference)
+        }
         for board in document.space.boards {
-            if let name = board.background.imageName { names.insert(name) }
+            if let name = board.background.imageName { append(name, .backgrounds) }
             for column in board.columns {
                 for card in column.cards {
-                    if let name = card.coverImageName { names.insert(name) }
+                    if let name = card.coverImageName { append(name, .covers) }
+                    for name in MarkdownParser.attachmentNames(in: card.notes) {
+                        append(name, .attachments)
+                    }
+                    for comment in card.comments {
+                        for name in MarkdownParser.attachmentNames(in: comment.body) {
+                            append(name, .attachments)
+                        }
+                    }
                 }
             }
         }
-        return names.sorted()
+        return result
+    }
+
+    /// 导出物里出现的图片文件名清单，导入前核对缺哪些图用它。
+    public static func imageNames(in document: SpaceExportDocument) -> [String] {
+        Array(Set(imageReferences(in: document).map(\.name))).sorted()
     }
 }

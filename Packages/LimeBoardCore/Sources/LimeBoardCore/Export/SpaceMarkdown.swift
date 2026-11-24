@@ -3,7 +3,7 @@ import Foundation
 /// 把导出的看板渲染成 Markdown，给人读。
 ///
 /// 一个看板一个文件。内容是完整的：结构、标题、描述、标签、清单、评论都写出来，
-/// 封面引用 `images/` 里的相对路径，所以这个文件夹拷到别处也能看图。
+/// 封面与描述、评论里的图都引用 `images/` 里的相对路径，所以这个文件夹拷到别处也能看图。
 public nonisolated enum SpaceMarkdownRenderer {
     /// 渲染一个看板。`imageFolder` 是图片目录在 Markdown 里的相对路径。
     public static func render(_ board: ExportBoard, imageFolder: String = "images") -> String {
@@ -76,7 +76,8 @@ public nonisolated enum SpaceMarkdownRenderer {
             lines.append("")
             // 描述存的是 Markdown 源文，直接写出去。
             // 逐行包引用会破坏嵌套结构，块级内容也就看不出层级了。
-            lines.append(card.notes)
+            // 图片引用是唯一的例外：源文里是裸文件名，导出文件里要指向 images 目录。
+            lines.append(rewritingAttachments(in: card.notes, imageFolder: imageFolder))
             lines.append("")
         }
 
@@ -99,7 +100,7 @@ public nonisolated enum SpaceMarkdownRenderer {
                 let edited = comment.isEdited ? "（已编辑）" : ""
                 // 评论正文也是 Markdown 源文。多行内容接在列表项后面时要缩进，
                 // 否则下一行会被当成新的列表项。
-                let body = comment.body
+                let body = rewritingAttachments(in: comment.body, imageFolder: imageFolder)
                     .components(separatedBy: "\n")
                     .enumerated()
                     .map { index, line in index == 0 ? line : "  \(line)" }
@@ -109,6 +110,14 @@ public nonisolated enum SpaceMarkdownRenderer {
             lines.append("")
         }
         return lines
+    }
+
+    /// 把源文里的附件引用改写成导出目录下的相对路径。外部地址与已经带目录的路径不动。
+    static func rewritingAttachments(in source: String, imageFolder: String) -> String {
+        MarkdownImageReferences.rewriting(in: source) { destination in
+            guard let name = MarkdownParser.attachmentName(from: destination) else { return nil }
+            return "\(imageFolder)/\(name)"
+        }
     }
 
     private static func doneCount(_ checklist: ExportChecklist) -> Int {

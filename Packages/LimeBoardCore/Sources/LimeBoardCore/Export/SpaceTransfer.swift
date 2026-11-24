@@ -42,11 +42,7 @@ public final class SpaceTransfer {
         var imageNames: Set<String> = []
         for name in SpaceExporter.imageNames(in: document) {
             guard imageNames.insert(name).inserted else { continue }
-            guard let store = imageStore else { continue }
-            let url = store.url(for: name, in: .covers)
-            let backgroundURL = store.url(for: name, in: .backgrounds)
-            let source = fileManager.fileExists(atPath: url.path) ? url : backgroundURL
-            guard let data = try? Data(contentsOf: source) else { continue }
+            guard let store = imageStore, let data = imageData(named: name, in: store) else { continue }
             images.append(ExportedImageFile(name: name, data: data))
         }
 
@@ -123,28 +119,31 @@ public final class SpaceTransfer {
         // 图片先落库。文件名是内容哈希，落库后名字会变，所以要记住新旧对应。
         var imageNames: [String: String] = [:]
         var missingImages: [String] = []
-        for (name, folder) in imageFolders(in: document) {
-            guard available.contains(name) else {
-                missingImages.append(name)
-                continue
-            }
-            guard let store = imageStore else {
-                missingImages.append(name)
-                continue
-            }
-            let url = imageFolder.appending(path: name, directoryHint: .notDirectory)
-            guard let data = try? Data(contentsOf: url) else {
+        for reference in SpaceExporter.imageReferences(in: document) {
+            let name = reference.name
+            guard available.contains(name),
+                  let store = imageStore,
+                  let data = try? Data(contentsOf: imageFolder.appending(path: name, directoryHint: .notDirectory))
+            else {
                 missingImages.append(name)
                 continue
             }
             do {
-                let stored = try store.saveOriginal(data, in: folder)
-                try? store.saveThumbnail(data, name: stored.name)
+                let stored = try store.saveOriginal(data, in: reference.folder)
+                switch reference.folder {
+                case .covers:
+                    try? store.saveThumbnail(data, name: stored.name)
+                case .backgrounds:
+                    try? store.saveBlurredBackground(data, name: stored.name)
+                case .thumbnails, .attachments:
+                    break
+                }
                 imageNames[name] = stored.name
             } catch {
                 missingImages.append(name)
             }
         }
+        missingImages = Array(Set(missingImages)).sorted()
 
         let spaceName = uniqueSpaceName(document.space.name)
         let spaceID = try repository.createSpace(name: spaceName)
@@ -206,7 +205,7 @@ public final class SpaceTransfer {
             for card in column.cards {
                 let cardID = try repository.createCard(title: card.title, in: columnID)
                 cardCount += 1
-                try repository.setNotes(card.notes, of: cardID)
+                try repository.setNotes(replacingAttachmentNames(in: card.notes, with: imageNames), of: cardID)
                 try repository.setDueDate(card.dueDate, of: cardID)
                 if card.isCompleted {
                     try repository.toggleCompleted(cardID)
@@ -228,30 +227,40 @@ public final class SpaceTransfer {
                     }
                 }
                 for comment in card.comments {
-                    try repository.addComment(to: cardID, body: comment.body)
+                    try repository.addComment(
+                        to: cardID,
+                        body: replacingAttachmentNames(in: comment.body, with: imageNames)
+                    )
                 }
             }
         }
         return cardCount
     }
 
-    /// 导出物里的图片按用途分开：封面进 covers 目录，背景图进 backgrounds 目录。
-    private func imageFolders(in document: SpaceExportDocument) -> [(String, ImageStore.Folder)] {
-        var result: [(String, ImageStore.Folder)] = []
-        var seen: Set<String> = []
-        for board in document.space.boards {
-            if let name = board.background.imageName, seen.insert(name).inserted {
-                result.append((name, .backgrounds))
-            }
-            for column in board.columns {
-                for card in column.cards {
-                    if let name = card.coverImageName, seen.insert(name).inserted {
-                        result.append((name, .covers))
-                    }
-                }
+    /// 按名字在图片仓库里找原图。
+    ///
+    /// 名字是内容哈希，同一张图可能既是封面又被评论引用，所以按目录逐个试，
+    /// 取第一个找得到的：封面、背景、附件。
+    private func imageData(named name: String, in store: ImageStore) -> Data? {
+        for folder in [ImageStore.Folder.covers, .backgrounds, .attachments] {
+            let url = store.url(for: name, in: folder)
+            if fileManager.fileExists(atPath: url.path), let data = try? Data(contentsOf: url) {
+                return data
             }
         }
-        return result
+        return nil
+    }
+
+    /// 把源文里的附件名换成落库后的名字。
+    ///
+    /// 落库会重编码成 JPEG，名字是内容哈希，所以导出的名字与本机的名字可能差一个哈希；
+    /// 名字没变就不动。
+    private func replacingAttachmentNames(in source: String, with imageNames: [String: String]) -> String {
+        MarkdownImageReferences.rewriting(in: source) { destination in
+            guard let name = MarkdownParser.attachmentName(from: destination),
+                  let local = imageNames[name], local != name else { return nil }
+            return local
+        }
     }
 
     /// 在文件夹里找那份 JSON。给的是文件夹就找里面的，给的是 JSON 就直接用。
