@@ -10,6 +10,8 @@ public struct MarkdownView: View {
     private let blocks: [MarkdownBlock]
     /// 正文的文本样式。标题按它往上加一级。
     private let baseStyle: Font.TextStyle
+    /// 图片块里的附件从这里取。没注入时画占位块。
+    @Environment(\.mediaImages) private var mediaImages
 
     public init(_ source: String, baseStyle: Font.TextStyle = .body) {
         self.blocks = MarkdownParser.parse(source)
@@ -56,6 +58,8 @@ public struct MarkdownView: View {
             return AnyView(listView(ordered: ordered, items: items, level: 0))
         case .table(let header, let rows, let alignments):
             return AnyView(tableView(header: header, rows: rows, alignments: alignments))
+        case .image(let name, let alt):
+            return AnyView(imageView(name: name, alt: alt))
         case .rule:
             return AnyView(Divider().padding(.vertical, 2))
         }
@@ -106,6 +110,36 @@ public struct MarkdownView: View {
                 .padding(10)
         }
         .background(Palette.detailWash, in: RoundedRectangle(cornerRadius: Metrics.corner))
+    }
+
+    /// 图片块：铺满宽度、按原始比例，圆角与代码块一致。
+    ///
+    /// 附件还没到本机时画占位块，不画空白：评论里的图缺了会让人以为作者只写了几个字。
+    private func imageView(name: String, alt: String) -> some View {
+        Group {
+            if let image = mediaImages?.attachmentImage(named: name) {
+                image
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxWidth: .infinity)
+                    .clipShape(RoundedRectangle(cornerRadius: Metrics.corner))
+                    .accessibilityLabel(alt.isEmpty ? "图片" : alt)
+                    .accessibilityIdentifier("markdown-image")
+            } else {
+                VStack(spacing: 6) {
+                    Image(systemName: "photo")
+                        .font(.title3)
+                    Text("图片未同步")
+                        .font(.footnote)
+                }
+                .foregroundStyle(Palette.detailInk3)
+                .frame(maxWidth: .infinity)
+                .frame(height: 120)
+                .background(Palette.detailWash, in: RoundedRectangle(cornerRadius: Metrics.corner))
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("markdown-image-missing")
+            }
+        }
     }
 
     /// 列表。嵌套靠缩进表示。

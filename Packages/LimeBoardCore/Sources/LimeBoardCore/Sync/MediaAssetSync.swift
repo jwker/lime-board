@@ -126,7 +126,7 @@ public final class MediaAssetSync {
                 try store.saveThumbnail(data, name: name)
             case .backgrounds:
                 try store.saveBlurredBackground(data, name: name)
-            case .thumbnails:
+            case .thumbnails, .attachments:
                 break
             }
         }.value

@@ -8,6 +8,11 @@ public nonisolated struct ImageStore: Sendable {
         case covers
         case backgrounds
         case thumbnails
+        /// 描述与评论里的图片。只存原图，不派生缩略图与模糊底图。
+        case attachments
+
+        /// 仓库会读写的全部目录。新增用途时要同时加进来，孤儿清理、清空与目录统计才不会漏掉。
+        static let all: [Folder] = [.covers, .backgrounds, .thumbnails, .attachments]
     }
 
     public struct StoredImage: Hashable, Sendable {
@@ -41,7 +46,7 @@ public nonisolated struct ImageStore: Sendable {
     }
 
     public func prepare() throws {
-        for folder in [Folder.covers, .backgrounds, .thumbnails] {
+        for folder in Folder.all {
             try fileManager.createDirectory(at: directory(folder), withIntermediateDirectories: true)
         }
     }
@@ -114,7 +119,7 @@ public nonisolated struct ImageStore: Sendable {
         }
 
         var removed = 0
-        for folder in [Folder.covers, .backgrounds, .thumbnails] {
+        for folder in Folder.all {
             let directoryURL = directory(folder)
             guard let contents = try? fileManager.contentsOfDirectory(
                 at: directoryURL,
@@ -133,13 +138,13 @@ public nonisolated struct ImageStore: Sendable {
         return removed
     }
 
-    /// 删掉本机全部图片：封面、背景、缩略图三个目录里的文件都清空。
+    /// 删掉本机全部图片：封面、背景、缩略图、附件四个目录里的文件都清空。
     ///
     /// 给「清空本机数据」用。清完目录还在，只是空的。
     @discardableResult
     public func removeAll() throws -> Int {
         var removed = 0
-        for folder in [Folder.covers, .backgrounds, .thumbnails] {
+        for folder in Folder.all {
             let directoryURL = directory(folder)
             guard let contents = try? fileManager.contentsOfDirectory(
                 at: directoryURL,
@@ -156,7 +161,7 @@ public nonisolated struct ImageStore: Sendable {
 
     public func totalBytes() throws -> Int64 {
         var total: Int64 = 0
-        for folder in [Folder.covers, .backgrounds, .thumbnails] {
+        for folder in Folder.all {
             guard let contents = try? fileManager.contentsOfDirectory(
                 at: directory(folder),
                 includingPropertiesForKeys: [.fileSizeKey]

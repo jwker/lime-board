@@ -17,6 +17,10 @@ public nonisolated enum MarkdownBlock: Sendable, Equatable {
     case list(ordered: Bool, items: [MarkdownListItem])
     /// 表格。表头固定一行。
     case table(header: [MarkdownInline], rows: [[MarkdownInline]], alignments: [MarkdownColumnAlignment])
+    /// 图片。`name` 是附件目录里的文件名，`alt` 是源文里写的替代文字。
+    ///
+    /// 只有独占一段的图片引用变成这一块；与文字同一段的图片按替代文字处理。
+    case image(name: String, alt: String)
     /// 分隔线。
     case rule
 }

@@ -195,6 +195,82 @@ struct MarkdownParserTests {
     }
 }
 
+@Suite("Markdown 图片块")
+struct MarkdownImageBlockTests {
+
+    @Test("独占一段的图片引用解析成图片块")
+    func standaloneImage() {
+        let blocks = MarkdownParser.parse("![图](a1b2c3d4.jpg)")
+        #expect(blocks == [.image(name: "a1b2c3d4.jpg", alt: "图")])
+    }
+
+    @Test("前后有空行时仍旧是图片块")
+    func imageBetweenParagraphs() {
+        let blocks = MarkdownParser.parse("先说一句\n\n![图](a1b2c3d4.jpg)\n\n再补一句")
+        #expect(blocks.count == 3)
+        #expect(blocks[1] == .image(name: "a1b2c3d4.jpg", alt: "图"))
+    }
+
+    @Test("多张图各自独占一段时依次成块")
+    func severalImages() {
+        let blocks = MarkdownParser.parse("![图](a.jpg)\n\n![图](b.jpg)")
+        #expect(blocks == [.image(name: "a.jpg", alt: "图"), .image(name: "b.jpg", alt: "图")])
+    }
+
+    @Test("与文字同一段的图片按替代文字处理")
+    func inlineImage() {
+        let blocks = MarkdownParser.parse("看这张 ![图](a.jpg) 就够了")
+        guard case .paragraph(let content) = blocks[0] else {
+            Issue.record("应该是段落")
+            return
+        }
+        #expect(content.plainText == "看这张 图 就够了")
+    }
+
+    @Test("两张图挤在一段里时不是图片块")
+    func twoImagesInOneParagraph() {
+        let blocks = MarkdownParser.parse("![图](a.jpg)\n![图](b.jpg)")
+        guard case .paragraph(let content) = blocks[0] else {
+            Issue.record("两行之间没有空行，应该是同一段落")
+            return
+        }
+        #expect(content.plainText == "图\n图")
+    }
+
+    @Test("外部地址的图片不是附件，按替代文字处理")
+    func externalImage() {
+        let blocks = MarkdownParser.parse("![图](https://example.com/a.png)")
+        guard case .paragraph(let content) = blocks[0] else {
+            Issue.record("外部地址不该变成图片块")
+            return
+        }
+        #expect(content.plainText == "图")
+    }
+
+    @Test("带目录的路径不是本机附件")
+    func pathImage() {
+        let blocks = MarkdownParser.parse("![图](images/a.jpg)")
+        guard case .paragraph(let content) = blocks[0] else {
+            Issue.record("带目录的路径不该变成图片块")
+            return
+        }
+        #expect(content.plainText == "图")
+    }
+
+    @Test("图片块在纯文本里没有对应文字")
+    func imagePlainText() {
+        #expect(MarkdownParser.plainText(of: "![图](a.jpg)") == "")
+    }
+
+    @Test("附件名只接受裸文件名")
+    func attachmentName() {
+        #expect(MarkdownParser.attachmentName(from: "a1b2c3d4.jpg") == "a1b2c3d4.jpg")
+        #expect(MarkdownParser.attachmentName(from: "images/a.jpg") == nil)
+        #expect(MarkdownParser.attachmentName(from: "https://example.com/a.png") == nil)
+        #expect(MarkdownParser.attachmentName(from: "") == nil)
+    }
+}
+
 @Suite("Markdown 纯文本")
 struct MarkdownPlainTextTests {
 

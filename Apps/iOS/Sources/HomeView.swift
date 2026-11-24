@@ -222,6 +222,8 @@ struct HomeView: View {
             Text(exportError ?? "")
         }
         .environment(\.locale, Locale(identifier: "zh_Hans_CN"))
+        // 描述与评论里的图靠它取附件，弹窗、详情页都从根上继承。
+        .environment(\.mediaImages, model.images)
         .undoToast(undoPrompt) { outcome in
             if case .restored = outcome { reload() }
         }

@@ -48,6 +48,19 @@ public nonisolated enum MarkdownParser {
         return false
     }
 
+    // MARK: - 附件
+
+    /// 图片引用的目标是不是本机附件：是就返回文件名，不是返回 `nil`。
+    ///
+    /// 源文里只写裸文件名（见 ADR-0019）：带目录的路径是导出文件里的写法，
+    /// 带协议的地址是外部图片。两者都不在本机附件目录里。
+    public static func attachmentName(from destination: String) -> String? {
+        let name = destination.trimmingCharacters(in: .whitespaces)
+        guard !name.isEmpty else { return nil }
+        guard !name.contains(where: { "/:#? ".contains($0) }) else { return nil }
+        return name
+    }
+
     // MARK: - 块
 
     /// 把一个子节点转成块。行内节点在这个层级不会出现。
@@ -56,6 +69,10 @@ public nonisolated enum MarkdownParser {
             return [.heading(level: heading.level, content: inline(from: heading))]
         }
         if let paragraph = markup as? Paragraph {
+            // 独占一段的图片引用是一块图片；段落里还有别的内联节点时走行内那条路。
+            if let image = soleImage(in: paragraph), let name = attachmentName(from: image.source ?? "") {
+                return [.image(name: name, alt: altText(of: image))]
+            }
             return [.paragraph(inline(from: paragraph))]
         }
         if let quote = markup as? BlockQuote {
@@ -87,6 +104,23 @@ public nonisolated enum MarkdownParser {
             return [.rule]
         }
         return []
+    }
+
+    /// 段落里只有一张图片时返回它，否则返回 `nil`。
+    ///
+    /// 空白文字节点不算内容：`![图](a.jpg)` 前后多打的空格不该让它从图片块掉回段落。
+    private static func soleImage(in paragraph: Paragraph) -> Image? {
+        let meaningful = paragraph.children.filter { child in
+            guard let text = child as? Text else { return true }
+            return !text.string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+        guard meaningful.count == 1, let image = meaningful.first as? Image else { return nil }
+        return image
+    }
+
+    /// 图片的替代文字。图片节点里的文字节点拼起来就是它。
+    private static func altText(of image: Image) -> String {
+        image.children.compactMap { ($0 as? Text)?.string }.joined()
     }
 
     /// 容器里的子块。列表项、引用块这类容器用它取自己的内容。
@@ -158,9 +192,8 @@ public nonisolated enum MarkdownParser {
                 // 段内单个换行渲染成换行，不是空格。见 ADR-0014。
                 append("\n", to: &runs, style: style)
             } else if let image = child as? Image {
-                // 图片没有对应的存放位置，显示替代文本。
-                let alt = image.children.compactMap { ($0 as? Text)?.string }.joined()
-                append(alt, to: &runs, style: style)
+                // 图片没有对应的存放位置，显示替代文字。
+                append(altText(of: image), to: &runs, style: style)
             } else if let html = child as? InlineHTML {
                 append(html.rawHTML, to: &runs, style: style)
             } else {
@@ -192,6 +225,9 @@ public nonisolated enum MarkdownParser {
             return blocks.map(plainText(of:)).joined(separator: "\n")
         case .code(_, let code):
             return code
+        case .image:
+            // 图片块在纯文本里没有对应文字：图里的内容取不到。
+            return ""
         case .list(_, let items):
             return items.map { item in
                 item.blocks.map(plainText(of:)).joined(separator: "\n")

@@ -88,6 +88,31 @@ final class MarkdownEditingTests: XCTestCase {
         XCTAssertFalse(app.textViews.firstMatch.exists, "发送后编辑器应该关闭")
     }
 
+    /// 源文里有图片引用、附件目录里没有这个文件时，评论里应该出现占位块。
+    func testMissingCommentImageShowsPlaceholder() throws {
+        let app = launch()
+        openCardWithDescription(app)
+
+        let write = app.descendants(matching: .any)["comment-field"]
+        XCTAssertTrue(write.waitForExistence(timeout: 10), "详情页应该有写评论的入口")
+        write.tap()
+
+        let editor = app.textViews.firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 10), "评论编辑器应该有源文输入框")
+        // 引用一个不存在的附件：被引用的名字本身就是裸文件名，解析成图片块。
+        editor.typeText("![x](nosuchimage.jpg)")
+        sleep(1)
+
+        let send = app.buttons["发送"]
+        XCTAssertTrue(send.waitForExistence(timeout: 5))
+        send.tap()
+        sleep(2)
+
+        let placeholder = app.descendants(matching: .any)["markdown-image-missing"]
+        XCTAssertTrue(placeholder.waitForExistence(timeout: 10), "缺图时评论里应该有占位块")
+        XCTAssertTrue(app.staticTexts["图片未同步"].exists, "占位块上应该写着图片未同步")
+    }
+
     func testToolbarWrapsSelectionWithMarkdown() throws {
         let app = launch()
         openCardWithDescription(app)

@@ -87,6 +87,56 @@ struct ImageStoreTests {
         #expect(store.exists(ImageStore.derivedNames(for: stored.name)[0], in: .thumbnails))
     }
 
+    @Test("附件目录存原图，同一张图存两次只有一个文件")
+    func attachmentsDeduplicate() throws {
+        let store = makeTemporaryImageStore()
+        defer { try? FileManager.default.removeItem(at: store.root) }
+
+        let data = makeTestImageData(width: 900, height: 600)
+        let first = try store.saveOriginal(data, in: .attachments)
+        let second = try store.saveOriginal(data, in: .attachments)
+
+        #expect(first.name == second.name)
+        #expect(store.exists(first.name, in: .attachments))
+        #expect(store.directory(.attachments).lastPathComponent == "attachments")
+        let files = try FileManager.default.contentsOfDirectory(atPath: store.directory(.attachments).path)
+        #expect(files.count == 1)
+        // 附件只存原图，不派生缩略图与模糊底图。
+        #expect(!store.exists(ImageStore.derivedNames(for: first.name)[0], in: .thumbnails))
+        #expect(!store.exists(ImageStore.derivedNames(for: first.name)[1], in: .thumbnails))
+    }
+
+    @Test("孤儿清理不删被引用的附件，删掉没人引用的")
+    func attachmentOrphans() throws {
+        let store = makeTemporaryImageStore()
+        defer { try? FileManager.default.removeItem(at: store.root) }
+
+        let keep = try store.saveOriginal(makeTestImageData(width: 400, height: 300), in: .attachments)
+        let drop = try store.saveOriginal(
+            makeTestImageData(width: 400, height: 300, red: 0.1, green: 0.2, blue: 0.9),
+            in: .attachments
+        )
+
+        let removed = try store.removeOrphans(referenced: [keep.name], olderThan: 0)
+        #expect(removed == 1)
+        #expect(store.exists(keep.name, in: .attachments))
+        #expect(!store.exists(drop.name, in: .attachments))
+    }
+
+    @Test("清空本机图片时附件也清掉，占用一起算")
+    func removeAllClearsAttachments() throws {
+        let store = makeTemporaryImageStore()
+        defer { try? FileManager.default.removeItem(at: store.root) }
+
+        _ = try store.saveOriginal(makeTestImageData(width: 400, height: 300), in: .attachments)
+        #expect(try store.totalBytes() > 0)
+
+        #expect(try store.removeAll() == 1)
+        let files = try FileManager.default.contentsOfDirectory(atPath: store.directory(.attachments).path)
+        #expect(files.isEmpty)
+        #expect(try store.totalBytes() == 0)
+    }
+
     @Test("保留期内不清理")
     func retainsRecentOrphans() throws {
         let store = makeTemporaryImageStore()

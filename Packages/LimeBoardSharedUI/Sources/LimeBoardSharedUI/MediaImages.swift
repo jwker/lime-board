@@ -52,6 +52,11 @@ public final class MediaImages {
         image(named: name, in: .covers)
     }
 
+    /// 描述与评论里的附件原图。铺满宽度也用原图：长边 2048 的截图缩一半也看得清。
+    public func attachmentImage(named name: String) -> Image? {
+        image(named: name, in: .attachments)
+    }
+
     private func image(named name: String, in folder: ImageStore.Folder) -> Image? {
         // 读一下 revision，让调用方的 body 建立依赖。
         _ = revision
@@ -95,6 +100,11 @@ typealias PlatformImage = UIImage
 #else
 typealias PlatformImage = NSImage
 #endif
+
+extension EnvironmentValues {
+    /// 描述与评论里插图时的取图来源。由应用根注入；没注入时图片块画占位块。
+    @Entry public var mediaImages: MediaImages? = nil
+}
 
 extension Image {
     init(platformImage: PlatformImage) {
