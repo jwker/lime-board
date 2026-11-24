@@ -17,11 +17,8 @@ public struct CardDetailView: View {
     private let attachments: MarkdownAttachments?
     /// 远端变化计数。变化时保留草稿地重读。
     private let refreshToken: Int
-    /// 封面放大预览是否打开。
-    @State private var isPreviewingCover = false
-    /// 预览里的缩放倍数与位移。
-    @State private var previewScale: CGFloat = 1
-    @State private var previewOffset: CGSize = .zero
+    /// 正在整页看的那张图。`nil` 表示没有在看。
+    @State private var previewTarget: PreviewTarget?
     /// 封面比例。与列表里的卡片正面同一套规则：宽版 9:16，方形 1:1。
     private var coverRatio: CGFloat {
         model.detail?.coverAspect == .square ? 1 : 9.0 / 16.0
@@ -79,7 +76,7 @@ public struct CardDetailView: View {
                 ToolbarItem(placement: .principal) { navigationTitle }
                 ToolbarItem(placement: .primaryAction) { moreMenu }
             }
-            .overlay { coverPreview }
+            .overlay { imagePreview }
     }
 
     /// 导航栏标题：看板名与当前列。
@@ -188,11 +185,6 @@ public struct CardDetailView: View {
         }
     }
 
-    /// 页面底色：浅灰。内容区块是白的，靠明度差分出层次。
-    private var pageBackground: Color {
-        Palette.detailPage
-    }
-
     // MARK: - 卡片正面
 
     /// 顶部那张卡：跟列里看到的是同一张脸，只是标题可以改。
@@ -236,7 +228,7 @@ public struct CardDetailView: View {
                     .frame(width: coverWidth, height: coverWidth * coverRatio)
                     .clipped()
                     .contentShape(Rectangle())
-                    .onTapGesture { isPreviewingCover = true }
+                    .onTapGesture { previewTarget = .cover }
                     .accessibilityLabel("封面图片")
                     .accessibilityHint("点按放大预览")
                     .accessibilityIdentifier("cover-image")
@@ -393,7 +385,7 @@ public struct CardDetailView: View {
     private var descriptionBlock: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let notes = model.detail?.notes, !notes.isEmpty {
-                MarkdownView(notes, baseStyle: .callout)
+                MarkdownView(notes, baseStyle: .callout) { previewTarget = .attachment($0) }
                     .padding(.trailing, 34)
             } else {
                 Text("添加描述")
@@ -439,7 +431,7 @@ public struct CardDetailView: View {
     /// 一条评论。
     private func commentRow(_ comment: CommentSummary) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            MarkdownView(comment.body, baseStyle: .callout)
+            MarkdownView(comment.body, baseStyle: .callout) { previewTarget = .attachment($0) }
             HStack(spacing: 6) {
                 Text(CardDateFormat.relative(comment.createdAt))
                 if comment.isEdited { Text("已编辑") }
@@ -516,65 +508,32 @@ public struct CardDetailView: View {
         .accessibilityIdentifier(identifier)
     }
 
-    /// 封面预览：整页盖住，图片按原始比例放到最大，点任意处关闭。
+    /// 正在整页看的是哪张图。
+    private enum PreviewTarget: Equatable {
+        /// 卡片封面。
+        case cover
+        /// 描述或评论里的附件，按文件名认。
+        case attachment(String)
+    }
+
+    /// 整页看图：封面与附件共用一份，观感一致。
     ///
     /// 用原图而不是缩略图：缩略图最长边 600，放大看是糊的。
+    /// 附件取不到时不盖任何东西，免得打开一个空白页面。
     @ViewBuilder
-    private var coverPreview: some View {
-        if isPreviewingCover, let image = model.coverOriginalImage ?? model.coverImage {
-            ZStack {
-                // 白底看图，跟详情页的底板一致。
-                pageBackground
-                    .ignoresSafeArea()
-                image.resizable()
-                    .scaledToFit()
-                    .padding(28)
-                    .scaleEffect(previewScale)
-                    .offset(previewOffset)
-                    .gesture(previewGesture)
-                VStack {
-                    HStack {
-                        Spacer()
-                        SheetCircleButton(systemImage: "xmark", title: "关闭") {
-                            closePreview()
-                        }
-                        .accessibilityIdentifier("cover-preview-close")
-                    }
-                    Spacer()
-                }
-                .padding(16)
+    private var imagePreview: some View {
+        switch previewTarget {
+        case .cover:
+            if let image = model.coverOriginalImage ?? model.coverImage {
+                ImagePreview(image: image, identifier: "cover-preview") { previewTarget = nil }
             }
-            .contentShape(Rectangle())
-            .onTapGesture { closePreview() }
-            .accessibilityIdentifier("cover-preview")
+        case .attachment(let name):
+            if let image = model.attachmentImage(named: name) {
+                ImagePreview(image: image, identifier: "image-preview") { previewTarget = nil }
+            }
+        case nil:
+            EmptyView()
         }
-    }
-
-    /// 预览的手势：双指缩放，放大后可以拖动。
-    private var previewGesture: some Gesture {
-        SimultaneousGesture(
-            MagnifyGesture()
-                .onChanged { value in
-                    previewScale = min(max(value.magnification, 1), 4)
-                }
-                .onEnded { _ in
-                    if previewScale <= 1 { previewOffset = .zero }
-                },
-            DragGesture()
-                .onChanged { value in
-                    guard previewScale > 1 else { return }
-                    previewOffset = value.translation
-                }
-                .onEnded { _ in
-                    if previewScale <= 1 { previewOffset = .zero }
-                }
-        )
-    }
-
-    private func closePreview() {
-        isPreviewingCover = false
-        previewScale = 1
-        previewOffset = .zero
     }
 
     // MARK: - 菜单与输入

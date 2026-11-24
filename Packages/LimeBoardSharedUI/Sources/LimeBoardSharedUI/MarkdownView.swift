@@ -12,15 +12,27 @@ public struct MarkdownView: View {
     private let baseStyle: Font.TextStyle
     /// 图片块里的附件从这里取。没注入时画占位块。
     @Environment(\.mediaImages) private var mediaImages
+    /// 点了某张图。给文件名，调用方决定怎么放大。
+    private let onImageTap: ((String) -> Void)?
 
-    public init(_ source: String, baseStyle: Font.TextStyle = .body) {
+    public init(
+        _ source: String,
+        baseStyle: Font.TextStyle = .body,
+        onImageTap: ((String) -> Void)? = nil
+    ) {
         self.blocks = MarkdownParser.parse(source)
         self.baseStyle = baseStyle
+        self.onImageTap = onImageTap
     }
 
-    public init(blocks: [MarkdownBlock], baseStyle: Font.TextStyle = .body) {
+    public init(
+        blocks: [MarkdownBlock],
+        baseStyle: Font.TextStyle = .body,
+        onImageTap: ((String) -> Void)? = nil
+    ) {
         self.blocks = blocks
         self.baseStyle = baseStyle
+        self.onImageTap = onImageTap
     }
 
     public var body: some View {
@@ -123,7 +135,10 @@ public struct MarkdownView: View {
                     .scaledToFit()
                     .frame(maxWidth: .infinity)
                     .clipShape(RoundedRectangle(cornerRadius: Metrics.corner))
+                    .contentShape(Rectangle())
+                    .onTapGesture { onImageTap?(name) }
                     .accessibilityLabel(alt.isEmpty ? "图片" : alt)
+                    .accessibilityHint(onImageTap == nil ? "" : "点按放大预览")
                     .accessibilityIdentifier("markdown-image")
             } else {
                 VStack(spacing: 6) {

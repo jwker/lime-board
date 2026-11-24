@@ -142,6 +142,13 @@ final class MarkdownEditingTests: XCTestCase {
         let placeholder = app.descendants(matching: .any)["markdown-image-missing"]
         XCTAssertTrue(placeholder.waitForExistence(timeout: 10), "缺图时评论里应该有占位块")
         XCTAssertTrue(app.staticTexts["图片未同步"].exists, "占位块上应该写着图片未同步")
+
+        // 占位块不是图，点它不该打开一个空白的全屏页面。
+        placeholder.tap()
+        XCTAssertFalse(
+            app.descendants(matching: .any)["image-preview"].firstMatch.waitForExistence(timeout: 2),
+            "占位块不该打开预览"
+        )
     }
 
     /// 点工具栏的「插入图片」之后，源文里出现一段图片引用，预览里画出图片。
@@ -272,6 +279,80 @@ final class MarkdownEditingTests: XCTestCase {
         let button = app.descendants(matching: .any)["paste-image"]
         XCTAssertTrue(button.waitForExistence(timeout: 5), "工具栏应该有粘贴入口")
         XCTAssertFalse(button.isEnabled, "剪贴板里没图时粘贴入口应该不可用")
+    }
+
+
+    // MARK: - 点图放大
+
+    /// 点评论里的图：整页打开预览，点任意处关掉。
+    func testTappingCommentImageOpensPreview() throws {
+        putImageOnPasteboard()
+        let app = launch()
+        openCardWithDescription(app)
+
+        // 先粘一条带图的评论。
+        let write = app.descendants(matching: .any)["comment-field"]
+        XCTAssertTrue(write.waitForExistence(timeout: 10), "详情页应该有写评论的入口")
+        write.tap()
+        let editor = app.textViews.firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 10), "评论编辑器应该有源文输入框")
+        pasteFromEditMenu(app, editor)
+        sleep(5)
+        let send = app.buttons["发送"]
+        XCTAssertTrue(send.waitForExistence(timeout: 5))
+        send.tap()
+        sleep(3)
+
+        let image = app.descendants(matching: .any)["markdown-image"]
+        XCTAssertTrue(image.waitForExistence(timeout: 10), "评论里的图应该渲染成图片")
+        image.tap()
+
+        let preview = app.descendants(matching: .any)["image-preview"].firstMatch
+        XCTAssertTrue(preview.waitForExistence(timeout: 5), "点图应该整页打开预览")
+        XCTAssertTrue(app.buttons["关闭"].firstMatch.exists, "预览里应该有圆形关闭按钮")
+
+        // 点任意处关闭。
+        preview.tap()
+        XCTAssertTrue(preview.waitForNonExistence(timeout: 5), "点一下预览应该关掉")
+    }
+
+    /// 描述里的图点开也是同一份预览：白底、按比例、点任意处关掉。
+    func testTappingDescriptionImageOpensPreview() throws {
+        putImageOnPasteboard()
+        let app = launch()
+        let editor = openDescriptionEditor(app)
+        pasteFromEditMenu(app, editor)
+        sleep(5)
+        app.buttons["完成"].tap()
+        sleep(3)
+
+        let image = app.descendants(matching: .any)["markdown-image"].firstMatch
+        XCTAssertTrue(image.waitForExistence(timeout: 10), "描述里的图应该渲染成图片")
+        image.tap()
+
+        let preview = app.descendants(matching: .any)["image-preview"].firstMatch
+        XCTAssertTrue(preview.waitForExistence(timeout: 5), "点描述里的图也应该整页打开预览")
+        preview.tap()
+        XCTAssertTrue(preview.waitForNonExistence(timeout: 5), "点一下预览应该关掉")
+    }
+
+    /// 封面预览走的是同一个视图，改完之后仍旧能点开、能关掉。
+    func testCoverPreviewStillOpens() throws {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-syncProfile", "local", "-resetStore", "-seedDemo", "-seedImages", "-openFirstBoard"
+        ]
+        app.launch()
+        openCardWithDescription(app)
+
+        let cover = app.descendants(matching: .any)["cover-image"]
+        XCTAssertTrue(cover.waitForExistence(timeout: 10), "这张卡片应该有封面")
+        cover.tap()
+
+        let preview = app.descendants(matching: .any)["cover-preview"].firstMatch
+        XCTAssertTrue(preview.waitForExistence(timeout: 5), "点封面应该整页打开预览")
+        preview.tap()
+        XCTAssertTrue(preview.waitForNonExistence(timeout: 5), "点一下预览应该关掉")
     }
 
     func testToolbarWrapsSelectionWithMarkdown() throws {
