@@ -386,15 +386,13 @@ public struct CardDetailView: View {
         VStack(alignment: .leading, spacing: 0) {
             if let notes = model.detail?.notes, !notes.isEmpty {
                 MarkdownView(notes, baseStyle: .callout) { previewTarget = .attachment($0) }
-                    .padding(.trailing, 34)
             } else {
                 Text("添加描述")
                     .font(.callout)
                     .foregroundStyle(Palette.detailInk3)
-                    .padding(.trailing, 34)
             }
         }
-        .padding(14)
+        .detailBlockPadding()
         .overlay(alignment: .topTrailing) {
             menuButton(identifier: "notes-menu") {
                 Button("编辑") {
@@ -438,9 +436,8 @@ public struct CardDetailView: View {
             }
             .font(.caption2)
             .foregroundStyle(Palette.detailInk3)
-            .padding(.trailing, 34)
         }
-        .padding(14)
+        .detailBlockPadding()
         .overlay(alignment: .topTrailing) {
             menuButton(identifier: "comment-menu") {
                 Button("编辑") { beginEditing(comment) }
@@ -575,6 +572,13 @@ public struct CardDetailView: View {
 /// 不是页面底色（浅色下是白、深色下是黑）。浅色下系统背景跟白底块一样，
 /// 缝就白搭了；深色下碰巧差得开，看着像是对的。
 private extension View {
+    /// 详情页区块的内边距。顶部留出右上角菜单那一条，内容从菜单下面开始。
+    func detailBlockPadding() -> some View {
+        padding(.horizontal, Metrics.detailBlockPadding)
+            .padding(.top, Metrics.detailMenuBand)
+            .padding(.bottom, Metrics.detailBlockPadding)
+    }
+
     func whiteBlock(gap: Bool) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             self

@@ -70,11 +70,17 @@ struct CardDetailPage: View {
     }
 
     /// 把编辑器里选的图存进附件目录，并排一次上传。上传失败不影响本机显示。
+    ///
+    /// 缩放与编码放到后台线程：一张大图要几秒，压在主线程上界面会卡住，连「正在插入图片」都画不出来。
+    /// 上传不在这里等：存盘之后立刻返回文件名，传不传得上去不影响本机显示。
     private func storeAttachment(_ data: Data) async -> String? {
-        guard let store = model.imageStore,
-              let original = try? store.saveOriginal(data, in: .attachments) else { return nil }
-        await model.mediaQueue?.uploadNow(name: original.name, folder: .attachments)
-        return original.name
+        guard let store = model.imageStore else { return nil }
+        let stored = await Task.detached(priority: .userInitiated) {
+            try? store.saveOriginal(data, in: .attachments)
+        }.value
+        guard let stored else { return nil }
+        Task { await model.mediaQueue?.uploadNow(name: stored.name, folder: .attachments) }
+        return stored.name
     }
 
     private func applyCover(from item: PhotosPickerItem, to detailModel: CardDetailModel) async {

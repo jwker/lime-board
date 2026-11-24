@@ -28,6 +28,8 @@ public struct MarkdownEditor: View {
     @State private var pickedImageItems: [PhotosPickerItem] = []
     /// 剪贴板里有没有图。粘贴入口靠它决定可不可用。
     @State private var hasClipboardImage = false
+    /// 正在把图存进附件目录。缩放加编码要几秒，界面上得给个交代。
+    @State private var isStoringImages = false
     /// 回到前台时重看一眼剪贴板：用户可能刚在别的应用里复制的图。
     @Environment(\.scenePhase) private var scenePhase
 
@@ -107,6 +109,26 @@ public struct MarkdownEditor: View {
         .padding(.horizontal, 16)
         .padding(.bottom, 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .overlay { storingImagesHint }
+    }
+
+    /// 存图期间的提示。选的图要缩放到长边 2048 再编码成 JPEG，大图要几秒。
+    @ViewBuilder
+    private var storingImagesHint: some View {
+        if isStoringImages {
+            HStack(spacing: 8) {
+                ProgressView()
+                Text("正在插入图片…")
+                    .font(.callout)
+                    .foregroundStyle(Palette.detailInk2)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .background(Palette.detailWash, in: Capsule())
+            .overlay(Capsule().strokeBorder(Palette.detailLineStrong))
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("storing-images")
+        }
     }
 
     private var preview: some View {
@@ -249,7 +271,9 @@ public struct MarkdownEditor: View {
     ///
     /// 存失败的那一张直接跳过：源文里留下指向不存在文件的引用，比少一张图更难查。
     private func insertPickedImages(_ data: [Data]) async {
-        guard let store = attachments?.store else { return }
+        guard let store = attachments?.store, !data.isEmpty else { return }
+        isStoringImages = true
+        defer { isStoringImages = false }
         var names: [String] = []
         for image in data {
             if let name = await store(image) {

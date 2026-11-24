@@ -19,6 +19,10 @@ public enum Metrics {
     public static let corner: CGFloat = 6
     /// 卡片详情页里两个区块之间的留白。留白处露出页面底色，块与块就分开了。
     public static let detailBlockGap: CGFloat = 14
+    /// 区块内容的内边距。顶部要躲开右上角的「⋯」菜单（32 点按钮加 8 点留白），
+    /// 内容一律从菜单下面那一行开始，文字与图片都不进菜单那条带子。
+    public static let detailBlockPadding: CGFloat = 14
+    public static let detailMenuBand: CGFloat = 40
 
     /// 标签色条：固定短条，宽 40 点、高 4 点、间距 4 点、最多 3 条。
     public static let labelBarWidth: CGFloat = 40
