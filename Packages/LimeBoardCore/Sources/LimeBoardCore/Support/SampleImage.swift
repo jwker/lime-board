@@ -30,7 +30,7 @@ public enum SampleImage {
             options: []
         )
 
-        // 几个半透明圆，模糊后能看出轮廓
+        // 几个半透明圆，降采样之后依然能看出圆形轮廓，用来验证背景图不模糊
         let circles: [(CGFloat, CGFloat, CGFloat, CGColor)] = [
             (0.22, 0.72, 0.18, CGColor(red: 1, green: 1, blue: 1, alpha: 0.35)),
             (0.62, 0.30, 0.24, CGColor(red: 0.05, green: 0.10, blue: 0.20, alpha: 0.30)),

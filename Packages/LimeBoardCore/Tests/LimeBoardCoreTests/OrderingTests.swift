@@ -119,7 +119,7 @@ struct OrderingTests {
         let columns = try repository.columns(in: boards[0].id)
         #expect(columns.map(\.name) == ["要做", "进行中", "完成"])
         let cards = try repository.cards(inColumn: columns[1].id)
-        #expect(cards.map(\.title) == ["整理卡片详情页的字段", "看板背景的模糊底图"])
+        #expect(cards.map(\.title) == ["整理卡片详情页的字段", "看板背景的清晰图"])
     }
 
     // MARK: - 规模边界

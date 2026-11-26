@@ -5,7 +5,7 @@ import OSLog
 /// 自定义 zone 里的图片记录。
 ///
 /// record name 就是文件名（内容哈希），所以同一张图重复上传覆盖同一条记录，天然幂等。
-/// 缩略图与模糊底图不传，下载原图后在本机重新生成。
+/// 缩略图与背景图不传，下载原图后在本机重新生成。
 ///
 /// 云端记录不删：本机孤儿清理只删本地文件，云端那份保留，与「不硬删除」的产品规则一致。
 @MainActor
@@ -125,7 +125,7 @@ public final class MediaAssetSync {
             case .covers:
                 try store.saveThumbnail(data, name: name)
             case .backgrounds:
-                try store.saveBlurredBackground(data, name: name)
+                try store.saveBackgroundImage(data, name: name)
             case .thumbnails, .attachments:
                 break
             }

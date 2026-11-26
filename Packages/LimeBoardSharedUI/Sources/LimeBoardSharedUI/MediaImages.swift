@@ -37,7 +37,7 @@ public final class MediaImages {
         }
     }
 
-    /// 看板背景用模糊底图，缺失时回退原图。
+    /// 看板背景用背景图：降采样到长边 2048，不模糊。缺失时回退原图。
     public func backgroundImage(named name: String) -> Image? {
         let derived = ImageStore.derivedNames(for: name)[1]
         return image(named: derived, in: .thumbnails) ?? image(named: name, in: .backgrounds)

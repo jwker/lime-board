@@ -33,26 +33,28 @@ struct ImageStoreTests {
         #expect(files.count == 1)
     }
 
-    @Test("缩略图与模糊底图按同一文件名写入 thumbnails")
-    func thumbnailAndBlur() throws {
+    @Test("缩略图与背景图分开命名，都写入 thumbnails")
+    func thumbnailAndBackgroundImage() throws {
         let store = makeTemporaryImageStore()
         defer { try? FileManager.default.removeItem(at: store.root) }
 
         let data = makeTestImageData(width: 3000, height: 2000)
         let stored = try store.saveOriginal(data, in: .backgrounds)
         let thumbnailName = try store.saveThumbnail(data, name: stored.name)
-        let blurredName = try store.saveBlurredBackground(data, name: stored.name)
+        let backgroundName = try store.saveBackgroundImage(data, name: stored.name)
 
         // 两种派生图分开命名，同一张图既当封面又当背景时不会互相覆盖。
-        #expect(thumbnailName != blurredName)
+        #expect(thumbnailName != backgroundName)
+        #expect(thumbnailName.hasSuffix("@thumb.jpg"))
+        #expect(backgroundName.hasSuffix("@bg.jpg"))
         #expect(store.exists(thumbnailName, in: .thumbnails))
-        #expect(store.exists(blurredName, in: .thumbnails))
+        #expect(store.exists(backgroundName, in: .thumbnails))
 
         let thumbnailSize = try ImagePipeline.pixelSize(of: Data(contentsOf: store.url(for: thumbnailName, in: .thumbnails)))
         #expect(thumbnailSize.width == ImageStore.thumbnailWidth)
 
-        let blurredSize = try ImagePipeline.pixelSize(of: Data(contentsOf: store.url(for: blurredName, in: .thumbnails)))
-        #expect(blurredSize.width == ImageStore.blurredBackgroundWidth)
+        let backgroundSize = try ImagePipeline.pixelSize(of: Data(contentsOf: store.url(for: backgroundName, in: .thumbnails)))
+        #expect(max(backgroundSize.width, backgroundSize.height) == ImageStore.backgroundImageWidth)
     }
 
     @Test("只清理无引用且超过保留期的文件")
@@ -101,7 +103,7 @@ struct ImageStoreTests {
         #expect(store.directory(.attachments).lastPathComponent == "attachments")
         let files = try FileManager.default.contentsOfDirectory(atPath: store.directory(.attachments).path)
         #expect(files.count == 1)
-        // 附件只存原图，不派生缩略图与模糊底图。
+        // 附件只存原图，不派生缩略图与背景图。
         #expect(!store.exists(ImageStore.derivedNames(for: first.name)[0], in: .thumbnails))
         #expect(!store.exists(ImageStore.derivedNames(for: first.name)[1], in: .thumbnails))
     }

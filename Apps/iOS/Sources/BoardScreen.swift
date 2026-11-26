@@ -115,6 +115,11 @@ struct BoardScreen: View {
                 ) {
                     content
                 }
+                .overlay(alignment: .top) {
+                    if board.background.kind == .image {
+                        navigationBarScrim
+                    }
+                }
                 .safeAreaInset(edge: .bottom) {
                     bottomBar
                         .background {
@@ -280,15 +285,33 @@ struct BoardScreen: View {
         BackgroundStyle.prefersDarkText(for: board?.background ?? .defaultSolid) ? .light : .dark
     }
 
+    /// 导航栏那一条局部渐变。导航栏背景是隐藏的，标题与返回箭头直接压在图片上，
+    /// 遇到浅色照片会看不清。整屏遮罩去掉了，所以只铺导航栏这一条。
+    private var navigationBarScrim: some View {
+        GeometryReader { proxy in
+            // 读到的顶部安全区是状态栏加导航栏，再加一点让淡出落在导航栏下方。
+            let height = max(proxy.safeAreaInsets.top, 44) + 24
+            LinearGradient(
+                colors: [.black.opacity(0.35), .clear],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .frame(height: height)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .ignoresSafeArea(edges: .top)
+        }
+        .allowsHitTesting(false)
+    }
+
     /// 打开详情：先建好模型并留在 `@State` 上，再驱动 cover。
-    /// 选中的图片复制进应用目录，同时生成模糊底图；数据库里只记文件名。
+    /// 选中的图片复制进应用目录，同时生成背景图；数据库里只记文件名。
     private func applyBackground(from item: PhotosPickerItem) async {
         guard let repository = model.repository,
               let store = model.imageStore,
               let data = try? await item.loadTransferable(type: Data.self) else { return }
         do {
             let original = try store.saveOriginal(data, in: .backgrounds)
-            try store.saveBlurredBackground(data, name: original.name)
+            try store.saveBackgroundImage(data, name: original.name)
             try repository.setBackground(.image(original.name), for: boardID)
             await model.mediaQueue?.uploadNow(name: original.name, folder: .backgrounds)
         } catch {

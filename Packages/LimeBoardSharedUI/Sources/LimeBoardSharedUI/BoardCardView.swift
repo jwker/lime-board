@@ -21,10 +21,12 @@ public struct BoardCardView: View {
             .frame(height: Self.coverHeight)
             .frame(maxWidth: .infinity)
             // 图片背景无法预测明暗，压一层从上到下的暗角，保证名称可读。
+            // 只压上半截、强度只到黑 0.10：再重就看不清封面图本身了；
+            // 字是白色带投影，压得太重会盖掉照片的颜色。
             .overlay {
                 if board.background.kind == .image {
                     LinearGradient(
-                        colors: [.black.opacity(0.45), .black.opacity(0.05), .clear],
+                        colors: [.black.opacity(0.10), .black.opacity(0.02), .clear],
                         startPoint: .top,
                         endPoint: .bottom
                     )

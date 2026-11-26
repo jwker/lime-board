@@ -8,7 +8,7 @@ public nonisolated struct ImageStore: Sendable {
         case covers
         case backgrounds
         case thumbnails
-        /// 描述与评论里的图片。只存原图，不派生缩略图与模糊底图。
+        /// 描述与评论里的图片。只存原图，不派生缩略图与背景图。
         case attachments
 
         /// 仓库会读写的全部目录。新增用途时要同时加进来，孤儿清理、清空与目录统计才不会漏掉。
@@ -23,7 +23,8 @@ public nonisolated struct ImageStore: Sendable {
 
     public static let originalMaxEdge = 2048
     public static let thumbnailWidth = 600
-    public static let blurredBackgroundWidth = 1600
+    /// 与 `originalMaxEdge` 一致：背景图要铺满 iPad Pro 横屏（约 2732 像素宽），再小就要放大。
+    public static let backgroundImageWidth = 2048
 
     public let root: URL
 
@@ -64,7 +65,7 @@ public nonisolated struct ImageStore: Sendable {
     }
 
     /// 保存原图：长边不超过 `originalMaxEdge`，重编码为 JPEG。
-    /// 同时写出卡片封面缩略图或看板模糊底图，由调用方按用途选择。
+    /// 同时写出卡片封面缩略图或看板背景图，由调用方按用途选择。
     public func saveOriginal(_ data: Data, in folder: Folder, quality: Double = 0.85) throws -> StoredImage {
         try prepare()
         let image = try ImagePipeline.downsampled(data, maxEdge: Self.originalMaxEdge)
@@ -77,11 +78,11 @@ public nonisolated struct ImageStore: Sendable {
         return StoredImage(name: name, pixelWidth: image.width, pixelHeight: image.height)
     }
 
-    /// 由原图名派生的文件名。缩略图与模糊底图分开命名，
+    /// 由原图名派生的文件名。缩略图与背景图分开命名，
     /// 否则同一张图既当封面又当背景时会互相覆盖。
     public static func derivedNames(for originalName: String) -> [String] {
         let stem = originalName.hasSuffix(".jpg") ? String(originalName.dropLast(4)) : originalName
-        return ["\(stem)@thumb.jpg", "\(stem)@blur.jpg"]
+        return ["\(stem)@thumb.jpg", "\(stem)@bg.jpg"]
     }
 
     /// 卡片封面缩略图。
@@ -94,12 +95,12 @@ public nonisolated struct ImageStore: Sendable {
         return derived
     }
 
-    /// 看板背景的模糊底图。
+    /// 看板背景的展示图：降采样后重编码，不做模糊。
     @discardableResult
-    public func saveBlurredBackground(_ data: Data, name: String) throws -> String {
+    public func saveBackgroundImage(_ data: Data, name: String) throws -> String {
         try prepare()
         let derived = Self.derivedNames(for: name)[1]
-        let jpeg = try ImagePipeline.blurredBackground(data, maxEdge: Self.blurredBackgroundWidth)
+        let jpeg = try ImagePipeline.backgroundImage(data, maxEdge: Self.backgroundImageWidth)
         try jpeg.write(to: url(for: derived, in: .thumbnails), options: .atomic)
         return derived
     }
@@ -112,7 +113,7 @@ public nonisolated struct ImageStore: Sendable {
         olderThan: TimeInterval = 7 * 24 * 3600,
         now: Date = .now
     ) throws -> Int {
-        // 派生文件（缩略图、模糊底图）由原图名推导，一并视为被引用。
+        // 派生文件（缩略图、背景图）由原图名推导，一并视为被引用。
         var valid = referenced
         for name in referenced {
             valid.formUnion(Self.derivedNames(for: name))

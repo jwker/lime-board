@@ -20,10 +20,6 @@ public struct BoardBackgroundView<Content: View>: View {
     public var body: some View {
         ZStack {
             backgroundLayer
-            if background.kind == .image {
-                // 图片背景压一层遮罩，保证对比度；具体强度等视觉稿。
-                Color.black.opacity(0.28).ignoresSafeArea()
-            }
             content
         }
         .foregroundStyle(BackgroundStyle.titleColor(for: background))
@@ -62,7 +58,9 @@ public struct BoardBackgroundView<Content: View>: View {
 public enum BackgroundStyle {
     static let fallbackHex = "#3E8E68"
 
-    /// 压在背景上的文字该用深色还是浅色。图片背景因为叠了暗角，固定用浅色。
+    /// 压在背景上的文字该用深色还是浅色。图片背景固定用浅色：
+    /// 图片的明暗无法预测，可读性靠压在文字后面的局部渐变兜住
+    /// （详情页导航栏那一条、首页卡片封面上半截），而不是给整屏压一层遮罩。
     public static func prefersDarkText(for background: BoardBackground) -> Bool {
         switch background.kind {
         case .image:

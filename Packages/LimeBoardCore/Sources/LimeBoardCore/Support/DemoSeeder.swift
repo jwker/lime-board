@@ -4,7 +4,7 @@ import Foundation
 /// 已有数据时直接返回，可以反复调用。
 public enum DemoSeeder {
     /// `imageStore` 不为空时，顺便给看板设置一张背景图、给第一张卡片设置封面，
-    /// 用来验证图片通路（降采样、模糊底图、封面缩略图）。
+    /// 用来验证图片通路（降采样、背景图、封面缩略图）。
     @discardableResult
     @MainActor
     public static func seed(
@@ -51,7 +51,7 @@ public enum DemoSeeder {
         > 视觉稿的条宽是 40 点。
         """, of: firstCardID)
 
-        let secondCardID = try repository.createCard(title: "看板背景的模糊底图", in: doingID)
+        let secondCardID = try repository.createCard(title: "看板背景的清晰图", in: doingID)
         try repository.toggleLabel(design, on: secondCardID)
         try repository.toggleLabel(research, on: secondCardID)
         try repository.toggleLabel(urgent, on: secondCardID)
@@ -76,7 +76,7 @@ public enum DemoSeeder {
             let data = SampleImage.makeJPEG()
 
             let background = try imageStore.saveOriginal(data, in: .backgrounds)
-            try imageStore.saveBlurredBackground(data, name: background.name)
+            try imageStore.saveBackgroundImage(data, name: background.name)
             try repository.setBackground(.image(background.name), for: boardID)
 
             let cover = try imageStore.saveOriginal(data, in: .covers)

@@ -134,7 +134,7 @@ public final class SpaceTransfer {
                 case .covers:
                     try? store.saveThumbnail(data, name: stored.name)
                 case .backgrounds:
-                    try? store.saveBlurredBackground(data, name: stored.name)
+                    try? store.saveBackgroundImage(data, name: stored.name)
                 case .thumbnails, .attachments:
                     break
                 }
