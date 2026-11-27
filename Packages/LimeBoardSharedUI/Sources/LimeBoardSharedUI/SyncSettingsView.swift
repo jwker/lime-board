@@ -1,9 +1,12 @@
 import LimeBoardCore
 import SwiftUI
 
-/// 设置页：同步状态、账号、同步开关、立即同步与清空本机数据。
+/// 设置页：同步状态、账号、同步开关与立即同步。
 ///
 /// 细节在同步诊断页，设置页不重复：状态来源、容器、账号、图片同步情况都在那边。
+///
+/// 设置页不放任何删数据的动作：删本机数据只发生在「本机数据属于另一个 iCloud 账号」
+/// 被拦下的时候，由拦截页执行（见 `ADR-0021`）。
 ///
 /// 设置页用卡片：名字在左、取值在右，和诊断页、归档列表同一套语言。
 /// iOS 保持列表形态。
@@ -39,8 +42,6 @@ public struct SyncSettingsView: View {
         public var onSyncEnabledChanged: (Bool) -> Void
         /// 立即同步。
         public var onSyncNow: () -> Void
-        /// 清空本机数据。
-        public var onClearLocalData: () -> Void
 
         public init(
             statusText: String = "",
@@ -55,8 +56,7 @@ public struct SyncSettingsView: View {
             uploadAttempt: SyncAttempt = .idle,
             lastFailureText: String? = nil,
             onSyncEnabledChanged: @escaping (Bool) -> Void = { _ in },
-            onSyncNow: @escaping () -> Void = {},
-            onClearLocalData: @escaping () -> Void = {}
+            onSyncNow: @escaping () -> Void = {}
         ) {
             self.statusText = statusText
             self.syncEnabled = syncEnabled
@@ -71,12 +71,8 @@ public struct SyncSettingsView: View {
             self.lastFailureText = lastFailureText
             self.onSyncEnabledChanged = onSyncEnabledChanged
             self.onSyncNow = onSyncNow
-            self.onClearLocalData = onClearLocalData
         }
     }
-
-    /// 清空本机数据要二次确认：这一步删掉的是用户自己的数据，误触不得。
-    @State private var showsClearConfirmation = false
 
     public let sync: SyncState
     /// 导入能力。传 nil 就不显示这一节。
@@ -93,25 +89,8 @@ public struct SyncSettingsView: View {
         self.onImported = onImported
     }
 
-    /// 清空本机数据的提醒。同步开着与关着，说法不一样。
-    private var clearWarning: String {
-        sync.syncIsActive
-            ? "这会删掉这台设备上的所有空间、看板与卡片。同步开着，这些删除也会同步到云端，等于把云端那份一起删掉。"
-            : "这会删掉这台设备上的所有空间、看板与卡片。云端的数据不动，下次同步会重新拉回来。"
-    }
-
     public var body: some View {
         iosContent
-            .confirmationDialog(
-            "清空本机数据？",
-            isPresented: $showsClearConfirmation,
-            titleVisibility: .visible
-            ) {
-                Button("清空", role: .destructive) { sync.onClearLocalData() }
-                Button("取消", role: .cancel) {}
-            } message: {
-                Text(clearWarning)
-            }
     }
 
     private var iosContent: some View {
@@ -166,15 +145,6 @@ public struct SyncSettingsView: View {
                             .accessibilityIdentifier("sync-attempt-result")
                     }
                 }
-            }
-            Section("本机数据") {
-                Button("清空本机数据", systemImage: "trash", role: .destructive) {
-                    showsClearConfirmation = true
-                }
-                .accessibilityIdentifier("clear-local-data")
-                Text(clearWarning)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
             }
             if let transfer {
                 Section("导入") {

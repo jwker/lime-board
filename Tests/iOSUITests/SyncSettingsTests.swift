@@ -36,8 +36,8 @@ final class SyncSettingsTests: XCTestCase {
         )
     }
 
-    /// 清空本机数据：确认框要出现，确认后首页变空。
-    func testClearLocalData() throws {
+    /// 设置页不该再有删数据的入口：删本机数据只发生在账号不一致的拦截页上。
+    func testSettingsHasNoClearLocalData() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-resetStore", "-seedDemo"]
         app.launch()
@@ -47,19 +47,13 @@ final class SyncSettingsTests: XCTestCase {
 
         openSettings(app)
 
-        let clear = app.buttons["clear-local-data"].firstMatch
-        XCTAssertTrue(clear.waitForExistence(timeout: 10), "应该有「清空本机数据」按钮")
-        clear.tap()
-
-        // 二次确认：这一步删的是用户自己的数据。
-        let confirm = app.buttons["清空"].firstMatch
-        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "应该有确认框")
-        confirm.tap()
-
-        // 数据没了，首页回到空状态。
-        XCTAssertTrue(
-            app.staticTexts["还没有空间"].waitForExistence(timeout: 10),
-            "清空后首页应该是空状态"
+        XCTAssertFalse(
+            app.buttons["clear-local-data"].firstMatch.exists,
+            "设置页不该再有「清空本机数据」"
+        )
+        XCTAssertFalse(
+            app.buttons["清空本机数据"].firstMatch.exists,
+            "设置页不该再有「清空本机数据」"
         )
     }
 

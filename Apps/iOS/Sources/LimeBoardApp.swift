@@ -14,11 +14,46 @@ struct LimeBoardApp: App {
             if ProcessInfo.processInfo.arguments.contains("-dragHarness") {
                 DragHarnessView()
             } else {
-                HomeView()
+                RootView()
                     .environment(model)
             }
         }
     }
+}
+
+/// 根视图：只有两种界面。账号不一致时整屏只有拦截页，旧账号的数据连库都没打开。
+private struct RootView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if case .accountMismatch(let mismatch) = model.state {
+            AccountGateView(
+                mismatch: mismatch,
+                errorText: model.accountMismatchError,
+                isWorking: model.isAdoptingAccount
+            ) {
+                Task { await model.adoptCurrentAccount() }
+            }
+        } else {
+            HomeView()
+        }
+    }
+}
+
+/// 本机数据属于另一个 iCloud 账号时，拦截页要显示的东西。
+///
+/// 只放显示用的 ID 与数量，不放仓库、不放记录：这一页出现时旧账号的数据连库都没打开。
+struct AccountMismatch: Equatable, Sendable {
+    /// 这台设备上那份数据所属账号的用户记录 ID。
+    var localUserRecordID: String
+    /// 当前登录账号的用户记录 ID。
+    var currentUserRecordID: String
+    /// 本机还有多少项改动没上传过。换账号会丢掉这些，要先说清楚。
+    var pendingUploadCount: Int
+
+    /// CloudKit 只给用户记录 ID，不给邮箱。取前八位够认出是哪个账号。
+    var localAccountText: String { "用户 \(localUserRecordID.prefix(8))" }
+    var currentAccountText: String { "用户 \(currentUserRecordID.prefix(8))" }
 }
 
 /// 应用级状态：只负责建立仓储，其余状态由各界面自己持有。
@@ -29,6 +64,9 @@ final class AppModel {
         case loading
         case ready(SwiftDataBoardRepository)
         case failed(String)
+        /// 本机数据属于另一个 iCloud 账号。库里一条记录都没读，界面只有拦截页，
+        /// 用户确认换到当前账号的数据之后才继续。
+        case accountMismatch(AccountMismatch)
     }
 
     private(set) var state: State = .loading
@@ -110,10 +148,17 @@ final class AppModel {
     private(set) var pendingUploads: [PendingUploadItem] = []
     /// 「立即同步」这一次的结果。
     private(set) var syncAttempt: SyncAttempt = .idle
-    /// 本机数据属于另一个 iCloud 账号时的提示。非空时页面顶部常驻一条提醒。
-    private(set) var accountConflict: String?
     /// 账本里还有待上传的对象，本机库却是空的：数据被清掉过。
     private(set) var missedDataNotice: String?
+    /// 拦截页上「没切成」的一句话。清不掉本机数据时显示它，并且不打开库。
+    private(set) var accountMismatchError: String?
+    /// 正在执行「换成当前账号」：删本机那份 → 重新开库。拦截页的按钮据此置灰。
+    private(set) var isAdoptingAccount = false
+    #if DEBUG
+    /// 拦截页是 `-fakeAccountMismatch` 造出来的。这种情况下不写账号归属文件：
+    /// 写进去的是一串假的用户记录 ID，下次启动会把真实账号也当成不一致。
+    private var isSimulatedAccountMismatch = false
+    #endif
 
     /// 待上传数量，设置页与诊断页一行。
     var pendingUploadCount: Int { ledger?.count ?? 0 }
@@ -137,8 +182,8 @@ final class AppModel {
     /// 能不能开关同步。`local` 配置不连 CloudKit，没有开关。
     var canToggleSync: Bool { profile.containerIdentifier != nil }
 
-    /// 这次运行打开的库是不是真的连着 CloudKit。开关开着但按 `.none` 打开（账号冲突、
-    /// 确认不了账号）时为 `false`，界面据此不说「同步到 iCloud 已开」。
+    /// 这次运行打开的库是不是真的连着 CloudKit。开关开着但按 `.none` 打开（确认不了账号）
+    /// 时为 `false`，界面据此不说「同步到 iCloud 已开」。
     private(set) var syncIsActiveThisRun = false
 
     var isLoading: Bool {
@@ -148,13 +193,14 @@ final class AppModel {
 
     // MARK: - 启动
 
-    /// 先查账号归属，再决定用哪份数据开场。
+    /// 先查账号归属，再决定拿哪份数据开场。
     ///
-    /// 顺序是有意的：账号变过时必须先用 `.none` 打开旧库导出备份，成功之后才清空，
-    /// 最后才带 CloudKit 打开。反过来的话，新账号的导入会和旧数据混在同一份库里。
-    ///
-    /// 例外是「没确认过的账号变化」：这时**什么都不删**，只换成不连 iCloud 打开。
-    /// 删库是破坏性的，没经过用户确认的删库已经造成过一次数据丢失。
+    /// 三种结果：
+    /// - 归属一致，或者这台设备第一次记归属：带 CloudKit 打开同一个库。
+    /// - 归属不一致：本机这份属于旧账号。**库不开、内容不显示、不导出**，只给一页拦截，
+    ///   用户确认之后才清掉本机这份、换成当前账号的库（`adoptCurrentAccount()`）。
+    /// - 确认不了当前是哪个账号：按 `.none` 打开同一个库，页面顶部提醒，什么都不删。
+    ///   这种情况拦不得：用户没法同意一个问不出来的账号，拦下来等于应用打不开。
     private func prepare() async {
         let args = ProcessInfo.processInfo.arguments
         if args.contains("-resetStore") {
@@ -165,10 +211,28 @@ final class AppModel {
             }
         }
 
+        #if DEBUG
+        if args.contains("-fakeAccountMismatch") {
+            // 界面测试用：模拟器里没有 iCloud 账号，真实的账号不一致造不出来。
+            // 伪造一条不一致，走完整的拦截页与「切换到当前账号的数据」流程。
+            isSimulatedAccountMismatch = true
+            accountStatus = .available
+            state = .accountMismatch(
+                AccountMismatch(
+                    localUserRecordID: "AAAA0000-OLD-ACCOUNT-0000-000000000000",
+                    currentUserRecordID: "BBBB1111-NEW-ACCOUNT-1111-111111111111",
+                    pendingUploadCount: 2
+                )
+            )
+            return
+        }
+        #endif
+
         var disableSync = syncDisabled || !isSyncEnabled
         var status: CloudAccountStatus = profile.containerIdentifier == nil ? .notConfigured : .undetermined
         if disableSync { status = .disabled }
         var notice: String?
+        var mismatch: AccountMismatch?
 
         if let identifier = profile.containerIdentifier, !disableSync {
             let latest = await CloudAccount.status(containerIdentifier: identifier)
@@ -179,27 +243,18 @@ final class AppModel {
                 accountUserRecordID = current
                 let stored = AccountOwnershipStore.load(for: profile)
                 if let stored, stored.userRecordID != current {
-                    if SyncPreference.pendingAccountSwitch {
-                        // 用户确认过：先备份，备份都成功才清空。
-                        if let switched = switchToCurrentAccount(current) {
-                            notice = switched
-                        } else {
-                            disableSync = true
-                            status = .disabled
-                            notice = "切换到当前 iCloud 账号失败，本机数据没有动。为避免把旧数据写进新账号，这次启动不连 iCloud。"
-                        }
-                    } else {
-                        // 默认什么都不动：本机数据保留，只是这次不连 iCloud，等用户自己选。
-                        disableSync = true
-                        status = .disabled
-                        accountConflict = "本机数据属于另一个 iCloud 账号（记录 \(stored.userRecordID.prefix(8))，当前是 \(current.prefix(8))）。为避免把旧数据写进当前账号，这次启动不连 iCloud。本机数据都还在，你可以先导出，或确认后改用当前账号。"
-                        syncLog.error("账号归属不一致，已改为不连 iCloud 打开，本机数据未动")
-                    }
+                    // 本机这份属于旧账号。一条都不读、不显示、不导出，交给拦截页。
+                    mismatch = AccountMismatch(
+                        localUserRecordID: stored.userRecordID,
+                        currentUserRecordID: current,
+                        pendingUploadCount: PendingUploadLedger(
+                            url: PendingUploadLedger.url(for: profile)
+                        ).count
+                    )
+                    syncLog.error("账号归属不一致，本次不打开数据库，等用户确认换到当前账号")
                 } else if stored == nil {
+                    // 这台设备第一次记归属：把当前账号写成基线。
                     try? AccountOwnershipStore.save(AccountOwnership(userRecordID: current), for: profile)
-                } else {
-                    // 归属一致（或已恢复），之前记下的「改用当前账号」作废。
-                    SyncPreference.pendingAccountSwitch = false
                 }
             } else if AccountOwnershipStore.load(for: profile) != nil, Self.cannotVerifyAccount(latest) {
                 // 有归属记录，但这次确认不了当前登录的是哪个账号：不拿本机数据去赌。
@@ -211,6 +266,10 @@ final class AppModel {
             }
         }
         accountStatus = status
+        if let mismatch {
+            state = .accountMismatch(mismatch)
+            return
+        }
         await openStore(disableSync: disableSync, notice: notice)
     }
 
@@ -227,53 +286,44 @@ final class AppModel {
         }
     }
 
-    /// 用户确认过换账号：先留两份备份，两件都成功才清空本机。返回给用户看的说明。
+    /// 用户在拦截页上确认：这台设备上属于旧账号的那份数据作废，换成当前账号的库。
     ///
-    /// 备份有两层：整库复制（连归档对象一起）与一份 JSON。任何一步失败都中止，
-    /// 本机数据原封不动。
-    private func switchToCurrentAccount(_ current: String) -> String? {
-        SyncPreference.pendingAccountSwitch = false
-        guard let storeCopy = try? ModelContainerFactory.copyStoreAside(for: profile) else {
-            syncLog.error("换账号前复制数据库失败，未清空")
-            return nil
-        }
-        guard let documents = try? exportLocalDocuments(),
-              let json = try? SyncBackup.write(documents) else {
-            syncLog.error("换账号前导出JSON失败，未清空")
-            return nil
-        }
+    /// 走到这里时还没有任何容器打开这个库，所以删完当场就能带 CloudKit 重新打开，
+    /// 不用像以前那样记个标记等下次启动。
+    ///
+    /// 删不成就绝不开库：带着旧账号的数据去连当前账号，等于把它们推进别人的账号。
+    /// 旧账号的数据本来就在它自己的 iCloud 里，删掉本机这份不丢云端那一条。
+    func adoptCurrentAccount() async {
+        guard case .accountMismatch(let mismatch) = state, !isAdoptingAccount else { return }
+        isAdoptingAccount = true
+        defer { isAdoptingAccount = false }
         do {
             try ModelContainerFactory.eraseStore(for: profile)
         } catch {
-            syncLog.error("换账号清空本机失败 \(error.localizedDescription, privacy: .public)")
-            return nil
+            accountMismatchError = "没能清掉这台设备上属于旧账号的数据：\(error.localizedDescription)。旧数据没有被改动，请重启应用后再试。"
+            syncLog.error("换成当前账号前清本机失败 \(error.localizedDescription, privacy: .public)")
+            return
         }
-        try? AccountOwnershipStore.save(AccountOwnership(userRecordID: current), for: profile)
-        syncLog.error("已按用户选择切换账号，备份 \(storeCopy.lastPathComponent, privacy: .public) 与 \(json.lastPathComponent, privacy: .public)")
-        return "已清空本机并改用当前 iCloud 账号。清空前留了两份备份：整库副本 \(storeCopy.lastPathComponent)，JSON 备份 \(json.lastPathComponent)，都在应用数据目录里。"
-    }
-
-    /// 用不连 CloudKit 的容器把本机数据导成文档。只在主容器还没打开时调用。
-    private func exportLocalDocuments() throws -> [BoardExportDocument] {
-        let container = try ModelContainerFactory.persistent(for: profile, disableSync: true)
-        let repository = SwiftDataBoardRepository(container: container)
-        return try SyncBackup.exportAllBoards(from: repository)
-    }
-
-    /// 冲突时导出本机数据，交给分享面板。用已经打开的仓储，不再另开容器。
-    func exportLocalData() -> URL? {
-        guard let repository, let documents = try? repository.backupDocuments(at: .now) else { return nil }
-        return try? SyncBackup.write(documents)
-    }
-
-    /// 冲突时选择「改用当前账号」：只记下来，下次启动执行。
-    func requestAccountSwitch() {
-        SyncPreference.pendingAccountSwitch = true
-        accountNotice = "已记录。下次启动应用时会先把整库复制一份，再清空本机并改用当前 iCloud 账号。"
-    }
-
-    func clearAccountConflict() {
-        accountConflict = nil
+        // 账本记的是旧账号那些改动，对象已经不存在。留着只会在下次启动时误报「数据可能被清掉过」。
+        if let url = PendingUploadLedger.url(for: profile) {
+            try? FileManager.default.removeItem(at: url)
+        }
+        #if DEBUG
+        let simulated = isSimulatedAccountMismatch
+        #else
+        let simulated = false
+        #endif
+        if !simulated {
+            try? AccountOwnershipStore.save(
+                AccountOwnership(userRecordID: mismatch.currentUserRecordID),
+                for: profile
+            )
+        }
+        accountUserRecordID = mismatch.currentUserRecordID
+        accountMismatchError = nil
+        syncLog.notice("已按用户确认改用当前账号，本机旧账号的数据已清掉")
+        state = .loading
+        await openStore(disableSync: false, notice: nil)
     }
 
     func clearMissedDataNotice() {
@@ -282,9 +332,7 @@ final class AppModel {
 
     /// 打开数据库，装上状态监听与图片同步。
     ///
-    /// 同步开关切换与「立即同步」都走这里：两种情况都是把同一个数据库重新打开一次，
-    /// 区别只是带不带 CloudKit。重开会让 Core Data 的镜像重新 setup，一来一回就把
-    /// 两边的变化同步完了。
+    /// 每次启动只走一次；「换成当前账号的数据」也是走这里把新库打开。
     private func openStore(disableSync: Bool, notice: String?) async {
         let args = ProcessInfo.processInfo.arguments
         syncIsActiveThisRun = !disableSync && !syncDisabled && profile.containerIdentifier != nil
@@ -402,33 +450,6 @@ final class AppModel {
 
     /// 开关改了但当前这次运行还没按新值打开数据库。
     var syncChangePendingRestart: Bool { syncEnabledPreference != isSyncEnabled }
-
-/// 清空本机数据：删掉本机库里的所有记录与图片。
-    ///
-    /// 云端不动——但同步开着时，这些删除会照常同步上去，等于把云端那份也删了。
-    /// 要只清本机，先把同步开关关掉并重启应用。
-    func clearLocalData() {
-        guard let repository else { return }
-        do {
-            // 删之前先留一份整库副本：这是用户自己能触发的破坏性操作，也要有后悔药。
-            if let copy = try? ModelContainerFactory.copyStoreAside(for: profile) {
-                syncLog.notice("清空前已复制整库 \(copy.lastPathComponent, privacy: .public)")
-            }
-            try repository.eraseAll()
-            try imageStore?.removeAll()
-            // 本机图片没了，"已经传上去"的名单也得作废。
-            mediaQueue?.resetUploadedList()
-            // 对象都不在了，账本跟着清：留着只会变成永远清不掉的待上传。
-            ledger?.clear()
-            statusMonitor?.notePendingUploads(0)
-            refreshPendingUploads()
-            images.invalidate()
-            dataGeneration += 1
-            syncLog.notice("已清空本机数据")
-        } catch {
-            syncLog.error("清空本机数据失败 \(error.localizedDescription, privacy: .public)")
-        }
-    }
 
     /// 立即同步：拉一次远端变化，并把待传的图片传上去，然后等结果。
     ///

@@ -70,14 +70,20 @@ public nonisolated enum ModelContainerFactory {
 
     /// 清空一个配置的数据：数据库三个文件与图片目录。
     ///
-    /// 只删当前配置的，另外两份不动——调试构建的 `-resetStore` 不能删掉正式库。
-    /// 只给截图与 UI 测试用，生产路径不会调用。
+    /// 只删当前配置的，另外两份不动——Debug 构建的 `-resetStore` 不能删掉正式库。
+    /// 删完要真的不在了才算成功：换成另一个 iCloud 账号时，残留的库文件会被当成新账号
+    /// 的数据推上去，所以调用方依赖这里报错。
     public static func eraseStore(for profile: SyncProfile, in base: URL) throws {
         let url = storeURL(for: profile, in: base)
         for suffix in ["", "-shm", "-wal"] {
-            try? FileManager.default.removeItem(at: URL(filePath: url.path + suffix))
+            let file = URL(filePath: url.path + suffix)
+            guard FileManager.default.fileExists(atPath: file.path) else { continue }
+            try FileManager.default.removeItem(at: file)
         }
-        try? FileManager.default.removeItem(at: ImageStore.root(for: profile, in: base))
+        let images = ImageStore.root(for: profile, in: base)
+        if FileManager.default.fileExists(atPath: images.path) {
+            try FileManager.default.removeItem(at: images)
+        }
     }
 
     /// 破坏性操作之前把数据库整份复制一份，返回复制出来的主文件路径。
