@@ -208,6 +208,7 @@ struct BoardScreen: View {
                         reload()
                     }
                 },
+                onMoveColumn: { columnID, direction in moveColumn(columnID, direction: direction) },
                 onAddColumn: { name in createColumn(name: name) },
                 onRenameColumn: { columnID, name in renameColumn(columnID, to: name) },
                 onArchiveColumn: { columnID in archiveColumn(columnID) },
@@ -407,6 +408,31 @@ struct BoardScreen: View {
         guard let repository = model.repository else { return }
         _ = try? repository.createCard(title: title, in: columnID)
         reload()
+    }
+
+    /// 列菜单的「左移 / 右移」一次挪一格。目标下标从当前列快照算出，交给仓储写入。
+    private func moveColumn(_ columnID: UUID, direction: ColumnMoveDirection) {
+        guard let repository = model.repository,
+              let index = columns.firstIndex(where: { $0.id == columnID }) else { return }
+        let target = direction == .left ? index - 1 : index + 1
+        guard columns.indices.contains(target) else { return }
+        do {
+            try repository.moveColumn(columnID, to: target)
+        } catch {
+            return
+        }
+        reload()
+        // 页码与当前列跟着被移动的那一列走。同一列在页内换了位置时，
+        // scrollPosition 认为绑定值没变、不会重新对齐，所以清一次再设回去。
+        if currentColumnID == columnID {
+            currentColumnID = nil
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(30))
+                currentColumnID = columnID
+            }
+        } else {
+            currentColumnID = columnID
+        }
     }
 
     private func archiveColumn(_ columnID: UUID) {

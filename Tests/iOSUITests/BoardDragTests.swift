@@ -43,6 +43,77 @@ final class BoardDragTests: XCTestCase {
         XCTAssertEqual(targetCount.label, "3", "卡片应被拖进「进行中」")
         XCTAssertEqual(sourceCount.label, "1", "「要做」应少一张")
     }
+
+    /// 列菜单的「左移 / 右移」：顺序变了、当前列跟过去、边界置灰、重启后还在。
+    /// 不设屏宽条件：紧凑态用列在窗口外的横向位置分先后，展开态与宽屏直接看位置。
+    func testMoveColumnFromMenu() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-resetStore", "-seedDemo", "-openFirstBoard"]
+        app.launch()
+
+        let first = app.descendants(matching: .any)["column-要做"]
+        let second = app.descendants(matching: .any)["column-进行中"]
+        XCTAssertTrue(first.waitForExistence(timeout: 20), "第一列应该出现")
+        XCTAssertTrue(second.exists)
+        XCTAssertLessThan(first.frame.minX, second.frame.minX, "初始顺序：要做在进行中前面")
+
+        // 菜单项的位置：重命名 → 左移 → 右移 → 归档该列；第一列的「左移」置灰。
+        app.descendants(matching: .any)["menu-要做"].firstMatch.tap()
+        let rename = app.buttons["重命名"].firstMatch
+        let moveLeft = app.buttons["左移"].firstMatch
+        let moveRight = app.buttons["右移"].firstMatch
+        let archive = app.buttons["归档该列"].firstMatch
+        XCTAssertTrue(moveLeft.waitForExistence(timeout: 5), "菜单里应有「左移」")
+        XCTAssertTrue(rename.exists)
+        XCTAssertTrue(moveRight.exists)
+        XCTAssertTrue(archive.exists)
+        XCTAssertLessThan(rename.frame.minY, moveLeft.frame.minY, "「左移」应排在「重命名」之后")
+        XCTAssertLessThan(moveRight.frame.minY, archive.frame.minY, "「右移」应排在「归档该列」之前")
+        XCTAssertFalse(moveLeft.isEnabled, "第一列的「左移」应置灰")
+        XCTAssertTrue(moveRight.isEnabled, "第一列的「右移」应可点")
+        moveRight.tap()
+
+        // 顺序互换。
+        let swapped = Date().addingTimeInterval(6)
+        while Date() < swapped && !(second.frame.minX < first.frame.minX) {
+            usleep(200_000)
+        }
+        XCTAssertLessThan(second.frame.minX, first.frame.minX, "「进行中」应排到「要做」前面")
+
+        // 紧凑态：页码跟着被移动的那一列走。
+        let dots = app.descendants(matching: .any)["page-dots"]
+        if dots.exists {
+            let pageDeadline = Date().addingTimeInterval(6)
+            while Date() < pageDeadline && dots.label != "第 2 列，共 3 列" {
+                usleep(200_000)
+            }
+            XCTAssertEqual(dots.label, "第 2 列，共 3 列", "页码应停在挪过的那一列")
+        }
+
+        // 重启后顺序还在。
+        app.terminate()
+        app.launchArguments = ["-seedDemo", "-openFirstBoard"]
+        app.launch()
+        let relaunchedFirst = app.descendants(matching: .any)["column-要做"]
+        let relaunchedSecond = app.descendants(matching: .any)["column-进行中"]
+        XCTAssertTrue(relaunchedSecond.waitForExistence(timeout: 20), "重启后应回到看板")
+        XCTAssertLessThan(relaunchedSecond.frame.minX, relaunchedFirst.frame.minX, "顺序应在重启后保留")
+
+        // 紧凑态下「要做」在第二页，翻过去再左移回原位。
+        if app.windows.firstMatch.frame.width <= 700 {
+            app.windows.firstMatch.swipeLeft()
+        }
+        app.descendants(matching: .any)["menu-要做"].firstMatch.tap()
+        XCTAssertTrue(moveLeft.waitForExistence(timeout: 5))
+        XCTAssertTrue(moveLeft.isEnabled, "第二列的「左移」应可点")
+        moveLeft.tap()
+
+        let restored = Date().addingTimeInterval(6)
+        while Date() < restored && !(first.frame.minX < second.frame.minX) {
+            usleep(200_000)
+        }
+        XCTAssertLessThan(first.frame.minX, second.frame.minX, "左移后应回到原样")
+    }
 }
 
 /// 最小验证台里的拖拽：确认第一方容器拖拽 API 的用法本身是否正确。

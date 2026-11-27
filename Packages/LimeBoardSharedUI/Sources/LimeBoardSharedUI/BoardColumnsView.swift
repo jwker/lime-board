@@ -15,6 +15,12 @@ public struct CardDragRequest: Hashable, Sendable {
     }
 }
 
+/// 列菜单里一次挪一格的方向。目标下标由看板页按当前列快照算出，界面不传下标。
+public enum ColumnMoveDirection: Sendable {
+    case left
+    case right
+}
+
 /// 列布局的三种取值。
 /// `automatic` 按尺寸类决定（iPhone 紧凑态、iPad 按宽度推导），
 /// `compact` 与 `expanded` 是 iPhone 上用户手动切换的两种视图。
@@ -34,6 +40,8 @@ public struct BoardColumnsView: View {
     public var onAddColumn: ((String) -> Void)?
     public var onRenameColumn: ((UUID, String) -> Void)?
     public var onMoveCard: ((CardDragRequest) -> Void)?
+    /// 列菜单里「左移 / 右移」的动作，参数是列的 id 与方向。为空时菜单不显示这两项。
+    public var onMoveColumn: ((UUID, ColumnMoveDirection) -> Void)?
     /// 列菜单里「归档该列」的动作，参数是列的 id。为空时菜单不显示这一项。
     public var onArchiveColumn: ((UUID) -> Void)?
     /// 内联输入被取消时回调。空看板用它把「还没有列」的空状态放回来。
@@ -57,6 +65,7 @@ public struct BoardColumnsView: View {
         onOpenCard: @escaping (UUID) -> Void,
         onAddCard: @escaping (UUID, String) -> Void,
         onMoveCard: ((CardDragRequest) -> Void)? = nil,
+        onMoveColumn: ((UUID, ColumnMoveDirection) -> Void)? = nil,
         onAddColumn: ((String) -> Void)? = nil,
         onRenameColumn: ((UUID, String) -> Void)? = nil,
         onArchiveColumn: ((UUID) -> Void)? = nil,
@@ -73,6 +82,7 @@ public struct BoardColumnsView: View {
         self.onAddColumn = onAddColumn
         self.onRenameColumn = onRenameColumn
         self.onMoveCard = onMoveCard
+        self.onMoveColumn = onMoveColumn
         self.onArchiveColumn = onArchiveColumn
         self.onAddColumnCancelled = onAddColumnCancelled
         self.coverImage = coverImage
@@ -215,13 +225,17 @@ public struct BoardColumnsView: View {
     }
 
     private func columnView(_ column: ColumnSummary) -> some View {
-        ColumnView(
+        let index = columns.firstIndex { $0.id == column.id } ?? 0
+        return ColumnView(
             column: column,
             cards: cards(column.id),
             onOpenCard: onOpenCard,
             onAddCard: { title in onAddCard(column.id, title) },
             onRename: onRenameColumn.map { handler in { name in handler(column.id, name) } },
             onDrag: onMoveCard,
+            onMoveColumn: onMoveColumn.map { handler in { direction in handler(column.id, direction) } },
+            canMoveLeft: index > 0,
+            canMoveRight: index < columns.count - 1,
             onArchiveColumn: onArchiveColumn.map { handler in { handler(column.id) } },
             coverImage: coverImage
         )

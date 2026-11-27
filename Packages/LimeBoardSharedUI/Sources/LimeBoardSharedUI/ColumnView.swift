@@ -10,6 +10,10 @@ public struct ColumnView: View {
     public var onRename: ((String) -> Void)?
     /// 拖拽回调。为空时卡片只是普通按钮，不参与拖动。
     public var onDrag: ((CardDragRequest) -> Void)?
+    /// 列菜单里的「左移 / 右移」。为空时菜单不显示这两项；到边界时对应项置灰。
+    public var onMoveColumn: ((ColumnMoveDirection) -> Void)?
+    public var canMoveLeft: Bool
+    public var canMoveRight: Bool
     /// 卡片封面图。数据库里只存文件名，图片由调用方从本地读出来。
     public var coverImage: (CardSummary) -> Image?
     /// 列菜单里的「归档该列」。为空时菜单不显示这一项。
@@ -38,6 +42,9 @@ public struct ColumnView: View {
         onAddCard: @escaping (String) -> Void,
         onRename: ((String) -> Void)? = nil,
         onDrag: ((CardDragRequest) -> Void)? = nil,
+        onMoveColumn: ((ColumnMoveDirection) -> Void)? = nil,
+        canMoveLeft: Bool = false,
+        canMoveRight: Bool = false,
         onArchiveColumn: (() -> Void)? = nil,
         coverImage: @escaping (CardSummary) -> Image? = { _ in nil }
     ) {
@@ -47,6 +54,9 @@ public struct ColumnView: View {
         self.onAddCard = onAddCard
         self.onRename = onRename
         self.onDrag = onDrag
+        self.onMoveColumn = onMoveColumn
+        self.canMoveLeft = canMoveLeft
+        self.canMoveRight = canMoveRight
         self.onArchiveColumn = onArchiveColumn
         self.coverImage = coverImage
     }
@@ -184,6 +194,13 @@ public struct ColumnView: View {
                         nameDraft = column.name
                         isRenaming = true
                     }
+                }
+                if let onMoveColumn {
+                    // 到头了置灰不隐藏：菜单项位置固定，连点几次不用重新找目标。
+                    Button("左移", systemImage: "arrow.left") { onMoveColumn(.left) }
+                        .disabled(!canMoveLeft)
+                    Button("右移", systemImage: "arrow.right") { onMoveColumn(.right) }
+                        .disabled(!canMoveRight)
                 }
                 if let onArchiveColumn {
                     Button("归档该列", systemImage: "archivebox", role: .destructive, action: onArchiveColumn)
