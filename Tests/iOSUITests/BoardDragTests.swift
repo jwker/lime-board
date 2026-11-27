@@ -61,10 +61,11 @@ final class HarnessDragTests: XCTestCase {
 
         // 首次启动后第一下手势偶发不生效，最多重试一次。
         for attempt in 1...2 where rightCount.label != "右列 2" {
+            // 落在卡片区而不是列头：列头属于外层容器，只接列。
             card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
                 .press(
                     forDuration: 1.0,
-                    thenDragTo: target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)),
+                    thenDragTo: target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)),
                     withVelocity: .slow,
                     thenHoldForDuration: 0.6
                 )
@@ -75,6 +76,79 @@ final class HarnessDragTests: XCTestCase {
             print("第 \(attempt) 次拖拽后：右列计数=\(rightCount.label)")
         }
         XCTAssertEqual(rightCount.label, "右列 2", "卡片应该被拖到右列")
+    }
+
+    /// 嵌套容器一次说清三件事：
+    ///
+    /// 1. 外层列容器与内层卡片容器各排各的：拖卡片只动卡片，拖列头只动列。
+    /// 2. 起拖区可分离：卡片上长按起拖的是卡片，列头上长按起拖的是列。
+    /// 3. 拖到屏幕边缘会滚动内容（`harness-max-scroll` 在拖动期间变大）。
+    ///    拖动进行中第二根手指能否滚动，XCUITest 没有并发手势可用，靠同一个诊断值在手动验证时读。
+    func testNestedReorderAndEdgeScroll() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-dragHarness"]
+        app.launch()
+
+        let window = app.windows.firstMatch
+        try XCTSkipUnless(window.frame.width > 700, "边缘自动滚动需要多列同时溢出屏幕，紧凑屏跳过")
+
+        let order = app.staticTexts["harness-order"]
+        let kind = app.staticTexts["harness-drag-kind"]
+        let maxScroll = app.staticTexts["harness-max-scroll"]
+        XCTAssertTrue(order.waitForExistence(timeout: 10), "验证台应该出现")
+        let initialOrder = order.label
+        XCTAssertEqual(initialOrder, "左列,右列,第三列,第四列,第五列,第六列", "六列按初始顺序排开")
+        XCTAssertEqual(maxScroll.label, "0", "还没拖动，不该有滚动偏移")
+
+        // 一、拖卡片：只动卡片，列的顺序不变，起拖的是卡片。
+        let card = app.descendants(matching: .any)["harness-card-甲"]
+        let rightColumn = app.descendants(matching: .any)["harness-column-右列"]
+        let rightCount = app.staticTexts["harness-count-右列"]
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+
+        // 首次启动后第一下手势偶发不生效，与上一条验证台测试一样最多重试一次。
+        for attempt in 1...2 where rightCount.label != "右列 2" {
+            card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                .press(
+                    forDuration: 1.0,
+                    thenDragTo: rightColumn.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)),
+                    withVelocity: .slow,
+                    thenHoldForDuration: 0.6
+                )
+            let deadline = Date().addingTimeInterval(6)
+            while Date() < deadline && rightCount.label != "右列 2" {
+                usleep(200_000)
+            }
+            print("第 \(attempt) 次拖卡片后：右列=(\(rightCount.label))")
+        }
+
+        XCTAssertEqual(rightCount.label, "右列 2", "卡片应被拖进「右列」")
+        XCTAssertEqual(kind.label, "card", "在卡片上长按起拖的应是卡片")
+        XCTAssertEqual(order.label, initialOrder, "拖卡片不应改变列的先后顺序")
+
+        // 二、拖列头到屏幕右缘：列的先后顺序变了，卡片留在自己那一列里。
+        // 拖动期间一直按在边缘，滚动容器的偏移若变大，说明边缘自动滚动成立。
+        let firstHeader = app.descendants(matching: .any)["harness-header-左列"]
+        XCTAssertTrue(firstHeader.exists, "列头是可起拖区")
+        firstHeader.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(
+                forDuration: 1.0,
+                thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.4)),
+                withVelocity: .slow,
+                thenHoldForDuration: 3.0
+            )
+
+        let deadline = Date().addingTimeInterval(6)
+        while Date() < deadline && order.label == initialOrder {
+            usleep(200_000)
+        }
+
+        XCTAssertEqual(kind.label, "column", "在列头上长按起拖的应是列")
+        XCTAssertNotEqual(order.label, initialOrder, "拖列头应改变列的先后顺序")
+        XCTAssertEqual(rightCount.label, "右列 2", "拖列不应把卡片挪到别的列")
+        XCTAssertEqual(app.staticTexts["harness-count-左列"].label, "左列 1", "卡片应跟着列一起走")
+        XCTAssertGreaterThan(Int(maxScroll.label) ?? 0, 0, "拖到屏幕边缘应触发自动滚动")
+        print("拖列后：顺序=\(order.label) 拖动期间最大滚动=(\(maxScroll.label))")
     }
 }
 
