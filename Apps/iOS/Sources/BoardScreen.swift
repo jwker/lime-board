@@ -194,6 +194,7 @@ struct BoardScreen: View {
             }
         } else {
             BoardColumnsView(
+                boardID: boardID,
                 columns: columns,
                 cards: { cardsByColumn[$0] ?? [] },
                 onOpenCard: { cardID in onOpenCard(cardID) },
@@ -209,6 +210,7 @@ struct BoardScreen: View {
                     }
                 },
                 onMoveColumn: { columnID, direction in moveColumn(columnID, direction: direction) },
+                onMoveColumnDrag: { request in moveColumn(request) },
                 onAddColumn: { name in createColumn(name: name) },
                 onRenameColumn: { columnID, name in renameColumn(columnID, to: name) },
                 onArchiveColumn: { columnID in archiveColumn(columnID) },
@@ -422,8 +424,41 @@ struct BoardScreen: View {
             return
         }
         reload()
-        // 页码与当前列跟着被移动的那一列走。同一列在页内换了位置时，
-        // scrollPosition 认为绑定值没变、不会重新对齐，所以清一次再设回去。
+        followMovedColumn(columnID)
+    }
+
+    /// 拖动列头后把整列挪到新位置。
+    ///
+    /// 目标下标从当前列快照算出：落在某一列之前就是那一列的下标，落在空白或末尾就是最后。
+    /// 落点与当前位置相同时不写库，这一列的更新时间不变。写库不放在拖拽回调的同步路径上，
+    /// 先让系统的落下动画跑完。
+    private func moveColumn(_ request: ColumnDragRequest) {
+        guard let repository = model.repository else { return }
+        Task { @MainActor in
+            var movedID: UUID?
+            for columnID in request.columnIDs {
+                guard let index = columns.firstIndex(where: { $0.id == columnID }) else { continue }
+                let siblings = columns.filter { $0.id != columnID }
+                let target = request.beforeColumnID.flatMap { beforeID in
+                    siblings.firstIndex(where: { $0.id == beforeID })
+                } ?? siblings.count
+                guard target != index else { continue }
+                do {
+                    try repository.moveColumn(columnID, to: target)
+                } catch {
+                    continue
+                }
+                movedID = columnID
+            }
+            guard let movedID else { return }
+            reload()
+            followMovedColumn(movedID)
+        }
+    }
+
+    /// 页码与当前列跟着被移动的那一列走。同一列在页内换了位置时，
+    /// scrollPosition 认为绑定值没变、不会重新对齐，所以清一次再设回去。
+    private func followMovedColumn(_ columnID: UUID) {
         if currentColumnID == columnID {
             currentColumnID = nil
             Task { @MainActor in

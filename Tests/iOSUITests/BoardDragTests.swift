@@ -25,11 +25,12 @@ final class BoardDragTests: XCTestCase {
         let sourceCount = app.staticTexts["count-要做"]
 
         // 拖拽手势偶发不生效（首次启动后动画未稳定、模拟器负载高），重试一次。
+        // 落点在卡片区：列头现在是拖动整列的起拖区，不再接卡片的落点。
         for attempt in 1...2 where targetCount.label != "3" {
             card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
                 .press(
                     forDuration: 1.0,
-                    thenDragTo: targetColumn.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)),
+                    thenDragTo: targetColumn.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)),
                     withVelocity: .slow,
                     thenHoldForDuration: 0.6
                 )
@@ -113,6 +114,49 @@ final class BoardDragTests: XCTestCase {
             usleep(200_000)
         }
         XCTAssertLessThan(first.frame.minX, second.frame.minX, "左移后应回到原样")
+    }
+
+    /// 拖动列头排序：iPad 宽度下把第一列拖到第二列之后，两列在屏幕上的位置互换。
+    /// 目标列在屏幕外时拖动不可靠，按现有跨列拖卡片测试的做法只在宽屏跑。
+    func testDragColumnHeaderReordersColumns() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-resetStore", "-seedDemo", "-openFirstBoard"]
+        app.launch()
+
+        let window = app.windows.firstMatch
+        try XCTSkipUnless(window.frame.width > 700, "拖动列需要多列同屏，紧凑屏跳过")
+
+        let first = app.descendants(matching: .any)["column-要做"]
+        let second = app.descendants(matching: .any)["column-进行中"]
+        XCTAssertTrue(first.waitForExistence(timeout: 20), "第一列应该出现")
+        XCTAssertTrue(second.exists, "第二列应该出现")
+        XCTAssertLessThan(first.frame.minX, second.frame.minX, "初始顺序：要做在进行中前面")
+
+        let header = app.descendants(matching: .any)["column-header-要做"]
+        XCTAssertTrue(header.waitForExistence(timeout: 5), "列头是拖动列的区域")
+        let cardCount = app.staticTexts["count-要做"]
+        let cardCountBefore = cardCount.label
+
+        // 落在「进行中」右侧的间隙：插到它后面。首次手势偶发不生效，最多重试一次。
+        for attempt in 1...2 where !(second.frame.minX < first.frame.minX) {
+            let gap = window.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
+                .withOffset(CGVector(dx: second.frame.maxX + 6, dy: second.frame.minY + 30))
+            header.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                .press(
+                    forDuration: 1.0,
+                    thenDragTo: gap,
+                    withVelocity: .slow,
+                    thenHoldForDuration: 0.6
+                )
+            let deadline = Date().addingTimeInterval(6)
+            while Date() < deadline && !(second.frame.minX < first.frame.minX) {
+                usleep(200_000)
+            }
+            print("第 \(attempt) 次拖列头后：要做=\(first.frame.minX) 进行中=\(second.frame.minX)")
+        }
+
+        XCTAssertLessThan(second.frame.minX, first.frame.minX, "「进行中」应排到「要做」前面")
+        XCTAssertEqual(cardCount.label, cardCountBefore, "卡片应跟着列一起走")
     }
 }
 

@@ -15,6 +15,17 @@ public struct CardDragRequest: Hashable, Sendable {
     }
 }
 
+/// 一次列拖拽：把哪些列插到哪一列之前。`beforeColumnID` 为空表示看板末尾。
+public struct ColumnDragRequest: Hashable, Sendable {
+    public var columnIDs: [UUID]
+    public var beforeColumnID: UUID?
+
+    public init(columnIDs: [UUID], beforeColumnID: UUID?) {
+        self.columnIDs = columnIDs
+        self.beforeColumnID = beforeColumnID
+    }
+}
+
 /// 列菜单里一次挪一格的方向。目标下标由看板页按当前列快照算出，界面不传下标。
 public enum ColumnMoveDirection: Sendable {
     case left
@@ -33,6 +44,8 @@ public enum BoardColumnsMode: String, Sendable, CaseIterable {
 /// 看板页的列布局。紧凑态一列按页翻，展开态并排两列，宽屏按宽度推导可见列数。
 /// 列宽与列数规则两端相同，差别只在分页行为（技术方案 8.2 与 8.4）。
 public struct BoardColumnsView: View {
+    /// 这些列属于哪个看板。列的拖拽排序把看板当作外层集合的标识。
+    public var boardID: UUID
     public var columns: [ColumnSummary]
     public var cards: (UUID) -> [CardSummary]
     public var onOpenCard: (UUID) -> Void
@@ -42,6 +55,8 @@ public struct BoardColumnsView: View {
     public var onMoveCard: ((CardDragRequest) -> Void)?
     /// 列菜单里「左移 / 右移」的动作，参数是列的 id 与方向。为空时菜单不显示这两项。
     public var onMoveColumn: ((UUID, ColumnMoveDirection) -> Void)?
+    /// 拖动列头排序的动作。为空时不启用列的拖动，列头只是普通内容。
+    public var onMoveColumnDrag: ((ColumnDragRequest) -> Void)?
     /// 列菜单里「归档该列」的动作，参数是列的 id。为空时菜单不显示这一项。
     public var onArchiveColumn: ((UUID) -> Void)?
     /// 内联输入被取消时回调。空看板用它把「还没有列」的空状态放回来。
@@ -60,12 +75,14 @@ public struct BoardColumnsView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     public init(
+        boardID: UUID,
         columns: [ColumnSummary],
         cards: @escaping (UUID) -> [CardSummary],
         onOpenCard: @escaping (UUID) -> Void,
         onAddCard: @escaping (UUID, String) -> Void,
         onMoveCard: ((CardDragRequest) -> Void)? = nil,
         onMoveColumn: ((UUID, ColumnMoveDirection) -> Void)? = nil,
+        onMoveColumnDrag: ((ColumnDragRequest) -> Void)? = nil,
         onAddColumn: ((String) -> Void)? = nil,
         onRenameColumn: ((UUID, String) -> Void)? = nil,
         onArchiveColumn: ((UUID) -> Void)? = nil,
@@ -75,6 +92,7 @@ public struct BoardColumnsView: View {
         currentColumnID: Binding<UUID?> = .constant(nil),
         addColumnRequest: Int = 0
     ) {
+        self.boardID = boardID
         self.columns = columns
         self.cards = cards
         self.onOpenCard = onOpenCard
@@ -83,6 +101,7 @@ public struct BoardColumnsView: View {
         self.onRenameColumn = onRenameColumn
         self.onMoveCard = onMoveCard
         self.onMoveColumn = onMoveColumn
+        self.onMoveColumnDrag = onMoveColumnDrag
         self.onArchiveColumn = onArchiveColumn
         self.onAddColumnCancelled = onAddColumnCancelled
         self.coverImage = coverImage
@@ -93,7 +112,7 @@ public struct BoardColumnsView: View {
 
     public var body: some View {
         ScrollViewReader { proxy in
-            content
+            columnReorderContainer(content)
                 .onAppear { openAddColumn(proxy: proxy) }
                 .onChange(of: addColumnRequest) { _, _ in openAddColumn(proxy: proxy) }
                 .onChange(of: isAddingColumn) { _, adding in
@@ -167,6 +186,7 @@ public struct BoardColumnsView: View {
                         .padding(.horizontal, Metrics.boardHorizontalPadding)
                         .frame(width: pageWidth)
                 }
+                .containerReorderable(collectionID: boardID)
                 if onAddColumn != nil {
                     addColumnPlaceholder(width: pageWidth)
                         .padding(.horizontal, Metrics.boardHorizontalPadding)
@@ -190,6 +210,7 @@ public struct BoardColumnsView: View {
                     columnView(column)
                         .frame(width: columnWidth)
                 }
+                .containerReorderable(collectionID: boardID)
                 if onAddColumn != nil {
                     addColumnPlaceholder(width: columnWidth)
                         .frame(width: columnWidth)
@@ -213,6 +234,7 @@ public struct BoardColumnsView: View {
                     columnView(column)
                         .frame(width: Metrics.columnWidth)
                 }
+                .containerReorderable(collectionID: boardID)
                 if onAddColumn != nil {
                     addColumnPlaceholder(width: Metrics.columnWidth)
                         .frame(width: Metrics.columnWidth)
@@ -222,6 +244,24 @@ public struct BoardColumnsView: View {
             .padding(.vertical, 8)
         }
         .contentMargins(.horizontal, Metrics.boardHorizontalPadding, for: .scrollContent)
+    }
+
+    /// 列的拖拽容器：整个列区域都是落点，落在哪里都按「插到某一列之前」或「末尾」算。
+    /// 没有拖动回调时不挂，列头也就不起拖。
+    @ViewBuilder
+    private func columnReorderContainer(_ content: some View) -> some View {
+        if let onMoveColumnDrag {
+            content.containerReorder(for: ColumnDragPayload.self, in: boardID) { ids in
+                ids.map(ColumnDragPayload.init)
+            } onMove: { request in
+                onMoveColumnDrag(ColumnDragRequest(
+                    columnIDs: request.itemIDs,
+                    beforeColumnID: request.beforeItemID
+                ))
+            }
+        } else {
+            content
+        }
     }
 
     private func columnView(_ column: ColumnSummary) -> some View {
@@ -236,6 +276,9 @@ public struct BoardColumnsView: View {
             onMoveColumn: onMoveColumn.map { handler in { direction in handler(column.id, direction) } },
             canMoveLeft: index > 0,
             canMoveRight: index < columns.count - 1,
+            // 紧凑态不提供拖动：一屏一列，目标列在屏幕外；拖动在分页容器里实测不生效。
+            // 紧凑态的入口是列菜单的「左移 / 右移」。
+            isReorderable: onMoveColumnDrag != nil && resolvedMode != .compact,
             onArchiveColumn: onArchiveColumn.map { handler in { handler(column.id) } },
             coverImage: coverImage
         )
