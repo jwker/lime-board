@@ -85,10 +85,10 @@ public struct ColumnView: View {
                             )
                         }
                         .buttonStyle(.plain)
-                        .draggable(containerItemID: card.id)
+                        .containerReorderItem(card.id)
                         .accessibilityIdentifier("card-\(card.title)")
                     }
-                    .reorderable(collectionID: column.id)
+                    .containerReorderable(collectionID: column.id)
                 }
                 .padding(.horizontal, Metrics.cardPadding)
                 .padding(.bottom, Metrics.cardSpacing)
@@ -114,19 +114,15 @@ public struct ColumnView: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("column-\(column.name)")
         .accessibilityLabel(column.name)
-        .dragContainer(for: CardDragPayload.self) { ids in
+        // 容器级拖拽接线收在 ContainerReorder 一处；这里只把落点翻成卡片语义。
+        .containerReorder(for: CardDragPayload.self, in: column.id, isEnabled: onDrag != nil) { ids in
             ids.map(CardDragPayload.init)
-        }
-        .reorderContainer(for: CardDragPayload.self, itemID: \.id, in: UUID.self) { difference in
-            onDrag?(Self.request(sources: difference.sources, destination: difference.destination))
-        }
-        .dropDestination(for: CardDragPayload.self, isEnabled: onDrag != nil) { items, session in
-            let destination = session.reorderDestination(
-                for: CardDragPayload.self,
-                itemID: \.id,
-                in: UUID.self
-            ) ?? ReorderDifference<UUID, UUID>.Destination(position: .end, collectionID: column.id)
-            onDrag?(Self.request(sources: items.map(\.id), destination: destination))
+        } onMove: { request in
+            onDrag?(CardDragRequest(
+                cardIDs: request.itemIDs,
+                destinationColumnID: request.destinationCollectionID,
+                beforeCardID: request.beforeItemID
+            ))
         }
     }
 
@@ -138,23 +134,6 @@ public struct ColumnView: View {
 
     private func columnHeight(available: CGFloat) -> CGFloat {
         min(available, headerHeight + cardListHeight + footerHeight)
-    }
-
-    /// 把系统给的落点翻译成界面自己的语义，数据层不需要认识 SwiftUI 的类型。
-    static func request(
-        sources: [UUID],
-        destination: ReorderDifference<UUID, UUID>.Destination
-    ) -> CardDragRequest {
-        let before: UUID?
-        switch destination.position {
-        case .before(let id): before = id
-        case .end: before = nil
-        }
-        return CardDragRequest(
-            cardIDs: sources,
-            destinationColumnID: destination.collectionID,
-            beforeCardID: before
-        )
     }
 
     @ViewBuilder

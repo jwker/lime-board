@@ -1,3 +1,4 @@
+import LimeBoardSharedUI
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -46,10 +47,6 @@ struct DragHarnessView: View {
     /// 外层容器只有这一个集合，用看板 id 代表它。
     static let boardID = UUID()
 
-    /// 两层容器各用一个命名空间：嵌套时靠它把「列条目」与「卡片条目」分开。
-    @Namespace private var columnDragNamespace
-    @Namespace private var cardDragNamespace
-
     /// 六列、总宽超过 iPad 竖屏，拖到边缘才有内容可滚。
     @State private var columns: [Column] = [
         Column(id: UUID(), name: "左列", items: [Item(title: "甲"), Item(title: "乙")]),
@@ -76,7 +73,7 @@ struct DragHarnessView: View {
                     ForEach(columns) { column in
                         columnView(column)
                     }
-                    .reorderable(collectionID: Self.boardID)
+                    .containerReorderable(collectionID: Self.boardID)
                 }
                 .padding(12)
             }
@@ -85,20 +82,11 @@ struct DragHarnessView: View {
             } action: { _, newValue in
                 maxScroll = max(maxScroll, newValue)
             }
-            // 外层容器的载荷是列。内层列容器各自认卡片，两者互不接错。
-            .dragContainer(for: ColumnDragPayload.self, in: columnDragNamespace) { ids in
+            // 外层容器认列，内层列容器各认卡片；接线都在共享的 ContainerReorder 一处。
+            .containerReorder(for: ColumnDragPayload.self, in: Self.boardID) { ids in
                 ids.map(ColumnDragPayload.init)
-            }
-            .reorderContainer(for: ColumnDragPayload.self, itemID: \.id, in: UUID.self) { difference in
-                applyColumn(sources: difference.sources, destination: difference.destination)
-            }
-            .dropDestination(for: ColumnDragPayload.self, isEnabled: true) { payloads, session in
-                let destination = session.reorderDestination(
-                    for: ColumnDragPayload.self,
-                    itemID: \.id,
-                    in: UUID.self
-                ) ?? ReorderDifference<UUID, UUID>.Destination(position: .end, collectionID: Self.boardID)
-                applyColumn(sources: payloads.map(\.id), destination: destination)
+            } onMove: { request in
+                applyColumn(request)
             }
         }
         .padding(12)
@@ -128,27 +116,18 @@ struct DragHarnessView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(10)
                             .background(Color.white)
-                            .draggable(containerItemID: item.id, containerNamespace: cardDragNamespace)
+                            .containerReorderItem(item.id)
                             .accessibilityIdentifier("harness-card-\(item.title)")
                     }
-                    .reorderable(collectionID: column.id)
+                    .containerReorderable(collectionID: column.id)
                 }
             }
             .frame(maxHeight: 320)
             // 卡片容器只包卡片区：列头留在外层容器里，长按列头起拖的才是列。
-            .dragContainer(for: Item.self, in: cardDragNamespace) { ids in
+            .containerReorder(for: Item.self, in: column.id) { ids in
                 ids.compactMap { id in columns.flatMap(\.items).first { $0.id == id } }
-            }
-            .reorderContainer(for: Item.self, itemID: \.id, in: UUID.self) { difference in
-                applyCard(sources: difference.sources, destination: difference.destination)
-            }
-            .dropDestination(for: Item.self, isEnabled: true) { dropped, session in
-                let destination = session.reorderDestination(
-                    for: Item.self,
-                    itemID: \.id,
-                    in: UUID.self
-                ) ?? ReorderDifference<UUID, UUID>.Destination(position: .end, collectionID: column.id)
-                applyCard(sources: dropped.map(\.id), destination: destination)
+            } onMove: { request in
+                applyCard(request)
             }
         }
         .padding(10)
@@ -170,19 +149,19 @@ struct DragHarnessView: View {
                 .accessibilityIdentifier("harness-count-\(column.name)")
         }
         .contentShape(Rectangle())
-        // 命名空间把列头归给外层容器；卡片走内层容器自己的命名空间，两边不会抢。
-        .draggable(containerItemID: column.id, containerNamespace: columnDragNamespace)
+        // 只有列头这一块起拖列；卡片在另一层容器里，两边不会抢。
+        .containerReorderItem(column.id)
     }
 
     // MARK: - 落下
 
-    private func applyCard(sources: [UUID], destination: ReorderDifference<UUID, UUID>.Destination) {
+    private func applyCard(_ request: ContainerReorderRequest<UUID, UUID>) {
         lastDropKind = "card"
-        let destinationID = destination.collectionID
+        let destinationID = request.destinationCollectionID
 
         // 先把要移动的条目从各自所在列取出。
         var moved: [Item] = []
-        for sourceID in sources {
+        for sourceID in request.itemIDs {
             for index in columns.indices {
                 guard let itemIndex = columns[index].items.firstIndex(where: { $0.id == sourceID }) else { continue }
                 moved.append(columns[index].items.remove(at: itemIndex))
@@ -193,7 +172,7 @@ struct DragHarnessView: View {
 
         var target = columns[targetIndex].items
         var insertIndex = target.count
-        if case .before(let beforeID) = destination.position,
+        if let beforeID = request.beforeItemID,
            let index = target.firstIndex(where: { $0.id == beforeID }) {
             insertIndex = index
         }
@@ -201,18 +180,18 @@ struct DragHarnessView: View {
         columns[targetIndex].items = target
     }
 
-    private func applyColumn(sources: [UUID], destination: ReorderDifference<UUID, UUID>.Destination) {
+    private func applyColumn(_ request: ContainerReorderRequest<UUID, UUID>) {
         lastDropKind = "column"
 
         var moved: [Column] = []
-        for sourceID in sources {
+        for sourceID in request.itemIDs {
             guard let index = columns.firstIndex(where: { $0.id == sourceID }) else { continue }
             moved.append(columns.remove(at: index))
         }
         guard !moved.isEmpty else { return }
 
         var insertIndex = columns.count
-        if case .before(let beforeID) = destination.position,
+        if let beforeID = request.beforeItemID,
            let index = columns.firstIndex(where: { $0.id == beforeID }) {
             insertIndex = index
         }
