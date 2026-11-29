@@ -8,7 +8,6 @@
 
 /* Begin PBXBuildFile section */
 		05B1AF29A4191449524BF614 /* LimeBoardSharedUI in Frameworks */ = {isa = PBXBuildFile; productRef = 00E100DE24704DB63A151419 /* LimeBoardSharedUI */; };
-		0635E8833A38228D51F16D1D /* DragHarnessView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFF5C964233C89032E652AF /* DragHarnessView.swift */; };
 		17AA04B050E81DA2F61C02CD /* AppIcon.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F305019189308EA0B6B8E4B9 /* AppIcon.xcassets */; };
 		2544028530CFC4A67B9316A2 /* CardDetailEditingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03C264176E5F489929725223 /* CardDetailEditingTests.swift */; };
 		256807BD19A96A48D26EE2FA /* LimeBoardApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA7CDF18EB03DF04562FD206 /* LimeBoardApp.swift */; };
@@ -41,7 +40,6 @@
 		2CB664AD2BECB079AC9B5BC2 /* BoardScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardScreen.swift; sourceTree = "<group>"; };
 		5961C80500FB4CEA9088023D /* SyncSettingsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncSettingsTests.swift; sourceTree = "<group>"; };
 		70A638EB7DB877B4F4961965 /* LimeBoardSharedUI */ = {isa = PBXFileReference; lastKnownFileType = folder; name = LimeBoardSharedUI; path = Packages/LimeBoardSharedUI; sourceTree = SOURCE_ROOT; };
-		7EFF5C964233C89032E652AF /* DragHarnessView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DragHarnessView.swift; sourceTree = "<group>"; };
 		82C64C3983FB297D5015BD93 /* CardDetailPropertiesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardDetailPropertiesTests.swift; sourceTree = "<group>"; };
 		858EC04FC17E1FF0714FF2F6 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		89F410A11569B785F8548D5E /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
@@ -159,7 +157,6 @@
 				C6E5901EAC07A3DB8A6DA3AC /* AccountGateView.swift */,
 				2CB664AD2BECB079AC9B5BC2 /* BoardScreen.swift */,
 				F0CEB7B5EF2DC6F7572542DB /* CardDetailPage.swift */,
-				7EFF5C964233C89032E652AF /* DragHarnessView.swift */,
 				858EC04FC17E1FF0714FF2F6 /* HomeView.swift */,
 				FA7CDF18EB03DF04562FD206 /* LimeBoardApp.swift */,
 				8ECAE59A5C1F86446151B91D /* PushRegistration.swift */,
@@ -283,7 +280,6 @@
 				3067D5E998CA0332B8643914 /* AccountGateView.swift in Sources */,
 				8A2BA6F2A3C59F4CC41DD90D /* BoardScreen.swift in Sources */,
 				D95FDFCDEE1738DEE7396DAF /* CardDetailPage.swift in Sources */,
-				0635E8833A38228D51F16D1D /* DragHarnessView.swift in Sources */,
 				446BAE70A0BF802964C2B798 /* HomeView.swift in Sources */,
 				256807BD19A96A48D26EE2FA /* LimeBoardApp.swift in Sources */,
 				7900AAA7827F53DB0F5BD71F /* PushRegistration.swift in Sources */,

@@ -11,12 +11,8 @@ struct LimeBoardApp: App {
 
     var body: some Scene {
         WindowGroup {
-            if ProcessInfo.processInfo.arguments.contains("-dragHarness") {
-                DragHarnessView()
-            } else {
-                RootView()
-                    .environment(model)
-            }
+            RootView()
+                .environment(model)
         }
     }
 }
