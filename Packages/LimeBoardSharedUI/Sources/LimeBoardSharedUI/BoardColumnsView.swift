@@ -57,6 +57,10 @@ public struct BoardColumnsView: View {
     public var onMoveColumn: ((UUID, ColumnMoveDirection) -> Void)?
     /// 拖动列头排序的动作。为空时不启用列的拖动，列头只是普通内容。
     public var onMoveColumnDrag: ((ColumnDragRequest) -> Void)?
+    /// 列拖动开始与结束的回调，参数是「是否正在拖」与被拖的列 id。
+    public var onColumnDragStateChange: ((_ isDragging: Bool, _ columnID: UUID?) -> Void)?
+    /// 列拖动进行中：卡片容器收起，让列容器接管整个列的落点。
+    public var isColumnDragging: Bool
     /// 列菜单里「归档该列」的动作，参数是列的 id。为空时菜单不显示这一项。
     public var onArchiveColumn: ((UUID) -> Void)?
     /// 内联输入被取消时回调。空看板用它把「还没有列」的空状态放回来。
@@ -83,6 +87,8 @@ public struct BoardColumnsView: View {
         onMoveCard: ((CardDragRequest) -> Void)? = nil,
         onMoveColumn: ((UUID, ColumnMoveDirection) -> Void)? = nil,
         onMoveColumnDrag: ((ColumnDragRequest) -> Void)? = nil,
+        onColumnDragStateChange: ((_ isDragging: Bool, _ columnID: UUID?) -> Void)? = nil,
+        isColumnDragging: Bool = false,
         onAddColumn: ((String) -> Void)? = nil,
         onRenameColumn: ((UUID, String) -> Void)? = nil,
         onArchiveColumn: ((UUID) -> Void)? = nil,
@@ -102,6 +108,8 @@ public struct BoardColumnsView: View {
         self.onMoveCard = onMoveCard
         self.onMoveColumn = onMoveColumn
         self.onMoveColumnDrag = onMoveColumnDrag
+        self.onColumnDragStateChange = onColumnDragStateChange
+        self.isColumnDragging = isColumnDragging
         self.onArchiveColumn = onArchiveColumn
         self.onAddColumnCancelled = onAddColumnCancelled
         self.coverImage = coverImage
@@ -258,6 +266,10 @@ public struct BoardColumnsView: View {
                     columnIDs: request.itemIDs,
                     beforeColumnID: request.beforeItemID
                 ))
+            } onDragStateChange: { isDragging, itemIDs in
+                // 内层卡片拖动也会冒泡到这里；按列 id 过滤，只有拖列才通知。
+                let columnID = itemIDs.first { id in columns.contains { $0.id == id } }
+                onColumnDragStateChange?(isDragging, columnID)
             }
         } else {
             content
@@ -276,9 +288,8 @@ public struct BoardColumnsView: View {
             onMoveColumn: onMoveColumn.map { handler in { direction in handler(column.id, direction) } },
             canMoveLeft: index > 0,
             canMoveRight: index < columns.count - 1,
-            // 紧凑态不提供拖动：一屏一列，目标列在屏幕外；拖动在分页容器里实测不生效。
-            // 紧凑态的入口是列菜单的「左移 / 右移」。
-            isReorderable: onMoveColumnDrag != nil && resolvedMode != .compact,
+            isReorderable: onMoveColumnDrag != nil,
+            isCardReorderEnabled: !isColumnDragging,
             onArchiveColumn: onArchiveColumn.map { handler in { handler(column.id) } },
             coverImage: coverImage
         )

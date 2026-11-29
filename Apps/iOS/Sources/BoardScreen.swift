@@ -33,6 +33,8 @@ struct BoardScreen: View {
     @State private var columns: [ColumnSummary] = []
     @State private var cardsByColumn: [UUID: [CardSummary]] = [:]
     @State private var currentColumnID: UUID?
+    /// 正在被拖动的列。拖动期间换成窄列并把卡片容器收起来，松手后恢复。
+    @State private var draggingColumnID: UUID?
     /// 看板页只挂一个 .sheet：同一层挂多个时只有最后一个生效。
     @State private var sheet: BoardSheet?
     /// 递增即触发看板末尾的内联新建列。
@@ -96,6 +98,12 @@ struct BoardScreen: View {
 
     private var mode: BoardColumnsMode {
         BoardColumnsMode(rawValue: modeRaw) ?? .automatic
+    }
+
+    /// 拖列时的临时布局：一屏一列换成窄列，让屏幕外的列露出来接落点；松手后回到原布局。
+    private var displayMode: BoardColumnsMode {
+        if draggingColumnID != nil, resolvedMode == .compact { return .expanded }
+        return mode
     }
 
     /// 界面按解析后的模式显示：automatic 在紧凑宽度下就是紧凑态。
@@ -211,6 +219,14 @@ struct BoardScreen: View {
                 },
                 onMoveColumn: { columnID, direction in moveColumn(columnID, direction: direction) },
                 onMoveColumnDrag: { request in moveColumn(request) },
+                onColumnDragStateChange: { isDragging, columnID in
+                    if isDragging {
+                        if let columnID { draggingColumnID = columnID }
+                    } else {
+                        draggingColumnID = nil
+                    }
+                },
+                isColumnDragging: draggingColumnID != nil,
                 onAddColumn: { name in createColumn(name: name) },
                 onRenameColumn: { columnID, name in renameColumn(columnID, to: name) },
                 onArchiveColumn: { columnID in archiveColumn(columnID) },
@@ -218,7 +234,7 @@ struct BoardScreen: View {
                 coverImage: { card in
                     card.coverImageName.flatMap(model.images.coverImage(named:))
                 },
-                mode: mode,
+                mode: displayMode,
                 currentColumnID: $currentColumnID,
                 addColumnRequest: addColumnRequest
             )

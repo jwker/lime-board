@@ -16,6 +16,8 @@ public struct ColumnView: View {
     public var canMoveRight: Bool
     /// 列头是否可以起拖。整列作为容器条目参与排序，起拖区只是列头这一块。
     public var isReorderable: Bool
+    /// 是否挂上卡片容器。拖列期间摘掉，免得内层容器挡住列容器的落点。
+    public var isCardReorderEnabled: Bool
     /// 卡片封面图。数据库里只存文件名，图片由调用方从本地读出来。
     public var coverImage: (CardSummary) -> Image?
     /// 列菜单里的「归档该列」。为空时菜单不显示这一项。
@@ -48,6 +50,7 @@ public struct ColumnView: View {
         canMoveLeft: Bool = false,
         canMoveRight: Bool = false,
         isReorderable: Bool = false,
+        isCardReorderEnabled: Bool = true,
         onArchiveColumn: (() -> Void)? = nil,
         coverImage: @escaping (CardSummary) -> Image? = { _ in nil }
     ) {
@@ -61,6 +64,7 @@ public struct ColumnView: View {
         self.canMoveLeft = canMoveLeft
         self.canMoveRight = canMoveRight
         self.isReorderable = isReorderable
+        self.isCardReorderEnabled = isCardReorderEnabled
         self.onArchiveColumn = onArchiveColumn
         self.coverImage = coverImage
     }
@@ -101,8 +105,9 @@ public struct ColumnView: View {
     /// 列头必须留在外层：列拖动与卡片拖动是两层容器，起拖区与落点都要分开，
     /// 否则长按列头会被内层当成卡片、落点也只会落到卡片集合里。
     /// 底部那行留在内层，空列（卡片区高度为零）才有地方接住拖进来的卡片。
+    @ViewBuilder
     private func cardArea(available: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+        let area = VStack(alignment: .leading, spacing: 0) {
             ScrollView {
                 LazyVStack(spacing: Metrics.cardSpacing) {
                     ForEach(cards) { card in
@@ -129,15 +134,22 @@ public struct ColumnView: View {
             .scrollDisabled(cardListHeight <= cardAreaHeight(available: available))
             footer
         }
-        // 容器级拖拽接线收在 ContainerReorder 一处；这里只把落点翻成卡片语义。
-        .containerReorder(for: CardDragPayload.self, in: column.id, isEnabled: onDrag != nil) { ids in
-            ids.map(CardDragPayload.init)
-        } onMove: { request in
-            onDrag?(CardDragRequest(
-                cardIDs: request.itemIDs,
-                destinationColumnID: request.destinationCollectionID,
-                beforeCardID: request.beforeItemID
-            ))
+
+        // 拖列期间把卡片容器整个摘掉，而不只是 isEnabled 设为 false：
+        // 只关开关时内层仍然占着落点，拖来的列落不到外层容器上。
+        if isCardReorderEnabled {
+            // 容器级拖拽接线收在 ContainerReorder 一处；这里只把落点翻成卡片语义。
+            area.containerReorder(for: CardDragPayload.self, in: column.id, isEnabled: onDrag != nil) { ids in
+                ids.map(CardDragPayload.init)
+            } onMove: { request in
+                onDrag?(CardDragRequest(
+                    cardIDs: request.itemIDs,
+                    destinationColumnID: request.destinationCollectionID,
+                    beforeCardID: request.beforeItemID
+                ))
+            }
+        } else {
+            area
         }
     }
 
