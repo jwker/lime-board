@@ -33,8 +33,6 @@ struct BoardScreen: View {
     @State private var columns: [ColumnSummary] = []
     @State private var cardsByColumn: [UUID: [CardSummary]] = [:]
     @State private var currentColumnID: UUID?
-    /// 正在被拖动的列。拖动期间换成窄列并把卡片容器收起来，松手后恢复。
-    @State private var draggingColumnID: UUID?
     /// 看板页只挂一个 .sheet：同一层挂多个时只有最后一个生效。
     @State private var sheet: BoardSheet?
     /// 递增即触发看板末尾的内联新建列。
@@ -98,12 +96,6 @@ struct BoardScreen: View {
 
     private var mode: BoardColumnsMode {
         BoardColumnsMode(rawValue: modeRaw) ?? .automatic
-    }
-
-    /// 拖列时的临时布局：一屏一列换成窄列，让屏幕外的列露出来接落点；松手后回到原布局。
-    private var displayMode: BoardColumnsMode {
-        if draggingColumnID != nil, resolvedMode == .compact { return .expanded }
-        return mode
     }
 
     /// 界面按解析后的模式显示：automatic 在紧凑宽度下就是紧凑态。
@@ -202,7 +194,6 @@ struct BoardScreen: View {
             }
         } else {
             BoardColumnsView(
-                boardID: boardID,
                 columns: columns,
                 cards: { cardsByColumn[$0] ?? [] },
                 onOpenCard: { cardID in onOpenCard(cardID) },
@@ -218,15 +209,6 @@ struct BoardScreen: View {
                     }
                 },
                 onMoveColumn: { columnID, direction in moveColumn(columnID, direction: direction) },
-                onMoveColumnDrag: { request in moveColumn(request) },
-                onColumnDragStateChange: { isDragging, columnID in
-                    if isDragging {
-                        if let columnID { draggingColumnID = columnID }
-                    } else {
-                        draggingColumnID = nil
-                    }
-                },
-                isColumnDragging: draggingColumnID != nil,
                 onAddColumn: { name in createColumn(name: name) },
                 onRenameColumn: { columnID, name in renameColumn(columnID, to: name) },
                 onArchiveColumn: { columnID in archiveColumn(columnID) },
@@ -234,7 +216,7 @@ struct BoardScreen: View {
                 coverImage: { card in
                     card.coverImageName.flatMap(model.images.coverImage(named:))
                 },
-                mode: displayMode,
+                mode: mode,
                 currentColumnID: $currentColumnID,
                 addColumnRequest: addColumnRequest
             )
@@ -441,35 +423,6 @@ struct BoardScreen: View {
         }
         reload()
         followMovedColumn(columnID)
-    }
-
-    /// 拖动列头后把整列挪到新位置。
-    ///
-    /// 目标下标从当前列快照算出：落在某一列之前就是那一列的下标，落在空白或末尾就是最后。
-    /// 落点与当前位置相同时不写库，这一列的更新时间不变。写库不放在拖拽回调的同步路径上，
-    /// 先让系统的落下动画跑完。
-    private func moveColumn(_ request: ColumnDragRequest) {
-        guard let repository = model.repository else { return }
-        Task { @MainActor in
-            var movedID: UUID?
-            for columnID in request.columnIDs {
-                guard let index = columns.firstIndex(where: { $0.id == columnID }) else { continue }
-                let siblings = columns.filter { $0.id != columnID }
-                let target = request.beforeColumnID.flatMap { beforeID in
-                    siblings.firstIndex(where: { $0.id == beforeID })
-                } ?? siblings.count
-                guard target != index else { continue }
-                do {
-                    try repository.moveColumn(columnID, to: target)
-                } catch {
-                    continue
-                }
-                movedID = columnID
-            }
-            guard let movedID else { return }
-            reload()
-            followMovedColumn(movedID)
-        }
     }
 
     /// 页码与当前列跟着被移动的那一列走。同一列在页内换了位置时，

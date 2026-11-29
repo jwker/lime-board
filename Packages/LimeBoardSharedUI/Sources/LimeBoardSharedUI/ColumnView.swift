@@ -14,10 +14,6 @@ public struct ColumnView: View {
     public var onMoveColumn: ((ColumnMoveDirection) -> Void)?
     public var canMoveLeft: Bool
     public var canMoveRight: Bool
-    /// 列头是否可以起拖。整列作为容器条目参与排序，起拖区只是列头这一块。
-    public var isReorderable: Bool
-    /// 是否挂上卡片容器。拖列期间摘掉，免得内层容器挡住列容器的落点。
-    public var isCardReorderEnabled: Bool
     /// 卡片封面图。数据库里只存文件名，图片由调用方从本地读出来。
     public var coverImage: (CardSummary) -> Image?
     /// 列菜单里的「归档该列」。为空时菜单不显示这一项。
@@ -49,8 +45,6 @@ public struct ColumnView: View {
         onMoveColumn: ((ColumnMoveDirection) -> Void)? = nil,
         canMoveLeft: Bool = false,
         canMoveRight: Bool = false,
-        isReorderable: Bool = false,
-        isCardReorderEnabled: Bool = true,
         onArchiveColumn: (() -> Void)? = nil,
         coverImage: @escaping (CardSummary) -> Image? = { _ in nil }
     ) {
@@ -63,8 +57,6 @@ public struct ColumnView: View {
         self.onMoveColumn = onMoveColumn
         self.canMoveLeft = canMoveLeft
         self.canMoveRight = canMoveRight
-        self.isReorderable = isReorderable
-        self.isCardReorderEnabled = isCardReorderEnabled
         self.onArchiveColumn = onArchiveColumn
         self.coverImage = coverImage
     }
@@ -80,34 +72,6 @@ public struct ColumnView: View {
         VStack(alignment: .leading, spacing: 0) {
             header
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight = $0 }
-            cardArea(available: available)
-        }
-        // 只覆盖内容高度，撑满屏幕的是可视高度上限而不是背景。
-        .frame(height: columnHeight(available: available), alignment: .top)
-        .onGeometryChange(for: CGFloat.self) { proxy in
-            proxy.size.width - Metrics.cardPadding * 2
-        } action: { width in
-            contentWidth = width
-        }
-        .background(Palette.columnSurface, in: RoundedRectangle(cornerRadius: Metrics.corner))
-        // 列有自己的底色，不能继承看板背景给文字指定的深/浅色。
-        // 这里必须用 Color.primary，而不是层级样式的 .primary：
-        // 后者取的是"当前前景色"的主层级，会跟着看板的白色一起变白。
-        .foregroundStyle(Color.primary)
-        // 列是一个无障碍容器，UI 测试与 VoiceOver 都按列定位。
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("column-\(column.name)")
-        .accessibilityLabel(column.name)
-    }
-
-    /// 卡片容器只包卡片区与列底部那行。
-    ///
-    /// 列头必须留在外层：列拖动与卡片拖动是两层容器，起拖区与落点都要分开，
-    /// 否则长按列头会被内层当成卡片、落点也只会落到卡片集合里。
-    /// 底部那行留在内层，空列（卡片区高度为零）才有地方接住拖进来的卡片。
-    @ViewBuilder
-    private func cardArea(available: CGFloat) -> some View {
-        let area = VStack(alignment: .leading, spacing: 0) {
             ScrollView {
                 LazyVStack(spacing: Metrics.cardSpacing) {
                     ForEach(cards) { card in
@@ -134,22 +98,32 @@ public struct ColumnView: View {
             .scrollDisabled(cardListHeight <= cardAreaHeight(available: available))
             footer
         }
-
-        // 拖列期间把卡片容器整个摘掉，而不只是 isEnabled 设为 false：
-        // 只关开关时内层仍然占着落点，拖来的列落不到外层容器上。
-        if isCardReorderEnabled {
-            // 容器级拖拽接线收在 ContainerReorder 一处；这里只把落点翻成卡片语义。
-            area.containerReorder(for: CardDragPayload.self, in: column.id, isEnabled: onDrag != nil) { ids in
-                ids.map(CardDragPayload.init)
-            } onMove: { request in
-                onDrag?(CardDragRequest(
-                    cardIDs: request.itemIDs,
-                    destinationColumnID: request.destinationCollectionID,
-                    beforeCardID: request.beforeItemID
-                ))
-            }
-        } else {
-            area
+        // 只覆盖内容高度，撑满屏幕的是可视高度上限而不是背景。
+        .frame(height: columnHeight(available: available), alignment: .top)
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.size.width - Metrics.cardPadding * 2
+        } action: { width in
+            contentWidth = width
+        }
+        .background(Palette.columnSurface, in: RoundedRectangle(cornerRadius: Metrics.corner))
+        // 列有自己的底色，不能继承看板背景给文字指定的深/浅色。
+        // 这里必须用 Color.primary，而不是层级样式的 .primary：
+        // 后者取的是"当前前景色"的主层级，会跟着看板的白色一起变白。
+        .foregroundStyle(Color.primary)
+        // 列是一个无障碍容器，UI 测试与 VoiceOver 都按列定位。
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("column-\(column.name)")
+        .accessibilityLabel(column.name)
+        // 整列都是卡片容器：列头也接落点，卡片落在列的任何位置都归这一列。
+        // 容器级拖拽接线收在 ContainerReorder 一处；这里只把落点翻成卡片语义。
+        .containerReorder(for: CardDragPayload.self, in: column.id, isEnabled: onDrag != nil) { ids in
+            ids.map(CardDragPayload.init)
+        } onMove: { request in
+            onDrag?(CardDragRequest(
+                cardIDs: request.itemIDs,
+                destinationColumnID: request.destinationCollectionID,
+                beforeCardID: request.beforeItemID
+            ))
         }
     }
 
@@ -183,7 +157,16 @@ public struct ColumnView: View {
 
     private var headerRow: some View {
         HStack(spacing: 8) {
-            headerDragArea
+            Text(column.name)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color.primary)
+                .lineLimit(1)
+            Spacer(minLength: 0)
+            Text("\(column.cardCount)")
+                .font(.subheadline)
+                .foregroundStyle(Palette.secondaryText)
+                .monospacedDigit()
+                .accessibilityIdentifier("count-\(column.name)")
             Menu {
                 Button("添加卡片", systemImage: "plus") { isAddingCard = true }
                 if onRename != nil {
@@ -217,31 +200,6 @@ public struct ColumnView: View {
         }
         .padding(.horizontal, Metrics.cardPadding)
         .padding(.vertical, 10)
-    }
-
-    /// 名称与计数撑满列头剩下的宽度，是列的起拖区。菜单按钮留在外面：
-    /// 点按照常打开菜单，长按也不会把整列拖起来。
-    @ViewBuilder
-    private var headerDragArea: some View {
-        let summary = HStack(spacing: 8) {
-            Text(column.name)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Color.primary)
-                .lineLimit(1)
-                .accessibilityIdentifier("column-header-\(column.name)")
-            Spacer(minLength: 0)
-            Text("\(column.cardCount)")
-                .font(.subheadline)
-                .foregroundStyle(Palette.secondaryText)
-                .monospacedDigit()
-                .accessibilityIdentifier("count-\(column.name)")
-        }
-        .contentShape(Rectangle())
-        if isReorderable {
-            summary.containerReorderItem(column.id)
-        } else {
-            summary
-        }
     }
 
     @ViewBuilder

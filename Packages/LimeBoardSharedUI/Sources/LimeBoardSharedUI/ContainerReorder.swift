@@ -32,16 +32,12 @@ extension View {
     /// - Parameters:
     ///   - payload: 由被拖条目的 id 生成随拖拽走的数据。只需带 id，不要序列化整块业务模型。
     ///   - onMove: 落下时回调。落点与当前位置相同时的去重由调用方按自己的数据判断。
-    ///   - onDragStateChange: 拖拽开始与结束时回调，参数是「是否正在拖」与该次拖拽的条目 id。
-    ///     要用它临时改布局、收起子容器时用这一个，不要用系统的 `onDragSessionUpdated`：
-    ///     后者在容器拖拽里不触发，挂上去还会让拖拽失效。
     public func containerReorder<Payload, CollectionID>(
         for payloadType: Payload.Type = Payload.self,
         in collectionID: CollectionID,
         isEnabled: Bool = true,
         payload: @escaping (_ itemIDs: [Payload.ID]) -> [Payload],
-        onMove: @escaping (ContainerReorderRequest<Payload.ID, CollectionID>) -> Void,
-        onDragStateChange: ((_ isDragging: Bool, _ itemIDs: [Payload.ID]) -> Void)? = nil
+        onMove: @escaping (ContainerReorderRequest<Payload.ID, CollectionID>) -> Void
     ) -> some View
     where Payload: Transferable & Identifiable,
           Payload.ID: Sendable,
@@ -51,8 +47,7 @@ extension View {
                 collectionID: collectionID,
                 isEnabled: isEnabled,
                 payload: payload,
-                onMove: onMove,
-                onDragStateChange: onDragStateChange
+                onMove: onMove
             )
         )
     }
@@ -99,11 +94,8 @@ where Payload: Transferable & Identifiable, Payload.ID: Sendable, CollectionID: 
     let isEnabled: Bool
     let payload: ([Payload.ID]) -> [Payload]
     let onMove: (ContainerReorderRequest<Payload.ID, CollectionID>) -> Void
-    let onDragStateChange: ((Bool, [Payload.ID]) -> Void)?
 
     @Namespace private var namespace
-    /// 只在「开始 / 结束」两个时刻通知，投放会话在拖动中会反复回调。
-    @State private var dragIsActive = false
 
     func body(content: Content) -> some View {
         content
@@ -130,23 +122,6 @@ where Payload: Transferable & Identifiable, Payload.ID: Sendable, CollectionID: 
                     collectionID: collectionID
                 )
                 onMove(request(sources: items.map(\.id), destination: destination))
-            }
-            // 拖拽状态从落点会话读：拖起时指针就在这个容器里，所以 entering 与开始几乎同时发生。
-            .onDropSessionUpdated { session in
-                guard let onDragStateChange else { return }
-                let ids = session.localSession?.draggedItemIDs(for: Payload.ID.self) ?? []
-                switch session.phase {
-                case .entering, .active:
-                    guard !dragIsActive else { return }
-                    dragIsActive = true
-                    onDragStateChange(true, ids)
-                case .ended, .dataTransferCompleted:
-                    guard dragIsActive else { return }
-                    dragIsActive = false
-                    onDragStateChange(false, ids)
-                default:
-                    break
-                }
             }
     }
 
