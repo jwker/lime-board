@@ -174,4 +174,20 @@ struct UndoCenterTests {
         #expect(center.pending == nil)
         #expect(center.undo() == .failed(.expired))
     }
+
+    @Test("撤销失败不假装成功：动作保留到原过期时间")
+    func failedUndoRetainsAction() throws {
+        let fixture = try Fixture()
+        let clock = MovableClock()
+        let center = UndoCenter(repository: fixture.repository, clock: { clock.now }, lifespan: 5)
+
+        center.register(.archive(ObjectRef(.card, UUID()), name: "不存在"))
+        let outcome = center.undo()
+        #expect(outcome == .failed(.objectMissing))
+        // 失败后仍可再试，提示条不会立刻消失。
+        #expect(center.pending != nil)
+        clock.advance(5)
+        #expect(center.pending == nil)
+        #expect(center.undo() == .failed(.expired))
+    }
 }

@@ -36,7 +36,6 @@ public struct DiagnosticsSection: Identifiable, Hashable, Sendable {
 /// iOS 保持列表形态。
 public struct SyncDiagnosticsView: View {
     public let diagnostics: SyncDiagnostics
-    public let onRefresh: (@MainActor () -> Void)?
     public let statusText: String
     public let statusSource: String
     /// 待上传的对象个数与最近一次成功上传的时间。
@@ -54,8 +53,7 @@ public struct SyncDiagnosticsView: View {
         pendingText: String? = nil,
         lastUploadText: String? = nil,
         failureText: String? = nil,
-        mediaStatus: String? = nil,
-        onRefresh: (@MainActor () -> Void)? = nil
+        mediaStatus: String? = nil
     ) {
         self.diagnostics = diagnostics
         self.statusText = statusText
@@ -64,7 +62,6 @@ public struct SyncDiagnosticsView: View {
         self.lastUploadText = lastUploadText
         self.failureText = failureText
         self.mediaStatus = mediaStatus
-        self.onRefresh = onRefresh
     }
 
     /// 分组与取值。两种形态共用这份数据。
@@ -106,6 +103,8 @@ public struct SyncDiagnosticsView: View {
         var ownership: [DiagnosticsFact] = []
         if let recorded = diagnostics.recordedAccountID {
             ownership.append(DiagnosticsFact(label: "记录", value: recorded, isMonospaced: true))
+        } else if diagnostics.accountOwnershipUnreadable {
+            ownership.append(DiagnosticsFact(label: "记录", value: "归属文件读不出来，本次不会覆盖"))
         } else {
             ownership.append(DiagnosticsFact(label: "记录", value: "尚未记录"))
         }
@@ -113,14 +112,35 @@ public struct SyncDiagnosticsView: View {
             ownership.append(DiagnosticsFact(label: "文件", value: file.path, isMonospaced: true))
         }
         if let backup = diagnostics.latestBackupPath {
-            ownership.append(DiagnosticsFact(label: "整库副本", value: backup, isMonospaced: true))
+            ownership.append(DiagnosticsFact(label: "旧整库副本", value: backup, isMonospaced: true))
         } else {
-            ownership.append(DiagnosticsFact(label: "整库副本", value: "还没有"))
+            ownership.append(DiagnosticsFact(label: "旧整库副本", value: "还没有"))
         }
         result.append(DiagnosticsSection(title: "账号归属", facts: ownership))
 
+        var backups: [DiagnosticsFact] = []
+        if let date = diagnostics.latestCompleteBackupAt {
+            let time = Self.backupDateFormatter.string(from: date)
+            let kind = diagnostics.latestCompleteBackupKind?.displayText ?? "本机备份"
+            backups.append(DiagnosticsFact(label: "最新完整备份", value: "\(time)（\(kind)）", isMonospaced: true))
+        } else {
+            backups.append(DiagnosticsFact(label: "最新完整备份", value: "还没有"))
+        }
+        if let failure = diagnostics.backupFailureText, !failure.isEmpty {
+            backups.append(DiagnosticsFact(label: "最近失败", value: failure))
+        }
+        backups.append(DiagnosticsFact(label: "说明", value: "CloudKit 同步不是本机备份；本机备份随应用卸载一起消失"))
+        result.append(DiagnosticsSection(title: "本机备份", facts: backups))
+
         return result
     }
+
+    static let backupDateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_Hans_CN")
+        formatter.dateFormat = "yyyy-MM-dd HH:mm"
+        return formatter
+    }()
 
     public var body: some View {
         List {
@@ -144,13 +164,6 @@ public struct SyncDiagnosticsView: View {
         }
         .navigationTitle("同步诊断")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            if let onRefresh {
-                ToolbarItem(placement: .primaryAction) {
-                    Button("刷新", systemImage: "arrow.clockwise") { onRefresh() }
-                }
-            }
-        }
     }
 }
 

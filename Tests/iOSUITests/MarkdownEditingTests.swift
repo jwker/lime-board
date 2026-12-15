@@ -27,10 +27,9 @@ final class MarkdownEditingTests: XCTestCase {
     /// 打开描述编辑器，返回源文输入框。
     private func openDescriptionEditor(_ app: XCUIApplication) -> XCUIElement {
         openCardWithDescription(app)
-        let notes = app.descendants(matching: .any)["notes-menu"]
+        let notes = app.descendants(matching: .any)["notes-edit"]
         XCTAssertTrue(notes.waitForExistence(timeout: 10))
         notes.tap()
-        app.buttons["编辑"].tap()
         let editor = app.textViews.firstMatch
         XCTAssertTrue(editor.waitForExistence(timeout: 10), "编辑器应该有源文输入框")
         return editor
@@ -57,10 +56,9 @@ final class MarkdownEditingTests: XCTestCase {
         let app = launch()
         openCardWithDescription(app)
 
-        let notes = app.descendants(matching: .any)["notes-menu"]
+        let notes = app.descendants(matching: .any)["notes-edit"]
         XCTAssertTrue(notes.waitForExistence(timeout: 10))
         notes.tap()
-        app.buttons["编辑"].tap()
 
         // 编辑器是弹窗，里面有工具栏与源文输入框。
         let toolbar = app.buttons["粗体"]
@@ -72,10 +70,9 @@ final class MarkdownEditingTests: XCTestCase {
         let app = launch()
         openCardWithDescription(app)
 
-        let notes = app.descendants(matching: .any)["notes-menu"]
+        let notes = app.descendants(matching: .any)["notes-edit"]
         XCTAssertTrue(notes.waitForExistence(timeout: 10))
         notes.tap()
-        app.buttons["编辑"].tap()
 
         let editor = app.textViews.firstMatch
         XCTAssertTrue(editor.waitForExistence(timeout: 10), "编辑器应该有源文输入框")
@@ -163,10 +160,9 @@ final class MarkdownEditingTests: XCTestCase {
         app.launch()
         openCardWithDescription(app)
 
-        let notes = app.descendants(matching: .any)["notes-menu"]
+        let notes = app.descendants(matching: .any)["notes-edit"]
         XCTAssertTrue(notes.waitForExistence(timeout: 10))
         notes.tap()
-        app.buttons["编辑"].tap()
 
         let editor = app.textViews.firstMatch
         XCTAssertTrue(editor.waitForExistence(timeout: 10), "编辑器应该有源文输入框")
@@ -359,10 +355,9 @@ final class MarkdownEditingTests: XCTestCase {
         let app = launch()
         openCardWithDescription(app)
 
-        let notes = app.descendants(matching: .any)["notes-menu"]
+        let notes = app.descendants(matching: .any)["notes-edit"]
         XCTAssertTrue(notes.waitForExistence(timeout: 10))
         notes.tap()
-        app.buttons["编辑"].tap()
 
         let editor = app.textViews.firstMatch
         XCTAssertTrue(editor.waitForExistence(timeout: 10))
@@ -402,10 +397,9 @@ final class MarkdownEditingTests: XCTestCase {
         let app = launch()
         openCardWithDescription(app)
 
-        let notes = app.descendants(matching: .any)["notes-menu"]
+        let notes = app.descendants(matching: .any)["notes-edit"]
         XCTAssertTrue(notes.waitForExistence(timeout: 10))
         notes.tap()
-        app.buttons["编辑"].tap()
 
         let editor = app.textViews.firstMatch
         XCTAssertTrue(editor.waitForExistence(timeout: 10))
@@ -426,10 +420,9 @@ final class MarkdownEditingTests: XCTestCase {
         let app = launch()
         openCardWithDescription(app)
 
-        let notes = app.descendants(matching: .any)["notes-menu"]
+        let notes = app.descendants(matching: .any)["notes-edit"]
         XCTAssertTrue(notes.waitForExistence(timeout: 10))
         notes.tap()
-        app.buttons["编辑"].tap()
 
         let editor = app.textViews.firstMatch
         XCTAssertTrue(editor.waitForExistence(timeout: 10))

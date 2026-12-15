@@ -10,17 +10,32 @@ public final class SwiftDataBoardRepository: BoardRepository {
     private let clock: @Sendable () -> Date
     /// 每次成功落盘后调用，把这次改动的对象交给待上传账本。
     private let onWrite: (@MainActor ([SyncChange]) -> Void)?
+    /// 实际落盘与回滚。测试注入失败，生产就是 `context.save()` / `context.rollback()`。
+    private let persist: @MainActor (ModelContext) throws -> Void
+    private let rollbackHandler: @MainActor (ModelContext) throws -> Void
+    /// 事务嵌套层数。大于零时内层 `save()` 只把改动留在 context 里，等最外层统一提交。
+    private var transactionDepth = 0
+    /// 事务里出过错。SwiftData 没有 savepoint，出错就只能整段回滚，不允许吞掉继续提交。
+    private var transactionPoisoned = false
+    /// 回滚本身失败后不再接受任何写入，避免在状态不明的 context 上继续改。
+    private var isUnusable = false
 
     /// 时间来源可以注入，测试里用固定值获得可断言的顺序与时间戳。
     public init(
         container: ModelContainer,
         clock: @escaping @Sendable () -> Date = { .now },
-        onWrite: (@MainActor ([SyncChange]) -> Void)? = nil
+        onWrite: (@MainActor ([SyncChange]) -> Void)? = nil,
+        persist: (@MainActor (ModelContext) throws -> Void)? = nil,
+        rollback: (@MainActor (ModelContext) throws -> Void)? = nil
     ) {
         self.container = container
         context = container.mainContext
         self.clock = clock
         self.onWrite = onWrite
+        self.persist = persist ?? { try $0.save() }
+        rollbackHandler = rollback ?? { $0.rollback() }
+        // 事务期间不能由 run loop 自动落盘，否则「整段成功或整段失败」就不成立。
+        context.autosaveEnabled = false
     }
 
     private var now: Date { clock() }
@@ -28,6 +43,11 @@ public final class SwiftDataBoardRepository: BoardRepository {
     // MARK: - 存取基础
 
     private func save() throws {
+        guard !isUnusable else { throw RepositoryError.saveFailed }
+        if transactionDepth > 0 {
+            guard !transactionPoisoned else { throw RepositoryError.saveFailed }
+            return
+        }
         guard context.hasChanges else { return }
         // 改动清单必须在保存之前取：保存之后 insertedModelsArray 这些队列就清空了。
         let changes = Self.changes(
@@ -36,9 +56,75 @@ public final class SwiftDataBoardRepository: BoardRepository {
             deleted: context.deletedModelsArray,
             at: now
         )
-        try context.save()
+        do {
+            try persist(context)
+        } catch {
+            rollbackAfterFailure()
+            throw RepositoryError.saveFailed
+        }
         guard !changes.isEmpty else { return }
         onWrite?(changes)
+    }
+
+    /// 把多步写入合成一次落盘。任何一步抛错（包括被调用方吞掉的嵌套事务错误）
+    /// 都会回滚整段，不会留下半成品。事务内创建的 ID 在回滚后失效。
+    ///
+    /// 只放在具体仓储上，不进 `BoardRepository` 协议，免得测试替身跟着改。
+    public func performTransaction<T>(_ body: () throws -> T) throws -> T {
+        guard !isUnusable else { throw RepositoryError.saveFailed }
+        if transactionDepth > 0 {
+            guard !transactionPoisoned else { throw RepositoryError.saveFailed }
+            transactionDepth += 1
+            do {
+                let result = try body()
+                transactionDepth -= 1
+                if transactionPoisoned { throw RepositoryError.saveFailed }
+                return result
+            } catch {
+                transactionDepth -= 1
+                transactionPoisoned = true
+                throw error
+            }
+        }
+
+        transactionDepth = 1
+        transactionPoisoned = false
+        let result: T
+        do {
+            result = try body()
+            if transactionPoisoned { throw RepositoryError.saveFailed }
+        } catch {
+            transactionDepth = 0
+            transactionPoisoned = false
+            rollbackAfterFailure()
+            throw error
+        }
+        transactionDepth = 0
+        guard context.hasChanges else { return result }
+        let changes = Self.changes(
+            inserted: context.insertedModelsArray,
+            changed: context.changedModelsArray,
+            deleted: context.deletedModelsArray,
+            at: now
+        )
+        do {
+            try persist(context)
+        } catch {
+            rollbackAfterFailure()
+            throw RepositoryError.saveFailed
+        }
+        if !changes.isEmpty {
+            onWrite?(changes)
+        }
+        return result
+    }
+
+    private func rollbackAfterFailure() {
+        do {
+            try rollbackHandler(context)
+        } catch {
+            isUnusable = true
+        }
     }
 
     /// 把一次保存里的改动汇总成账本条目。同一个对象只留一条，删除优先：
@@ -204,6 +290,17 @@ public final class SwiftDataBoardRepository: BoardRepository {
         let space = try spaceModel(id)
         archived(space)
         try save()
+    }
+
+    /// 只给导入收尾用：所有看板都失败时删掉刚建出来的空空间。
+    /// 不是通用的删除入口——空间里只要还有一块看板就拒绝。
+    @discardableResult
+    func deleteSpaceIfEmpty(_ id: UUID) throws -> Bool {
+        let space = try spaceModel(id)
+        guard (space.boards ?? []).isEmpty else { return false }
+        context.delete(space)
+        try save()
+        return true
     }
 
     public func spaceList() throws -> [SpaceSummary] {

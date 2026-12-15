@@ -144,13 +144,14 @@ struct SpaceImportTests {
         #expect(result.failedBoards.isEmpty)
         #expect(result.missingImages.isEmpty)
 
+        let importedSpaceID = try #require(result.spaceID)
         let spaces = try transfer.repository.spaceList()
         #expect(spaces.count == 2)
-        let imported = spaces.first(where: { $0.id == result.spaceID })!
+        let imported = spaces.first(where: { $0.id == importedSpaceID })!
         // 本机已经有叫「工作」的空间，导入的那个自动加序号。
         #expect(imported.name == "工作（1）")
 
-        let boards = try transfer.repository.boards(in: result.spaceID)
+        let boards = try transfer.repository.boards(in: importedSpaceID)
         #expect(boards.map(\.name) == ["产品看板"])
         let columns = try transfer.repository.columns(in: boards[0].id)
         #expect(columns.map(\.name) == ["要做"])
@@ -180,8 +181,9 @@ struct SpaceImportTests {
         let folder = try transfer.write(payload, into: base)
 
         let result = try transfer.importSpace(from: folder)
-        #expect(result.spaceID != spaceID)
-        let boards = try transfer.repository.boards(in: result.spaceID)
+        let importedSpaceID = try #require(result.spaceID)
+        #expect(importedSpaceID != spaceID)
+        let boards = try transfer.repository.boards(in: importedSpaceID)
         let originalBoardID = try transfer.repository.boards(in: spaceID)[0].id
         #expect(boards[0].id != originalBoardID)
     }
@@ -230,10 +232,113 @@ struct SpaceImportTests {
 
         let result = try transfer.importSpace(from: folder)
         #expect(result.missingImages == ["missing-cover.jpg"])
-        let boards = try transfer.repository.boards(in: result.spaceID)
+        let importedSpaceID = try #require(result.spaceID)
+        let boards = try transfer.repository.boards(in: importedSpaceID)
         let columns = try transfer.repository.columns(in: boards[0].id)
         let cards = try transfer.repository.cards(inColumn: columns[0].id)
         #expect(cards[0].coverImageName == nil)
+    }
+
+    @Test("看板中途失败整板回滚，其他看板继续导入")
+    func boardFailureRollsBackWholeBoard() throws {
+        let transfer = try makeTransferFixture()
+        let originalSpaceID = try transfer.repository.spaceList().first!.id
+        let document = try transfer.repository.exportSpace(originalSpaceID, at: .now)
+        let goodBoard = document.space.boards[0]
+        // 第二块看板：第一列有合法卡片，第二张卡片标题为空会触发失败。
+        var badBoard = goodBoard
+        badBoard.name = "坏看板"
+        badBoard.columns = [
+            ExportColumn(name: "第一列", cards: [
+                ExportCard(
+                    title: "能建出来但会被回滚",
+                    notes: "",
+                    dueDate: nil,
+                    isCompleted: false,
+                    coverImageName: nil,
+                    coverAspect: nil,
+                    labelIDs: [],
+                    checklists: [],
+                    comments: []
+                ),
+                ExportCard(
+                    title: "   ",
+                    notes: "",
+                    dueDate: nil,
+                    isCompleted: false,
+                    coverImageName: nil,
+                    coverAspect: nil,
+                    labelIDs: [],
+                    checklists: [],
+                    comments: []
+                )
+            ])
+        ]
+        let withBad = SpaceExportDocument(
+            exportedAt: .now,
+            space: ExportSpace(name: "混合", boards: [goodBoard, badBoard])
+        )
+        let base = FileManager.default.temporaryDirectory
+            .appending(path: "limeboard-import-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: base) }
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        let folder = base.appending(path: "case", directoryHint: .notDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try SpaceExporter.encode(withBad)
+            .write(to: folder.appending(path: "混合.json", directoryHint: .notDirectory))
+
+        let result = try transfer.importSpace(from: folder)
+        #expect(result.importedBoards == 1)
+        #expect(result.failedBoards.map(\.boardName) == ["坏看板"])
+        let importedSpaceID = try #require(result.spaceID)
+        let boards = try transfer.repository.boards(in: importedSpaceID)
+        #expect(boards.map(\.name) == ["产品看板"])
+        let columns = try transfer.repository.columns(in: boards[0].id)
+        #expect(columns.count == 1)
+        #expect(try transfer.repository.cards(inColumn: columns[0].id).map(\.title) == ["把分区补上"])
+    }
+
+    @Test("所有看板都失败时不留下空空间")
+    func allBoardsFailRemovesSpace() throws {
+        let transfer = try makeTransferFixture()
+        let originalSpaceID = try transfer.repository.spaceList().first!.id
+        let document = try transfer.repository.exportSpace(originalSpaceID, at: .now)
+        var badBoard = document.space.boards[0]
+        badBoard.name = "坏看板"
+        badBoard.columns = [
+            ExportColumn(name: "第一列", cards: [
+                ExportCard(
+                    title: "",
+                    notes: "",
+                    dueDate: nil,
+                    isCompleted: false,
+                    coverImageName: nil,
+                    coverAspect: nil,
+                    labelIDs: [],
+                    checklists: [],
+                    comments: []
+                )
+            ])
+        ]
+        let onlyBad = SpaceExportDocument(
+            exportedAt: .now,
+            space: ExportSpace(name: "全坏", boards: [badBoard])
+        )
+        let base = FileManager.default.temporaryDirectory
+            .appending(path: "limeboard-import-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: base) }
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        let folder = base.appending(path: "case", directoryHint: .notDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try SpaceExporter.encode(onlyBad)
+            .write(to: folder.appending(path: "全坏.json", directoryHint: .notDirectory))
+
+        let before = try transfer.repository.spaceList().map(\.name)
+        let result = try transfer.importSpace(from: folder)
+        #expect(result.spaceID == nil)
+        #expect(result.importedBoards == 0)
+        #expect(result.failedBoards.count == 1)
+        #expect(try transfer.repository.spaceList().map(\.name) == before)
     }
 }
 
@@ -372,7 +477,8 @@ struct SpaceAttachmentTransferTests {
         let result = try importer.importSpace(from: folder)
         #expect(result.missingImages.isEmpty)
 
-        let boards = try repository.boards(in: result.spaceID)
+        let importedSpaceID = try #require(result.spaceID)
+        let boards = try repository.boards(in: importedSpaceID)
         let columns = try repository.columns(in: boards[0].id)
         let cards = try repository.cards(inColumn: columns[0].id)
         let detail = try repository.cardDetail(cards[0].id)
@@ -413,7 +519,8 @@ struct SpaceAttachmentTransferTests {
         let importer = SpaceTransfer(repository: repository, imageStore: store)
         let result = try importer.importSpace(from: folder)
 
-        let boards = try repository.boards(in: result.spaceID)
+        let importedSpaceID = try #require(result.spaceID)
+        let boards = try repository.boards(in: importedSpaceID)
         let columns = try repository.columns(in: boards[0].id)
         let card = try repository.cards(inColumn: columns[0].id)[0]
         let detail = try repository.cardDetail(card.id)

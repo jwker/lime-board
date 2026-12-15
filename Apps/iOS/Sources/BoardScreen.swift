@@ -48,11 +48,9 @@ struct BoardScreen: View {
     @State private var bottomBarHeight: CGFloat = 0
 
     /// 搜索在内存里过滤，不走数据库查询（原因见技术方案 11 节）。
-    private var searchHits: [SearchHit] {
-        guard let repository = model.repository,
-              !searchText.trimmingCharacters(in: .whitespaces).isEmpty else { return [] }
-        return (try? repository.search(searchText, in: boardID)) ?? []
-    }
+    @State private var searchHits: [SearchHit] = []
+    /// 首次读取看板失败：显示错误与重试，不伪装成「看板不存在」。
+    @State private var loadFailed = false
     @State private var backgroundPick: PhotosPickerItem?
     /// 视图模式跨看板记住。默认 automatic：iPhone 解析成紧凑态，iPad 用固定列宽。
     @AppStorage("boardColumnsMode") private var modeRaw = BoardColumnsMode.automatic.rawValue
@@ -88,6 +86,94 @@ struct BoardScreen: View {
         .onDisappear { searchText = "" }
     }
 
+    @ViewBuilder
+    private func sheetContent(for target: BoardSheet) -> some View {
+        switch target {
+        case .search:
+            searchSheet
+        case .background:
+            backgroundSheet
+        }
+    }
+
+    @ViewBuilder
+    private var backgroundSheet: some View {
+        if let board {
+            BackgroundPickerView(
+                current: board.background,
+                onSelect: { selectBackground($0) },
+                onPickImage: {
+                    sheet = nil
+                    backgroundPick = nil
+                    showsBackgroundImagePicker = true
+                }
+            )
+        }
+    }
+
+    private func selectBackground(_ background: BoardBackground) {
+        guard let repository = model.repository else { return }
+        do {
+            try repository.setBackground(background, for: boardID)
+        } catch {
+            model.notices.report(error, title: "设置背景失败")
+            return
+        }
+        reload()
+    }
+
+    private func cardDetail(for route: CardRoute) -> some View {
+        CardDetailPage(
+            cardID: route.id,
+            undoPrompt: undoPrompt
+        ) {
+            reload()
+        }
+    }
+
+    @ViewBuilder
+    private var pageContent: some View {
+        if let board {
+            boardChrome
+        } else if loadFailed {
+            EmptyStateView(
+                title: "读取看板失败",
+                message: "本机数据这次没读出来，内容没有被改动。",
+                actionTitle: "重试"
+            ) {
+                loadFailed = false
+                reload()
+            }
+        } else {
+            EmptyStateView(title: "看板不存在", message: "它可能已被归档。")
+        }
+    }
+
+    @ViewBuilder
+    private var boardChrome: some View {
+        if let board {
+            BoardBackgroundView(
+                background: board.background,
+                backgroundImage: board.background.imageName.flatMap(model.images.backgroundImage(named:))
+            ) {
+                content
+            }
+            .overlay(alignment: .top) {
+                if board.background.kind == .image {
+                    navigationBarScrim
+                }
+            }
+            .safeAreaInset(edge: .bottom) {
+                bottomBar
+                    .background {
+                        GeometryReader { proxy in
+                            Color.clear.preference(key: BottomBarHeightKey.self, value: proxy.size.height)
+                        }
+                    }
+            }
+        }
+    }
+
     private var currentIndex: Int {
         guard let currentColumnID,
               let index = columns.firstIndex(where: { $0.id == currentColumnID }) else { return 0 }
@@ -107,31 +193,7 @@ struct BoardScreen: View {
     }
 
     var body: some View {
-        Group {
-            if let board {
-                BoardBackgroundView(
-                    background: board.background,
-                    backgroundImage: board.background.imageName.flatMap(model.images.backgroundImage(named:))
-                ) {
-                    content
-                }
-                .overlay(alignment: .top) {
-                    if board.background.kind == .image {
-                        navigationBarScrim
-                    }
-                }
-                .safeAreaInset(edge: .bottom) {
-                    bottomBar
-                        .background {
-                            GeometryReader { proxy in
-                                Color.clear.preference(key: BottomBarHeightKey.self, value: proxy.size.height)
-                            }
-                        }
-                }
-            } else {
-                EmptyStateView(title: "看板不存在", message: "它可能已被归档。")
-            }
-        }
+        pageContent
         // 标题与返回入口都交给系统导航栏：左侧是系统返回按钮，
         // 页面边缘的左滑返回是导航栈自带的手势；导航栏背景隐藏，看板背景整片透上来。
         .navigationTitle(board?.name ?? "")
@@ -144,35 +206,14 @@ struct BoardScreen: View {
         }
         .onPreferenceChange(BottomBarHeightKey.self) { bottomBarHeight = $0 }
         .sheet(item: $sheet) { target in
-            switch target {
-            case .search:
-                searchSheet
-            case .background:
-                if let board {
-                    BackgroundPickerView(
-                        current: board.background,
-                        onSelect: { background in
-                            guard let repository = model.repository else { return }
-                            try? repository.setBackground(background, for: boardID)
-                            reload()
-                        },
-                        onPickImage: {
-                            sheet = nil
-                            backgroundPick = nil
-                            showsBackgroundImagePicker = true
-                        }
-                    )
-                }
-            }
+            sheetContent(for: target)
         }
         .photosPicker(isPresented: $showsBackgroundImagePicker, selection: $backgroundPick, matching: .images)
         .onDisappear { searchText = "" }
         // 卡片详情是导航栈里的一页。目的地声明在这里，页面才能拿到看板页的
         // 撤销提示与图片存储。
         .navigationDestination(for: CardRoute.self) { route in
-            CardDetailPage(cardID: route.id, undoPrompt: undoPrompt) {
-                reload()
-            }
+            cardDetail(for: route)
         }
         .onChange(of: backgroundPick) { _, item in
             guard let item else { return }
@@ -180,20 +221,36 @@ struct BoardScreen: View {
         }
         .task(id: boardID) { reload() }
         .onChange(of: model.generation) { reload() }
+        .onChange(of: searchText) { _, _ in refreshSearch() }
     }
 
     @ViewBuilder
     private var content: some View {
-        if columns.isEmpty && !isAddingFirstColumn {
-            EmptyStateView(
-                title: "还没有列",
-                message: "建一列，往里面放卡片。",
-                actionTitle: "新建列"
-            ) {
-                requestAddColumn()
+        VStack(spacing: 0) {
+            if let warning = model.syncWarningText {
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange)
+                    Text(warning)
+                        .font(.footnote)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .background(.orange.opacity(0.18), in: RoundedRectangle(cornerRadius: 12))
+                .padding(.horizontal, 12)
+                .accessibilityIdentifier("sync-warning-banner")
             }
-        } else {
-            BoardColumnsView(
+            if columns.isEmpty && !isAddingFirstColumn {
+                EmptyStateView(
+                    title: "还没有列",
+                    message: "建一列，往里面放卡片。",
+                    actionTitle: "新建列"
+                ) {
+                    requestAddColumn()
+                }
+            } else {
+                BoardColumnsView(
                 columns: columns,
                 cards: { cardsByColumn[$0] ?? [] },
                 onOpenCard: { cardID in onOpenCard(cardID) },
@@ -202,8 +259,16 @@ struct BoardScreen: View {
                     guard let repository = model.repository else { return }
                     // 写库放到下一个主线程周期，先让系统的落下动画跑完，避免"卡一下"。
                     Task { @MainActor in
-                        if let move = try? request.apply(to: repository) {
-                            undoPrompt?.register(.move(move))
+                        do {
+                            let move = try repository.performTransaction {
+                                try request.apply(to: repository)
+                            }
+                            if let move {
+                                undoPrompt?.register(.move(move))
+                            }
+                        } catch {
+                            // 事务失败整次回滚，界面重读旧排布，不登记撤销。
+                            model.notices.report(error, title: "移动卡片失败")
                         }
                         reload()
                     }
@@ -220,7 +285,8 @@ struct BoardScreen: View {
                 currentColumnID: $currentColumnID,
                 addColumnRequest: addColumnRequest
             )
-            .animation(.snappy(duration: 0.28), value: modeRaw)
+                .animation(.snappy(duration: 0.28), value: modeRaw)
+            }
         }
     }
 
@@ -308,14 +374,20 @@ struct BoardScreen: View {
     /// 选中的图片复制进应用目录，同时生成背景图；数据库里只记文件名。
     private func applyBackground(from item: PhotosPickerItem) async {
         guard let repository = model.repository,
-              let store = model.imageStore,
-              let data = try? await item.loadTransferable(type: Data.self) else { return }
+              let store = model.imageStore else { return }
+        guard let data = try? await item.loadTransferable(type: Data.self) else {
+            model.notices.report("读不出选中的图片。", title: "设置背景失败")
+            backgroundPick = nil
+            return
+        }
         do {
             let original = try store.saveOriginal(data, in: .backgrounds)
             try store.saveBackgroundImage(data, name: original.name)
             try repository.setBackground(.image(original.name), for: boardID)
             await model.mediaQueue?.uploadNow(name: original.name, folder: .backgrounds)
         } catch {
+            model.notices.report(error, title: "设置背景失败")
+            backgroundPick = nil
             return
         }
         backgroundPick = nil
@@ -324,8 +396,27 @@ struct BoardScreen: View {
 
     private func removeBackground() {
         guard let repository = model.repository else { return }
-        try? repository.setBackground(.defaultSolid, for: boardID)
+        do {
+            try repository.setBackground(.defaultSolid, for: boardID)
+        } catch {
+            model.notices.report(error, title: "移除背景失败")
+            return
+        }
         reload()
+    }
+
+    private func refreshSearch() {
+        guard let repository = model.repository,
+              !searchText.trimmingCharacters(in: .whitespaces).isEmpty else {
+            searchHits = []
+            return
+        }
+        do {
+            searchHits = try repository.search(searchText, in: boardID)
+        } catch {
+            // 搜索失败保留上一次结果并提示，不把它当成「没有结果」。
+            model.notices.report(error, title: "搜索失败")
+        }
     }
 
     // MARK: - 动作
@@ -352,11 +443,29 @@ struct BoardScreen: View {
         }
         // 这里只读，不写。重读由数据变化触发，如果重读里再写库，写入又会触发重读，
         // 页面会以每秒几十次的频率自激下去（见 ADR-0018）。
-        board = try? repository.board(boardID)
-        columns = (try? repository.columns(in: boardID)) ?? []
+        do {
+            board = try repository.board(boardID)
+            loadFailed = false
+        } catch {
+            // 读失败保留上一份快照，不清成「看板不存在」。
+            model.notices.report(error, title: "读取看板失败")
+            if board == nil { loadFailed = true }
+            return
+        }
+        do {
+            columns = try repository.columns(in: boardID)
+        } catch {
+            model.notices.report(error, title: "读取列失败")
+            return
+        }
         var map: [UUID: [CardSummary]] = [:]
         for column in columns {
-            map[column.id] = (try? repository.cards(inColumn: column.id)) ?? []
+            do {
+                map[column.id] = try repository.cards(inColumn: column.id)
+            } catch {
+                model.notices.report(error, title: "读取卡片失败")
+                map[column.id] = cardsByColumn[column.id]
+            }
         }
         cardsByColumn = map
         if currentColumnID == nil { currentColumnID = columns.first?.id }
@@ -394,19 +503,34 @@ struct BoardScreen: View {
 
     private func createColumn(name: String) {
         guard let repository = model.repository else { return }
-        _ = try? repository.createColumn(name: name, in: boardID)
+        do {
+            _ = try repository.createColumn(name: name, in: boardID)
+        } catch {
+            model.notices.report(error, title: "新建列失败")
+            return
+        }
         reload()
     }
 
     private func renameColumn(_ columnID: UUID, to name: String) {
         guard let repository = model.repository else { return }
-        try? repository.renameColumn(columnID, to: name)
+        do {
+            try repository.renameColumn(columnID, to: name)
+        } catch {
+            model.notices.report(error, title: "重命名列失败")
+            return
+        }
         reload()
     }
 
     private func addCard(title: String, to columnID: UUID) {
         guard let repository = model.repository else { return }
-        _ = try? repository.createCard(title: title, in: columnID)
+        do {
+            _ = try repository.createCard(title: title, in: columnID)
+        } catch {
+            model.notices.report(error, title: "新建卡片失败")
+            return
+        }
         reload()
     }
 
@@ -419,6 +543,7 @@ struct BoardScreen: View {
         do {
             try repository.moveColumn(columnID, to: target)
         } catch {
+            model.notices.report(error, title: "移动列失败")
             return
         }
         reload()
@@ -445,6 +570,7 @@ struct BoardScreen: View {
         do {
             try repository.archiveColumn(columnID)
         } catch {
+            model.notices.report(error, title: "归档列失败")
             return
         }
         undoPrompt?.register(.archive(ObjectRef(.column, columnID), name: name))
@@ -456,6 +582,7 @@ struct BoardScreen: View {
         do {
             try repository.archiveBoard(boardID)
         } catch {
+            model.notices.report(error, title: "归档看板失败")
             return
         }
         undoPrompt?.register(.archive(ObjectRef(.board, boardID), name: board?.name ?? "看板"))

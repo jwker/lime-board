@@ -383,26 +383,50 @@ public struct CardDetailView: View {
     }
 
     private var descriptionBlock: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        Group {
             if let notes = model.detail?.notes, !notes.isEmpty {
                 MarkdownView(notes, baseStyle: .callout) { previewTarget = .attachment($0) }
+                    .detailBlockPadding()
+                    .overlay(alignment: .topTrailing) {
+                        Button {
+                            beginEditingNotes()
+                        } label: {
+                            Image(systemName: "pencil")
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(Palette.detailInk3)
+                                .frame(width: 32, height: 32)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("编辑描述")
+                        .accessibilityIdentifier("notes-edit")
+                        .padding(8)
+                    }
             } else {
-                Text("添加描述")
-                    .font(.callout)
-                    .foregroundStyle(Palette.detailInk3)
-            }
-        }
-        .detailBlockPadding()
-        .overlay(alignment: .topTrailing) {
-            menuButton(identifier: "notes-menu") {
-                Button("编辑") {
-                    notesSnapshot = model.detail?.notes ?? ""
-                    editingNotes = true
+                Button {
+                    beginEditingNotes()
+                } label: {
+                    Label("添加描述", systemImage: "plus")
+                        .font(.callout.weight(.medium))
+                        .foregroundStyle(Palette.detailInk2)
+                        .padding(.horizontal, 16)
+                        .frame(height: 40)
+                        .background(Palette.detailWash, in: Capsule())
                 }
+                .buttonStyle(.plain)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 18)
+                .accessibilityIdentifier("add-description")
             }
-            .padding(8)
         }
         .whiteBlock(gap: true)
+    }
+
+    /// 打开描述编辑器，同时记下取消时要恢复的快照。
+    private func beginEditingNotes() {
+        notesSnapshot = model.detail?.notes ?? ""
+        editingNotes = true
     }
 
     /// 评论不设标题：它跟描述一样是一段内容，靠内容本身区分。

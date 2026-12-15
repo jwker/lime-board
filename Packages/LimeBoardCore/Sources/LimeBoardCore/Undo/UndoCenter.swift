@@ -97,7 +97,7 @@ public final class UndoCenter {
 
     /// 执行恢复。成功返回 `.restored`，失败返回原因，不静默。
     ///
-    /// 不管成功还是失败，动作都会清空：需要重试的场景由界面重新注册动作。
+    /// 成功后清空；失败时保留动作到原本的过期时间，不把失败当成已撤销。
     public func undo() -> UndoOutcome {
         guard let action, !isExpired else {
             clear()
@@ -111,7 +111,11 @@ public final class UndoCenter {
         case .archive(let ref, _):
             outcome = undoArchive(ref)
         }
-        clear()
+        if case .failed = outcome {
+            // 失败不假装已撤销：动作留到原来的过期时间，提示条把原因留下。
+        } else {
+            clear()
+        }
         return outcome
     }
 
@@ -156,6 +160,8 @@ public final class UndoCenter {
             return .repositoryFailed("名称无效")
         case .limitReached:
             return .repositoryFailed("已达上限")
+        case .saveFailed:
+            return .repositoryFailed("保存失败，操作没有生效")
         }
     }
 

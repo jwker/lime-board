@@ -22,17 +22,20 @@ private struct RootView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        if case .accountMismatch(let mismatch) = model.state {
-            AccountGateView(
-                mismatch: mismatch,
-                errorText: model.accountMismatchError,
-                isWorking: model.isAdoptingAccount
-            ) {
-                Task { await model.adoptCurrentAccount() }
+        Group {
+            if case .accountMismatch(let mismatch) = model.state {
+                AccountGateView(
+                    mismatch: mismatch,
+                    errorText: model.accountMismatchError,
+                    isWorking: model.isAdoptingAccount
+                ) {
+                    Task { await model.adoptCurrentAccount() }
+                }
+            } else {
+                HomeView()
             }
-        } else {
-            HomeView()
         }
+        .noticeAlert(model.notices)
     }
 }
 
@@ -101,6 +104,18 @@ final class AppModel {
     /// 图片同步的失败提示（配额不足等）。界面弹一次就清掉。
     private(set) var mediaNotice: String?
     let images: MediaImages
+    /// 应用级失败提示。界面写失败时报到最近的弹窗，不再静默。
+    let notices = NoticeCenter()
+    /// 本机备份仓库。创建失败时为 nil，界面显示原因。
+    private(set) var backupStore: LocalBackupStore?
+    /// 账号匹配的完整备份，按时间倒序。
+    private(set) var localBackups: [LocalBackupInfo] = []
+    /// 最近一次创建备份失败的原因。
+    private(set) var backupFailureText: String?
+    /// 已暂存但还没执行的恢复请求。
+    private(set) var restoreStaged: LocalRestoreRequest?
+    /// 最近一次启动执行恢复的结果提示。
+    private(set) var restoreNotice: String?
 
     init() {
         let profile = Self.resolveProfile()
@@ -115,6 +130,20 @@ final class AppModel {
         let store = (try? ImageStore.root(for: profile)).map(ImageStore.init(root:))
         imageStore = store
         images = MediaImages(store: store)
+        do {
+            backupStore = try LocalBackupStore()
+        } catch {
+            backupStore = nil
+            backupFailureText = "无法打开本机备份目录：\(error.localizedDescription)"
+        }
+        localBackupsState.onRefresh = { [weak self] in
+            Task { await self?.refreshLocalBackups() }
+        }
+        localBackupsState.onRestore = { [weak self] backup in
+            guard let self else { return "应用已经退出。" }
+            return await self.stageRestore(backup)
+        }
+        syncLocalBackupsState()
         Task { await prepare() }
     }
 
@@ -187,6 +216,72 @@ final class AppModel {
         return false
     }
 
+    /// 常驻同步告警：上次失败或待上传改动太旧。纯判断在 Core 里。
+    var syncWarningText: String? {
+        SyncWarningLogic.warningText(
+            lastFailureReason: statusMonitor?.lastFailure?.failureReason,
+            pendingEntries: ledger?.entries ?? [],
+            syncActive: syncIsActiveThisRun,
+            now: .now
+        )
+    }
+
+    /// 设置页里「本机备份」一节的入口状态。引用类型，界面打开后共享同一份。
+    let localBackupsState = LocalBackupsState()
+
+    /// 把当前备份状态写进入口对象，推入后的备份列表同步刷新。
+    private func syncLocalBackupsState() {
+        if let first = localBackups.first {
+            localBackupsState.latestText = "\(Self.backupTimeFormatter.string(from: first.createdAt))（\(first.kind.displayText)）"
+        } else {
+            localBackupsState.latestText = "还没有可用备份"
+        }
+        localBackupsState.backups = localBackups
+        localBackupsState.failureText = backupFailureText
+        localBackupsState.accountText = accountUserRecordID.map { "用户 \($0.prefix(8))" } ?? ""
+        localBackupsState.restoreStagedText = restoreStaged == nil ? nil : "已暂存恢复请求，退出并重新打开应用后生效。"
+    }
+
+    /// 刷新本机备份列表与暂存状态。
+    func refreshLocalBackups() async {
+        guard let backupStore else {
+            localBackups = []
+            restoreStaged = nil
+            syncLocalBackupsState()
+            return
+        }
+        localBackups = await backupStore.backups(for: profile, matchingAccount: accountUserRecordID)
+        restoreStaged = await backupStore.pendingRestoreRequest(for: profile)
+        syncLocalBackupsState()
+        if let diagnostics {
+            var updated = diagnostics
+            updated.latestCompleteBackupAt = localBackups.first?.createdAt
+            updated.latestCompleteBackupKind = localBackups.first?.kind
+            updated.backupFailureText = backupFailureText
+            self.diagnostics = updated
+        }
+    }
+
+    /// 暂存恢复请求。真正的替换在下次启动、查账号与开库之前执行。
+    /// 暂存恢复请求。成功返回 nil，失败返回给界面弹窗的说明。
+    /// 结果在备份列表页自己的弹窗里显示，不走根视图的提示中心——根视图弹窗会把设置页带走。
+    func stageRestore(_ backup: LocalBackupInfo) async -> String? {
+        guard let backupStore else {
+            return "本机备份目录打不开，没法恢复。"
+        }
+        if profile.containerIdentifier != nil, backup.accountUserRecordID != accountUserRecordID {
+            return "这份备份属于另一个 iCloud 账号，当前账号下不能恢复。"
+        }
+        do {
+            try await backupStore.stageRestore(backupID: backup.id, for: profile)
+            restoreStaged = await backupStore.pendingRestoreRequest(for: profile)
+            syncLocalBackupsState()
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
     // MARK: - 启动
 
     /// 先查账号归属，再决定拿哪份数据开场。
@@ -198,12 +293,45 @@ final class AppModel {
     /// - 确认不了当前是哪个账号：按 `.none` 打开同一个库，页面顶部提醒，什么都不删。
     ///   这种情况拦不得：用户没法同意一个问不出来的账号，拦下来等于应用打不开。
     private func prepare() async {
+        #if DEBUG
         let args = ProcessInfo.processInfo.arguments
         if args.contains("-resetStore") {
             try? ModelContainerFactory.eraseStore(for: profile)
             // 库清掉了，账本留着只会在下次启动时误报「数据可能被清掉过」。
             if let url = PendingUploadLedger.url(for: profile) {
                 try? FileManager.default.removeItem(at: url)
+            }
+            // 待执行的恢复请求与进度日志也一起清掉，避免两个破坏性操作叠加。
+            if let backupStore {
+                await backupStore.clearPendingRestoreState(for: profile)
+            }
+        }
+        #endif
+
+        // 恢复必须在查询当前 CloudKit 账号与打开容器之前执行。恢复出的归属文件
+        // 随后照常走归属检查：旧账号快照会导向拦截页，不会把内容显示给新账号。
+        if let backupStore {
+            let ownershipBeforeRestore = AccountOwnershipStore.read(for: profile)
+            let outcome = await backupStore.applyPendingRestore(
+                for: profile,
+                currentOwnership: ownershipBeforeRestore
+            )
+            switch outcome {
+            case .none:
+                break
+            case .restored:
+                restoreNotice = "已按暂存的请求恢复本机备份。"
+                notices.report("已恢复本机备份；如果它属于另一个 iCloud 账号，会停在账号拦截页。", title: "备份已恢复")
+            case .failed(let message, let dataTouched):
+                restoreNotice = message
+                if dataTouched {
+                    // 替换已经开始过：不打开半新半旧的数据，留着日志让下次启动重试。
+                    state = .failed("恢复本机备份没有完成：\(message)。当前数据可能不完整，请重启应用重试恢复。")
+                    restoreStaged = await backupStore.pendingRestoreRequest(for: profile)
+                    return
+                } else {
+                    notices.report(message, title: "恢复没有执行")
+                }
             }
         }
 
@@ -234,27 +362,43 @@ final class AppModel {
             let latest = await CloudAccount.status(containerIdentifier: identifier)
             status = latest
             syncLog.notice("账号状态 \(latest.displayText, privacy: .public)")
+            let ownershipState = AccountOwnershipStore.read(for: profile)
             if latest == .available,
                let current = await CloudAccount.currentUserRecordID(containerIdentifier: identifier) {
                 accountUserRecordID = current
-                let stored = AccountOwnershipStore.load(for: profile)
-                if let stored, stored.userRecordID != current {
-                    // 本机这份属于旧账号。一条都不读、不显示、不导出，交给拦截页。
-                    mismatch = AccountMismatch(
-                        localUserRecordID: stored.userRecordID,
-                        currentUserRecordID: current,
-                        pendingUploadCount: PendingUploadLedger(
-                            url: PendingUploadLedger.url(for: profile)
-                        ).count
-                    )
-                    syncLog.error("账号归属不一致，本次不打开数据库，等用户确认换到当前账号")
-                } else if stored == nil {
-                    // 这台设备第一次记归属：把当前账号写成基线。
-                    try? AccountOwnershipStore.save(AccountOwnership(userRecordID: current), for: profile)
+                switch ownershipState {
+                case .found(let stored):
+                    if stored.userRecordID != current {
+                        // 本机这份属于旧账号。一条都不读、不显示、不导出，交给拦截页。
+                        mismatch = AccountMismatch(
+                            localUserRecordID: stored.userRecordID,
+                            currentUserRecordID: current,
+                            pendingUploadCount: PendingUploadLedger(
+                                url: PendingUploadLedger.url(for: profile)
+                            ).count
+                        )
+                        syncLog.error("账号归属不一致，本次不打开数据库，等用户确认换到当前账号")
+                    }
+                case .missing:
+                    // 这台设备第一次记归属：只有归属文件写入成功后才建立基线。
+                    do {
+                        try AccountOwnershipStore.save(AccountOwnership(userRecordID: current), for: profile)
+                    } catch {
+                        disableSync = true
+                        status = .disabled
+                        notice = "没能保存这台设备的账号归属记录（\(error.localizedDescription)）。为了不让本机数据进错账号，这次启动不连 iCloud，本机数据都还在。重启应用后再试。"
+                        syncLog.error("归属基线写入失败，本次不连 iCloud")
+                    }
+                case .unreadable:
+                    // 文件在但读不出来：不能当成首次启动覆盖，也不能连 CloudKit。
+                    disableSync = true
+                    status = .disabled
+                    notice = "账号归属文件读不出来。为了不覆盖原来的归属记录，也为了不让本机数据进错账号，这次启动不连 iCloud，本机数据都还在。重启应用后再试。"
+                    syncLog.error("归属文件损坏读不出，本次不覆盖原文件、不连 iCloud")
                 }
-            } else if AccountOwnershipStore.load(for: profile) != nil, Self.cannotVerifyAccount(latest) {
-                // 有归属记录，但这次确认不了当前登录的是哪个账号：不拿本机数据去赌。
-                // 确认不了账号时带 CloudKit 打开，万一换了账号，旧数据就会被写进新账号。
+            } else if ownershipState != .missing, Self.cannotVerifyAccount(latest) {
+                // 有归属记录（或归属文件损坏），但这次确认不了当前登录的是哪个账号：
+                // 不拿本机数据去赌。确认不了账号时带 CloudKit 打开，万一换了账号，旧数据就会被写进新账号。
                 disableSync = true
                 status = .disabled
                 notice = "这次没能确认当前的 iCloud 账号（\(latest.displayText)）。为了不让本机数据进错账号，这次启动不连 iCloud，本机数据都还在。重启应用或等 iCloud 恢复后再试。"
@@ -293,6 +437,50 @@ final class AppModel {
         guard case .accountMismatch(let mismatch) = state, !isAdoptingAccount else { return }
         isAdoptingAccount = true
         defer { isAdoptingAccount = false }
+        #if DEBUG
+        let simulated = isSimulatedAccountMismatch
+        #else
+        let simulated = false
+        #endif
+        if simulated {
+            // 模拟的不一致只走界面流程：不真清库、不写假归属、不留备份。
+            // 用一份内存空库证明「切换后落到当前账号的空库」，真实本机数据保持原样。
+            accountUserRecordID = mismatch.currentUserRecordID
+            accountMismatchError = nil
+            do {
+                let container = try ModelContainerFactory.inMemory()
+                state = .ready(SwiftDataBoardRepository(container: container))
+            } catch {
+                accountMismatchError = "模拟切换失败：\(error.localizedDescription)"
+                return
+            }
+            refreshPendingUploads()
+            await refreshLocalBackups()
+            dataGeneration += 1
+            return
+        }
+        // 删本机旧账号数据之前先留一份完整快照。备份失败就什么都不删。
+        if let backupStore {
+            do {
+                let backup = try await backupStore.createBackup(
+                    for: profile,
+                    kind: .beforeAccountSwitch,
+                    accountUserRecordID: mismatch.localUserRecordID,
+                    requireStore: true
+                )
+                if backup != nil {
+                    syncLog.notice("换账号前备份完成")
+                }
+            } catch {
+                backupFailureText = "换账号前备份失败：\(error.localizedDescription)"
+                accountMismatchError = "切换前没能备份本机数据：\(error.localizedDescription)。旧数据没有被改动，请稍后再试。"
+                syncLog.error("换账号前备份失败，未删除本机数据 \(error.localizedDescription, privacy: .public)")
+                return
+            }
+        } else {
+            accountMismatchError = "本机备份目录打不开，不能在没有备份的情况下切换账号。旧数据没有被改动，请重启应用后再试。"
+            return
+        }
         do {
             try ModelContainerFactory.eraseStore(for: profile)
         } catch {
@@ -304,22 +492,22 @@ final class AppModel {
         if let url = PendingUploadLedger.url(for: profile) {
             try? FileManager.default.removeItem(at: url)
         }
-        #if DEBUG
-        let simulated = isSimulatedAccountMismatch
-        #else
-        let simulated = false
-        #endif
-        if !simulated {
-            try? AccountOwnershipStore.save(
+        var ownershipNotice: String?
+        do {
+            try AccountOwnershipStore.save(
                 AccountOwnership(userRecordID: mismatch.currentUserRecordID),
                 for: profile
             )
+        } catch {
+            // 旧归属文件保留：本次不连 CloudKit，下次启动还会安全拦截。
+            ownershipNotice = "新账号的归属记录没能保存（\(error.localizedDescription)）。为安全起见，这次启动不连 iCloud；下次启动还会再核对账号。"
+            syncLog.error("换账号后归属写入失败，本次不连 iCloud \(error.localizedDescription, privacy: .public)")
         }
         accountUserRecordID = mismatch.currentUserRecordID
         accountMismatchError = nil
-        syncLog.notice("已按用户确认改用当前账号，本机旧账号的数据已清掉")
+        syncLog.notice("已按用户确认改用当前账号，旧账号数据已先备份再清掉")
         state = .loading
-        await openStore(disableSync: false, notice: nil)
+        await openStore(disableSync: ownershipNotice != nil, notice: ownershipNotice)
     }
 
     func clearMissedDataNotice() {
@@ -355,9 +543,22 @@ final class AppModel {
         }
 
         do {
-            // 打开之前先留一份今天的整库副本：此刻没有容器开着这个文件，复制是干净的。
-            if let backup = StoreBackups.makeDaily(for: profile) {
-                syncLog.notice("今日整库副本 \(backup.lastPathComponent, privacy: .public)")
+            // 打开之前先留一份完整本机备份：此刻没有容器开着这个文件，复制是干净的。
+            // 失败只告警，不挡启动。
+            if let backupStore {
+                do {
+                    if let backup = try await backupStore.createBackup(
+                        for: profile,
+                        kind: .daily,
+                        requireStore: true
+                    ) {
+                        backupFailureText = nil
+                        syncLog.notice("今日本机备份 \(backup.id, privacy: .public)")
+                    }
+                } catch {
+                    backupFailureText = "每日备份失败：\(error.localizedDescription)"
+                    syncLog.error("每日本机备份失败 \(error.localizedDescription, privacy: .public)")
+                }
             }
             let container = try ModelContainerFactory.persistent(for: profile, disableSync: disableSync)
             let repository = SwiftDataBoardRepository(container: container, onWrite: { [weak self] changes in
@@ -367,6 +568,7 @@ final class AppModel {
                 monitor.notePendingUploads(self.ledger?.count ?? 0)
                 self.refreshPendingUploads()
             })
+            #if DEBUG
             if args.contains("-seedDemo") {
                 try? DemoSeeder.seed(
                     into: repository,
@@ -374,6 +576,7 @@ final class AppModel {
                     archiveOneCard: args.contains("-seedArchived")
                 )
             }
+            #endif
             state = .ready(repository)
             activity = SyncActivity(container: container)
             setupMediaSync(repository: repository, enabled: !disableSync)
@@ -385,7 +588,8 @@ final class AppModel {
             state = .failed(error.localizedDescription)
         }
 
-        diagnostics = SyncDiagnosticsBuilder.make(profile: profile, accountStatus: accountStatus)
+        await refreshLocalBackups()
+        diagnostics = makeDiagnostics(accountStatus: accountStatus)
         accountNotice = notice
         if notice != nil {
             // 账号变了，云端那份图片记录属于旧账号，本机名单也要清掉。
@@ -421,7 +625,7 @@ final class AppModel {
         let spaces = (try? repository.spaceList().count) ?? 0
         let archived = (try? repository.archivedSpaces().count) ?? 0
         guard spaces + archived == 0 else { return }
-        missedDataNotice = "这次启动发现本机库是空的，但账本里还记着 \(pendingUploadCount) 项没上传过的改动。数据可能被清掉过。清空前会留一份整库副本，查一下应用数据目录里的 .bak 文件。"
+        missedDataNotice = "这次启动发现本机库是空的，但账本里还记着 \(pendingUploadCount) 项没上传过的改动。数据可能被清掉过。请到「设置 → 本机备份」查看最近的完整备份，确认后可以恢复。"
         syncLog.error("本机库为空但账本有 \(self.pendingUploadCount) 项待上传")
     }
 
@@ -516,17 +720,24 @@ final class AppModel {
 
     // MARK: - SYNC诊断与账号归属
 
-    /// 诊断页的刷新按钮：只重读账号状态与字段，不重复账号切换的处理。
+    /// 诊断页打开时：只重读账号状态与字段，不重复账号切换的处理。
     func refreshSyncDiagnostics() async {
+        await refreshLocalBackups()
         guard !syncDisabled, let identifier = profile.containerIdentifier else {
-            diagnostics = SyncDiagnosticsBuilder.make(
-                profile: profile,
-                accountStatus: syncDisabled ? .disabled : .notConfigured
-            )
+            diagnostics = makeDiagnostics(accountStatus: syncDisabled ? .disabled : .notConfigured)
             return
         }
         let status = await CloudAccount.status(containerIdentifier: identifier)
-        diagnostics = SyncDiagnosticsBuilder.make(profile: profile, accountStatus: status)
+        diagnostics = makeDiagnostics(accountStatus: status)
+    }
+
+    /// 诊断字段：磁盘事实 + 当前备份健康状态。
+    private func makeDiagnostics(accountStatus: CloudAccountStatus) -> SyncDiagnostics {
+        var result = SyncDiagnosticsBuilder.make(profile: profile, accountStatus: accountStatus)
+        result.latestCompleteBackupAt = localBackups.first?.createdAt
+        result.latestCompleteBackupKind = localBackups.first?.kind
+        result.backupFailureText = backupFailureText
+        return result
     }
 
     func clearAccountNotice() {
@@ -577,6 +788,15 @@ final class AppModel {
         #endif
     }
 
+}
+
+extension AppModel {
+    static let backupTimeFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_Hans_CN")
+        formatter.dateFormat = "yyyy-MM-dd HH:mm"
+        return formatter
+    }()
 }
 
 private let syncLog = Logger(subsystem: "com.jwker.limeboard", category: "sync")

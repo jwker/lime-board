@@ -25,6 +25,26 @@ final class AccountGateTests: XCTestCase {
         let title = app.staticTexts["account-gate-title"].firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: 20), "应该出现拦截页")
 
+        // 文案要说清楚：切换前会先给旧账号本机数据留备份，登回原账号还能恢复。
+        XCTAssertTrue(
+            app.staticTexts.matching(
+                NSPredicate(format: "label CONTAINS %@", "切换前会先给本机旧账号数据留一份备份")
+            ).firstMatch.exists,
+            "拦截页应该说明切换前会备份"
+        )
+        XCTAssertTrue(
+            app.staticTexts.matching(
+                NSPredicate(format: "label CONTAINS %@", "设置 → 本机备份")
+            ).firstMatch.exists,
+            "拦截页应该说明登回原账号后从哪里恢复"
+        )
+        XCTAssertTrue(
+            app.staticTexts.matching(
+                NSPredicate(format: "label CONTAINS %@", "点下去会先备份")
+            ).firstMatch.exists,
+            "按钮下方应该说明切换前会先备份"
+        )
+
         // 旧账号的内容不显示，首页的入口也不在，没有可绕过的路。
         XCTAssertFalse(app.staticTexts["工作"].exists, "拦截页上不该看到旧账号的看板")
         XCTAssertFalse(

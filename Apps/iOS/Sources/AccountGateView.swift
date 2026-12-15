@@ -33,7 +33,7 @@ struct AccountGateView: View {
 
                 if mismatch.pendingUploadCount > 0 {
                     Label(
-                        "这台设备上还有 \(mismatch.pendingUploadCount) 项改动没上传过。换成当前账号之后，这些改动会丢掉。",
+                        "这台设备上还有 \(mismatch.pendingUploadCount) 项改动没上传过。切换前会先给本机旧账号数据留一份备份，登回原账号后可以在「设置 → 本机备份」里恢复。",
                         systemImage: "exclamationmark.triangle"
                     )
                     .font(.footnote)
@@ -66,7 +66,7 @@ struct AccountGateView: View {
                 .disabled(isWorking)
                 .accessibilityIdentifier("account-gate-adopt")
 
-                Text("点下去会删掉这台设备上属于旧账号的那份数据，然后从当前账号重新下载。")
+                Text("点下去会先备份这台设备上属于旧账号的数据（含图片），再删掉它并从当前账号重新下载。备份只有原账号能看到和恢复。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)

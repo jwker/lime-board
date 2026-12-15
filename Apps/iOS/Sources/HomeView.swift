@@ -55,6 +55,7 @@ struct SettingsView: View {
                     onSyncEnabledChanged: { model.setSyncEnabled($0) },
                     onSyncNow: { Task { await model.syncNow() } }
                 ),
+                localBackups: model.localBackupsState,
                 transfer: spaceTransfer
             )
                 .navigationTitle("设置")
@@ -63,6 +64,7 @@ struct SettingsView: View {
                         Button("完成") { dismiss() }
                     }
                 }
+                .task { await model.refreshLocalBackups() }
         }
     }
 }
@@ -84,9 +86,7 @@ struct SyncDiagnosticsSheet: View {
                         lastUploadText: model.lastSyncedText,
                         failureText: model.lastFailureText,
                         mediaStatus: model.mediaStatusText
-                    ) {
-                        Task { await model.refreshSyncDiagnostics() }
-                    }
+                    )
                 } else {
                     ProgressView("正在读取当前配置…")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -99,6 +99,7 @@ struct SyncDiagnosticsSheet: View {
                 }
             }
         }
+        .task { await model.refreshSyncDiagnostics() }
     }
 }
 
@@ -192,7 +193,9 @@ struct HomeView: View {
                     }
                 case .archive:
                     if let repository = model.repository {
-                        ArchiveView(model: ArchiveModel(repository: repository)) {
+                        ArchiveView(model: ArchiveModel(repository: repository) { error in
+                            model.notices.report(error, title: "归档列表读写出错")
+                        }) {
                             reload()
                         }
                     }
@@ -286,16 +289,20 @@ struct HomeView: View {
 
     @ViewBuilder
     private var content: some View {
-        if spaces.isEmpty {
-            EmptyStateView(
-                title: "还没有空间",
-                message: "空间用来给看板分组，先建一个。",
-                actionTitle: "新建空间"
-            ) {
-                sheet = .newSpace
+        VStack(spacing: 0) {
+            if let warning = model.syncWarningText {
+                syncWarningBanner(warning)
             }
-        } else {
-            ScrollView {
+            if spaces.isEmpty {
+                EmptyStateView(
+                    title: "还没有空间",
+                    message: "空间用来给看板分组，先建一个。",
+                    actionTitle: "新建空间"
+                ) {
+                    sheet = .newSpace
+                }
+            } else {
+                ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     if !sections.starred.isEmpty {
                         section("加星标", boards: sections.starred)
@@ -315,10 +322,26 @@ struct HomeView: View {
                         }
                     }
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 12)
+                }
             }
         }
+    }
+
+    /// 同步失败的常驻提醒。成功同步后由 `syncWarningText` 自动消失。
+    private func syncWarningBanner(_ text: String) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.orange)
+            Text(text)
+                .font(.footnote)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(Color.orange.opacity(0.12))
+        .accessibilityIdentifier("sync-warning-banner")
     }
 
     enum SpaceMenuAction { case rename, export, archive }
@@ -390,23 +413,44 @@ struct HomeView: View {
         if undoPrompt == nil {
             undoPrompt = UndoPrompt(center: UndoCenter(repository: repository))
         }
-        spaces = (try? repository.spaceList()) ?? []
+        do {
+            spaces = try repository.spaceList()
+        } catch {
+            // 读失败保留上一份快照，不清成空首页。
+            model.notices.report(error, title: "读取空间失败")
+            return
+        }
         var map: [UUID: [BoardSummary]] = [:]
         for space in spaces {
-            map[space.id] = (try? repository.boards(in: space.id)) ?? []
+            do {
+                map[space.id] = try repository.boards(in: space.id)
+            } catch {
+                model.notices.report(error, title: "读取看板失败")
+                map[space.id] = boards[space.id]
+            }
         }
         boards = map
     }
 
     private func toggleStar(_ boardID: UUID) {
         guard let repository = model.repository else { return }
-        try? repository.toggleStar(boardID)
+        do {
+            try repository.toggleStar(boardID)
+        } catch {
+            model.notices.report(error, title: "星标没有改成功")
+            return
+        }
         reload()
     }
 
     private func renameSpace(_ id: UUID, to name: String) {
         guard let repository = model.repository else { return }
-        try? repository.renameSpace(id, to: name)
+        do {
+            try repository.renameSpace(id, to: name)
+        } catch {
+            model.notices.report(error, title: "重命名空间失败")
+            return
+        }
         reload()
     }
 
@@ -415,6 +459,7 @@ struct HomeView: View {
         do {
             try repository.archiveSpace(space.id)
         } catch {
+            model.notices.report(error, title: "归档空间失败")
             return
         }
         undoPrompt?.register(.archive(ObjectRef(.space, space.id), name: space.name))
@@ -423,14 +468,25 @@ struct HomeView: View {
 
     private func createSpace(named name: String) {
         guard let repository = model.repository else { return }
-        _ = try? repository.createSpace(name: name)
+        do {
+            _ = try repository.createSpace(name: name)
+        } catch {
+            model.notices.report(error, title: "新建空间失败")
+            return
+        }
         reload()
     }
 
     private func createBoard(named name: String, background: BoardBackground, in spaceID: UUID) {
         guard let repository = model.repository else { return }
-        let boardID = try? repository.createBoard(name: name, in: spaceID, background: background)
+        let boardID: UUID
+        do {
+            boardID = try repository.createBoard(name: name, in: spaceID, background: background)
+        } catch {
+            model.notices.report(error, title: "新建看板失败")
+            return
+        }
         reload()
-        if let boardID { path.append(boardID) }
+        path.append(boardID)
     }
 }

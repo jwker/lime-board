@@ -16,6 +16,19 @@ public nonisolated struct AccountOwnership: Codable, Equatable, Sendable {
     }
 }
 
+/// 归属文件的读取结果。缺失与损坏必须分开：缺失可以建立新基线，损坏说明
+/// 曾经记过归属但读不出来，不能当成首次启动覆盖掉。
+public nonisolated enum AccountOwnershipState: Equatable, Sendable {
+    case found(AccountOwnership)
+    case missing
+    case unreadable
+
+    public var ownership: AccountOwnership? {
+        guard case let .found(ownership) = self else { return nil }
+        return ownership
+    }
+}
+
 /// 账号归属文件的读写。
 ///
 /// 文件名随配置切，跟在数据库旁边。`local` 没有这个文件——它不连 CloudKit，
@@ -31,17 +44,33 @@ public nonisolated enum AccountOwnershipStore {
         return fileURL(for: profile, in: try AppStorage.applicationSupport(fileManager: fileManager))
     }
 
-    public static func load(for profile: SyncProfile, in base: URL) -> AccountOwnership? {
-        guard let url = fileURL(for: profile, in: base),
-              let data = try? Data(contentsOf: url) else { return nil }
+    /// 读归属并区分「没有文件」与「文件在但读不出来」。
+    public static func read(for profile: SyncProfile, in base: URL) -> AccountOwnershipState {
+        guard let url = fileURL(for: profile, in: base) else { return .missing }
+        guard FileManager.default.fileExists(atPath: url.path) else { return .missing }
+        guard let data = try? Data(contentsOf: url) else { return .unreadable }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        return try? decoder.decode(AccountOwnership.self, from: data)
+        guard let ownership = try? decoder.decode(AccountOwnership.self, from: data) else {
+            return .unreadable
+        }
+        return .found(ownership)
+    }
+
+    public static func read(for profile: SyncProfile, fileManager: FileManager = .default) -> AccountOwnershipState {
+        guard let base = try? AppStorage.applicationSupport(fileManager: fileManager) else {
+            return .missing
+        }
+        return read(for: profile, in: base)
+    }
+
+    /// 只看读得到的归属。需要区分缺失与损坏时用 `read`。
+    public static func load(for profile: SyncProfile, in base: URL) -> AccountOwnership? {
+        read(for: profile, in: base).ownership
     }
 
     public static func load(for profile: SyncProfile, fileManager: FileManager = .default) -> AccountOwnership? {
-        guard let base = try? AppStorage.applicationSupport(fileManager: fileManager) else { return nil }
-        return load(for: profile, in: base)
+        read(for: profile, fileManager: fileManager).ownership
     }
 
     /// 写入归属。`local` 不写，直接返回。

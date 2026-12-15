@@ -25,7 +25,7 @@ public nonisolated enum CloudKitEnvironment: String, Sendable {
 ///
 /// 生产配置沿用现有的文件名 `LimeBoard.store`，这样第一次发布带SYNC的版本时
 /// 老用户的本地数据原地保留，CloudKit 首次导出会把它上传，不需要写迁移代码。
-public nonisolated enum SyncProfile: String, CaseIterable, Sendable {
+public nonisolated enum SyncProfile: String, CaseIterable, Codable, Sendable {
     /// 不连 CloudKit，给没有账号的界面开发、预览与自动化测试用。
     case local
     /// 生产容器的 CloudKit 开发环境。Debug 构建用这一档。

@@ -37,6 +37,8 @@ struct MarkdownSourceTextView: UIViewRepresentable {
     func updateUIView(_ view: PasteAwareTextView, context: Context) {
         context.coordinator.parent = self
         view.onPasteImage = onPasteImage
+        context.coordinator.isApplyingUpdate = true
+        defer { context.coordinator.isApplyingUpdate = false }
         if view.text != text {
             view.text = text
         }
@@ -51,6 +53,8 @@ struct MarkdownSourceTextView: UIViewRepresentable {
 
     final class Coordinator: NSObject, UITextViewDelegate {
         var parent: MarkdownSourceTextView
+        /// 正在把 SwiftUI 的状态写进 UITextView；这时候回调回来的选中范围不要写回去。
+        var isApplyingUpdate = false
 
         init(_ parent: MarkdownSourceTextView) {
             self.parent = parent
@@ -61,7 +65,14 @@ struct MarkdownSourceTextView: UIViewRepresentable {
         }
 
         func textViewDidChangeSelection(_ textView: UITextView) {
-            parent.selection = textView.selectedRange
+            guard !isApplyingUpdate else { return }
+            let range = textView.selectedRange
+            // 回调可能发生在 SwiftUI 视图更新过程中（如 initial caret 布局），
+            // 延后一轮再写绑定，避免 "Modifying state during view update"。
+            Task { @MainActor [weak self] in
+                guard let self, self.parent.selection != range else { return }
+                self.parent.selection = range
+            }
         }
     }
 }

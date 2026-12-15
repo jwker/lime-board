@@ -103,7 +103,9 @@ public struct SpaceImportSection: View {
         do {
             let outcome = try transfer.importSpace(from: folder)
             result = outcome
-            onImported(outcome.spaceID)
+            if let spaceID = outcome.spaceID {
+                onImported(spaceID)
+            }
         } catch {
             errorText = error.localizedDescription
         }
@@ -120,10 +122,13 @@ public struct SpaceImportSection: View {
     }
 
     private func resultText(_ result: SpaceImportResult) -> String {
-        var lines = [
-            "已导入到空间「\(result.spaceName)」",
-            "看板：\(result.importedBoards) 个，卡片：\(result.importedCards) 张"
-        ]
+        var lines: [String] = []
+        if result.spaceID != nil {
+            lines.append("已导入到空间「\(result.spaceName)」")
+        } else {
+            lines.append("没有看板能导入，未创建空间「\(result.spaceName)」")
+        }
+        lines.append("看板：\(result.importedBoards) 个，卡片：\(result.importedCards) 张")
         if !result.missingImages.isEmpty {
             lines.append("缺 \(result.missingImages.count) 张图片：\(result.missingImages.joined(separator: "、"))")
         }

@@ -153,7 +153,10 @@ public final class SpaceTransfer {
         var importedCards = 0
         for board in document.space.boards {
             do {
-                let count = try importBoard(board, in: spaceID, imageNames: imageNames)
+                // 每块看板一个事务：中途出错整板回滚，别的看板继续导。
+                let count = try repository.performTransaction {
+                    try importBoard(board, in: spaceID, imageNames: imageNames)
+                }
                 importedBoards += 1
                 importedCards += count
             } catch {
@@ -161,8 +164,14 @@ public final class SpaceTransfer {
             }
         }
 
+        var importedSpaceID: UUID? = spaceID
+        if importedBoards == 0, !failedBoards.isEmpty {
+            try repository.deleteSpaceIfEmpty(spaceID)
+            importedSpaceID = nil
+        }
+
         return SpaceImportResult(
-            spaceID: spaceID,
+            spaceID: importedSpaceID,
             spaceName: spaceName,
             importedBoards: importedBoards,
             importedCards: importedCards,
@@ -326,7 +335,8 @@ public nonisolated struct SpaceImportPreview: Equatable, Sendable {
 
 /// 导入之后的结果。
 public nonisolated struct SpaceImportResult: Equatable, Sendable {
-    public var spaceID: UUID
+    /// 新空间。所有看板都失败时空间被删掉，这里是 `nil`。
+    public var spaceID: UUID?
     public var spaceName: String
     public var importedBoards: Int
     public var importedCards: Int
@@ -336,7 +346,7 @@ public nonisolated struct SpaceImportResult: Equatable, Sendable {
     public var failedBoards: [SpaceImportFailure]
 
     public init(
-        spaceID: UUID,
+        spaceID: UUID?,
         spaceName: String,
         importedBoards: Int,
         importedCards: Int,

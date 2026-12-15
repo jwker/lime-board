@@ -43,53 +43,71 @@ public final class ArchiveModel {
     }
 
     private let repository: SwiftDataBoardRepository
+    private let onError: (Error) -> Void
     public private(set) var groups: [Group] = []
     /// 已归档的空间本身。它们不在首页上，只在这里恢复。
     public private(set) var archivedSpaces: [SpaceSummary] = []
 
-    public init(repository: SwiftDataBoardRepository) {
+    public init(repository: SwiftDataBoardRepository, onError: ((Error) -> Void)? = nil) {
         self.repository = repository
+        self.onError = onError ?? { _ in }
         reload()
     }
 
     public var total: Int { groups.reduce(0) { $0 + $1.total } }
 
     public func reload() {
-        var result: [Group] = []
-        let spaces = (try? repository.spaceList()) ?? []
-        let archived = (try? repository.archivedSpaces()) ?? []
-        archivedSpaces = archived
+        do {
+            var result: [Group] = []
+            let spaces = try repository.spaceList()
+            let archived = try repository.archivedSpaces()
 
-        for space in spaces + archived {
-            var group = Group(
-                id: space.id,
-                spaceName: space.name,
-                isArchived: space.archivedAt != nil
-            )
-            // 列、卡片、标签挂在看板下，所以要把归档与未归档的看板都走一遍。
-            let boards = ((try? repository.boards(in: space.id)) ?? [])
-                + ((try? repository.archivedBoards(in: space.id)) ?? [])
-            group.boards = boards.filter { $0.archivedAt != nil }
-            for board in boards {
-                group.columns += (try? repository.archivedColumns(in: board.id)) ?? []
-                group.cards += (try? repository.archivedCards(in: board.id)) ?? []
-                group.labels += (try? repository.archivedLabels(in: board.id)) ?? []
+            for space in spaces + archived {
+                var group = Group(
+                    id: space.id,
+                    spaceName: space.name,
+                    isArchived: space.archivedAt != nil
+                )
+                // 列、卡片、标签挂在看板下，所以要把归档与未归档的看板都走一遍。
+                let boards = try repository.boards(in: space.id)
+                    + repository.archivedBoards(in: space.id)
+                group.boards = boards.filter { $0.archivedAt != nil }
+                for board in boards {
+                    group.columns += try repository.archivedColumns(in: board.id)
+                    group.cards += try repository.archivedCards(in: board.id)
+                    group.labels += try repository.archivedLabels(in: board.id)
+                }
+                if !group.isEmpty { result.append(group) }
             }
-            if !group.isEmpty { result.append(group) }
+            archivedSpaces = archived
+            groups = result
+        } catch {
+            // 读失败保留上一份列表，不清空页面。
+            onError(error)
         }
-        groups = result
     }
 
-    public func restore(space id: UUID) { restore(.init(.space, id)) }
-    public func restore(board id: UUID) { restore(.init(.board, id)) }
-    public func restore(column id: UUID) { restore(.init(.column, id)) }
-    public func restore(card id: UUID) { restore(.init(.card, id)) }
-    public func restore(label id: UUID) { restore(.init(.label, id)) }
+    @discardableResult
+    public func restore(space id: UUID) -> Bool { restore(.init(.space, id)) }
+    @discardableResult
+    public func restore(board id: UUID) -> Bool { restore(.init(.board, id)) }
+    @discardableResult
+    public func restore(column id: UUID) -> Bool { restore(.init(.column, id)) }
+    @discardableResult
+    public func restore(card id: UUID) -> Bool { restore(.init(.card, id)) }
+    @discardableResult
+    public func restore(label id: UUID) -> Bool { restore(.init(.label, id)) }
 
     /// 恢复一个对象。只恢复这一个：空间归档不连带恢复它下面归档的看板、列、卡片。
-    private func restore(_ ref: ObjectRef) {
-        try? repository.restore(ref)
+    private func restore(_ ref: ObjectRef) -> Bool {
+        do {
+            try repository.restore(ref)
+        } catch {
+            onError(error)
+            return false
+        }
         reload()
+        return true
     }
 }
 
@@ -150,8 +168,9 @@ public struct ArchiveView: View {
                                     archivedAt: space.archivedAt
                                 )
                             ) {
-                                model.restore(space: space.id)
-                                onRestored()
+                                if model.restore(space: space.id) {
+                                    onRestored()
+                                }
                             }
                         }
                     }
@@ -189,15 +208,16 @@ public struct ArchiveView: View {
     private func rows(
         title: String,
         items: [Item],
-        restore: @escaping (UUID) -> Void
+        restore: @escaping (UUID) -> Bool
     ) -> some View {
         Text(title)
             .font(.caption)
             .foregroundStyle(.secondary)
         ForEach(items) { item in
             row(item) {
-                restore(item.id)
-                onRestored()
+                if restore(item.id) {
+                    onRestored()
+                }
             }
         }
     }

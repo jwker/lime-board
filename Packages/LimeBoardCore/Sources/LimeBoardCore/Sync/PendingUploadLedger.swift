@@ -116,12 +116,12 @@ public final class PendingUploadLedger {
     /// 待上传的对象个数。
     public var count: Int { entries.count }
 
-    public static func url(for profile: SyncProfile, in base: URL) -> URL? {
+    public nonisolated static func url(for profile: SyncProfile, in base: URL) -> URL? {
         guard let name = profile.pendingFileName else { return nil }
         return base.appending(path: name, directoryHint: .notDirectory)
     }
 
-    public static func url(for profile: SyncProfile, fileManager: FileManager = .default) -> URL? {
+    public nonisolated static func url(for profile: SyncProfile, fileManager: FileManager = .default) -> URL? {
         guard let base = try? AppStorage.applicationSupport(fileManager: fileManager) else { return nil }
         return url(for: profile, in: base)
     }

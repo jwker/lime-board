@@ -53,8 +53,8 @@ final class CardDetailPropertiesTests: XCTestCase {
         openCard(app)
 
         XCTAssertTrue(
-            app.descendants(matching: .any)["notes-menu"].waitForExistence(timeout: 10),
-            "描述右上角应该有「⋯」菜单"
+            app.descendants(matching: .any)["notes-edit"].waitForExistence(timeout: 10),
+            "描述右上角应该有编辑按钮"
         )
         XCTAssertTrue(
             app.descendants(matching: .any)["comment-menu"].waitForExistence(timeout: 10),

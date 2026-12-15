@@ -15,8 +15,15 @@ public nonisolated struct SyncDiagnostics: Equatable, Sendable {
     public var accountStatus: CloudAccountStatus
     public var recordedAccountID: String?
     public var accountFileURL: URL?
-    /// 最新一份整库副本。清空或换账号前会自动留一份，出问题时能回滚。
+    /// 归属文件存在但读不出来。与「还没有归属记录」不同，不能当首次启动覆盖。
+    public var accountOwnershipUnreadable: Bool = false
+    /// 最新一份整库副本（旧格式）。只留作诊断与手工回滚，不是完整恢复来源。
     public var latestBackupPath: String?
+    /// 最新一份完整本机备份的时间与种类。
+    public var latestCompleteBackupAt: Date?
+    public var latestCompleteBackupKind: LocalBackupKind?
+    /// 最近一次创建本机备份失败的原因。
+    public var backupFailureText: String?
 
     /// CloudKit 环境。`local` 不连云端，没有环境。
     public var environmentNote: String { environment?.displayText ?? "不连 CloudKit" }
@@ -44,6 +51,7 @@ public nonisolated enum SyncDiagnosticsBuilder {
     ) -> SyncDiagnostics {
         let database = ModelContainerFactory.storeURL(for: profile, in: base)
         let media = ImageStore.root(for: profile, in: base)
+        let ownershipState = AccountOwnershipStore.read(for: profile, in: base)
         return SyncDiagnostics(
             profile: profile,
             containerIdentifier: profile.containerIdentifier,
@@ -53,8 +61,9 @@ public nonisolated enum SyncDiagnosticsBuilder {
             mediaPath: media.path,
             mediaSize: directorySize(at: media, fileManager: fileManager),
             accountStatus: accountStatus,
-            recordedAccountID: AccountOwnershipStore.load(for: profile, in: base)?.userRecordID,
+            recordedAccountID: ownershipState.ownership?.userRecordID,
             accountFileURL: AccountOwnershipStore.fileURL(for: profile, in: base),
+            accountOwnershipUnreadable: ownershipState == .unreadable,
             latestBackupPath: StoreBackups.copies(for: profile, in: base, fileManager: fileManager).last?.path
         )
     }

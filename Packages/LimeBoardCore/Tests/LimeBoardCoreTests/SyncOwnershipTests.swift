@@ -63,6 +63,28 @@ struct SyncOwnershipTests {
         #expect(AccountOwnershipStore.load(for: .production, in: base) == nil)
     }
 
+    @Test("读取区分缺失与损坏；损坏时文件保持原样不覆盖")
+    func readDistinguishesMissingAndUnreadable() throws {
+        let base = try makeBase()
+        defer { try? FileManager.default.removeItem(at: base) }
+
+        #expect(AccountOwnershipStore.read(for: .production, in: base) == .missing)
+
+        let url = try #require(AccountOwnershipStore.fileURL(for: .production, in: base))
+        let garbage = Data("不是 JSON".utf8)
+        try garbage.write(to: url)
+        #expect(AccountOwnershipStore.read(for: .production, in: base) == .unreadable)
+        #expect(try Data(contentsOf: url) == garbage)
+
+        try AccountOwnershipStore.save(AccountOwnership(userRecordID: "_abc"), for: .production, in: base)
+        let state = AccountOwnershipStore.read(for: .production, in: base)
+        guard case .found(let ownership) = state else {
+            Issue.record("应该是找到：\(state)")
+            return
+        }
+        #expect(ownership.userRecordID == "_abc")
+    }
+
     @Test("诊断字段：数据库三个文件都计入大小，图片目录递归求和")
     func diagnosticsSizes() throws {
         let base = try makeBase()

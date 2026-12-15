@@ -57,6 +57,63 @@ final class SyncSettingsTests: XCTestCase {
         )
     }
 
+    /// 本机备份：设置里有入口，列表里选一份恢复要先确认，确认后暂存并提示重启。
+    /// 重新打开应用时启动阶段执行恢复并提示结果。
+    func testLocalBackupsListAndRestoreNeedsRestart() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-syncProfile", "local", "-resetStore", "-seedDemo"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["工作"].waitForExistence(timeout: 20), "演示数据应该出现")
+        app.terminate()
+
+        // 第二次启动前会先留一份完整每日备份。
+        app.launchArguments = ["-syncProfile", "local"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["工作"].waitForExistence(timeout: 20), "第二次启动应该读回本机数据")
+
+        openSettings(app)
+        let entry = app.descendants(matching: .any)["local-backups"].firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout: 10), "设置页应该有本机备份入口")
+        XCTAssertTrue(
+            app.staticTexts.matching(
+                NSPredicate(format: "label CONTAINS %@", "iCloud 同步不是本机备份")
+            ).firstMatch.exists,
+            "设置页要说清楚 iCloud 同步不是本机备份"
+        )
+        entry.tap()
+
+        let restoreButton = app.buttons.matching(
+            NSPredicate(format: "identifier BEGINSWITH %@", "local-backup-restore-")
+        ).firstMatch
+        XCTAssertTrue(restoreButton.waitForExistence(timeout: 10), "备份列表里应该有恢复按钮")
+        restoreButton.tap()
+
+        let confirm = app.alerts["恢复这份备份？"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "恢复前应该弹确认框")
+        XCTAssertTrue(
+            confirm.staticTexts.matching(
+                NSPredicate(format: "label CONTAINS %@", "退出并重新打开应用")
+            ).firstMatch.exists,
+            "确认框要说清楚恢复后需要重启"
+        )
+        confirm.buttons["恢复"].tap()
+
+        let stagedAlert = app.alerts["恢复已暂存"].firstMatch
+        XCTAssertTrue(stagedAlert.waitForExistence(timeout: 10), "暂存后应该提示需要重启")
+        stagedAlert.buttons["好"].tap()
+        XCTAssertTrue(
+            app.staticTexts["local-backup-restore-staged"].waitForExistence(timeout: 10),
+            "列表里应该显示恢复请求已暂存"
+        )
+
+        app.terminate()
+        app.launch()
+        let restoredAlert = app.alerts["备份已恢复"].firstMatch
+        XCTAssertTrue(restoredAlert.waitForExistence(timeout: 20), "下次启动应该执行恢复并提示")
+        restoredAlert.buttons["好"].tap()
+        XCTAssertTrue(app.staticTexts["工作"].waitForExistence(timeout: 20), "恢复后数据应该还在")
+    }
+
     func testSyncControlsAppearForCloudProfile() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-resetStore", "-seedDemo"]

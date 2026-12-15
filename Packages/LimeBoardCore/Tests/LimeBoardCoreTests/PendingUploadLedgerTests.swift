@@ -188,6 +188,32 @@ struct RepositoryChangeTrackingTests {
         #expect(changes.contains { $0.kind == .comment && $0.id == commentID && $0.isDeletion })
     }
 
+    @Test("事务提交只记一次账，事务失败一条都不记")
+    func transactionAccounting() throws {
+        let (repository, recorder) = try makeRepository()
+        let existingSpaceID = try repository.createSpace(name: "原来")
+        recorder.batches.removeAll()
+
+        try repository.performTransaction {
+            _ = try repository.createBoard(name: "事务看板", in: existingSpaceID, background: .defaultSolid)
+            _ = try repository.createSpace(name: "事务空间")
+        }
+        #expect(recorder.batches.count == 1)
+        let changes = try #require(recorder.batches.first)
+        #expect(changes.contains { $0.kind == .board && !$0.isDeletion })
+        #expect(changes.contains { $0.kind == .space && !$0.isDeletion })
+
+        recorder.batches.removeAll()
+        #expect(throws: RepositoryError.emptyName) {
+            try repository.performTransaction {
+                _ = try repository.createSpace(name: "半成品")
+                _ = try repository.createSpace(name: "   ")
+            }
+        }
+        #expect(recorder.batches.isEmpty)
+        #expect(try repository.spaceList().map(\.name) == ["原来", "事务空间"])
+    }
+
     @Test("清空本机数据会交上一整批删除")
     func eraseAllIsReported() throws {
         let (repository, recorder) = try makeRepository()

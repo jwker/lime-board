@@ -47,7 +47,8 @@ struct CardDetailPage: View {
                 cardID: cardID,
                 repository: repository,
                 images: model.images,
-                undoPrompt: undoPrompt
+                undoPrompt: undoPrompt,
+                onError: { error in model.notices.report(error) }
             )
         }
     }
@@ -74,23 +75,44 @@ struct CardDetailPage: View {
     /// 缩放与编码放到后台线程：一张大图要几秒，压在主线程上界面会卡住，连「正在插入图片」都画不出来。
     /// 上传不在这里等：存盘之后立刻返回文件名，传不传得上去不影响本机显示。
     private func storeAttachment(_ data: Data) async -> String? {
-        guard let store = model.imageStore else { return nil }
-        let stored = await Task.detached(priority: .userInitiated) {
-            try? store.saveOriginal(data, in: .attachments)
+        guard let store = model.imageStore else {
+            model.notices.report("图片存储打不开，图片没有插入。", title: "插入图片失败")
+            return nil
+        }
+        let result = await Task.detached(priority: .userInitiated) {
+            Result { try store.saveOriginal(data, in: .attachments) }
         }.value
-        guard let stored else { return nil }
-        Task { await model.mediaQueue?.uploadNow(name: stored.name, folder: .attachments) }
-        return stored.name
+        switch result {
+        case .success(let stored):
+            Task { await model.mediaQueue?.uploadNow(name: stored.name, folder: .attachments) }
+            return stored.name
+        case .failure(let error):
+            model.notices.report(error, title: "插入图片失败")
+            return nil
+        }
     }
 
     private func applyCover(from item: PhotosPickerItem, to detailModel: CardDetailModel) async {
-        guard let store = model.imageStore,
-              let data = try? await item.loadTransferable(type: Data.self) else { return }
-        if let original = try? store.saveOriginal(data, in: .covers) {
-            try? store.saveThumbnail(data, name: original.name)
+        guard let store = model.imageStore else {
+            model.notices.report("图片存储打不开，封面没有设置。", title: "设置封面失败")
+            coverPickItem = nil
+            return
+        }
+        guard let data = try? await item.loadTransferable(type: Data.self) else {
+            model.notices.report("读不出选中的图片。", title: "设置封面失败")
+            coverPickItem = nil
+            return
+        }
+        do {
+            let original = try store.saveOriginal(data, in: .covers)
+            try store.saveThumbnail(data, name: original.name)
             detailModel.setCover(name: original.name, aspect: .wide)
             // 存好就传，传不传得上去不影响本机使用。
             await model.mediaQueue?.uploadNow(name: original.name, folder: .covers)
+        } catch {
+            model.notices.report(error, title: "设置封面失败")
+            coverPickItem = nil
+            return
         }
         coverPickItem = nil
         onCoverChanged()

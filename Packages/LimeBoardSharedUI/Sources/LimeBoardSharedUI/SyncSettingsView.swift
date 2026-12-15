@@ -75,16 +75,20 @@ public struct SyncSettingsView: View {
     }
 
     public let sync: SyncState
+    /// 本机备份入口。传 nil 就不显示这一节。
+    public var localBackups: LocalBackupsState?
     /// 导入能力。传 nil 就不显示这一节。
     public var transfer: SpaceTransfer?
     public var onImported: (UUID) -> Void = { _ in }
 
     public init(
         sync: SyncState,
+        localBackups: LocalBackupsState? = nil,
         transfer: SpaceTransfer? = nil,
         onImported: @escaping (UUID) -> Void = { _ in }
     ) {
         self.sync = sync
+        self.localBackups = localBackups
         self.transfer = transfer
         self.onImported = onImported
     }
@@ -144,6 +148,31 @@ public struct SyncSettingsView: View {
                             .foregroundStyle(sync.uploadAttempt.isFailure ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
                             .accessibilityIdentifier("sync-attempt-result")
                     }
+                }
+            }
+            if let localBackups {
+                Section("本机备份") {
+                    NavigationLink {
+                        LocalBackupsView(state: localBackups)
+                    } label: {
+                        LabeledContent("备份与恢复") {
+                            Text(localBackups.latestText)
+                        }
+                    }
+                    .accessibilityIdentifier("local-backups")
+                    if let failure = localBackups.failureText {
+                        Text(failure)
+                            .font(.footnote)
+                            .foregroundStyle(.red)
+                    }
+                    if let staged = localBackups.restoreStagedText {
+                        Text(staged)
+                            .font(.footnote)
+                            .foregroundStyle(.orange)
+                    }
+                    Text("iCloud 同步不是本机备份。本机备份含数据库与图片，存在应用数据目录里，卸载应用会一起消失。")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
             }
             if let transfer {

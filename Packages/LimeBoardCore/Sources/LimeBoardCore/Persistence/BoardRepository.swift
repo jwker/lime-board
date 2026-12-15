@@ -2,10 +2,21 @@ import Foundation
 
 // MARK: - 错误
 
-public nonisolated enum RepositoryError: Error, Equatable {
+public nonisolated enum RepositoryError: Error, Equatable, LocalizedError {
     case notFound(String)
     case emptyName
     case limitReached(String)
+    /// 数据库写盘失败。界面只说「保存失败」，底层原因写日志。
+    case saveFailed
+
+    public var errorDescription: String? {
+        switch self {
+        case let .notFound(what): "找不到\(what)"
+        case .emptyName: "名称不能为空"
+        case let .limitReached(message): message
+        case .saveFailed: "保存失败，数据仍是改动前的状态"
+        }
+    }
 }
 
 // MARK: - 上限
